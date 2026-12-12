@@ -76,11 +76,10 @@ describe("<EditProfile /> — Página dedicada sem modais", () => {
 
   it("permite alterar dados e salva com sucesso chamando authService.updateMe e voltando para o perfil", async () => {
     const user = userEvent.setup();
-    authService.updateMe.mockResolvedValue({
-      ...TUTOR,
-      nome: "Yasmim Lima",
-      cidade: "Palmas",
-      estado: "TO",
+    const salvo = { ...TUTOR, nome: "Yasmim Lima", cidade: "Palmas", estado: "TO" };
+    authService.updateMe.mockImplementation(async () => {
+      authService.getMe.mockResolvedValue(salvo);
+      return salvo;
     });
 
     renderApp("/perfil/editar");

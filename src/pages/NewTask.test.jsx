@@ -106,6 +106,8 @@ describe("<NewTask /> — Página dedicada sem modais (/tasks/nova)", () => {
     renderPage("/tasks/nova");
 
     const botaoSalvar = await screen.findByRole("button", { name: /Salvar Tarefa/i });
+    // Só espaços: passa pelo "required" do navegador e cai na validação da tela.
+    await user.type(screen.getByLabelText(/O que precisa ser feito\? \*/i), "   ");
     await user.click(botaoSalvar);
 
     expect(toast.error).toHaveBeenCalledWith("Informe o título da tarefa");

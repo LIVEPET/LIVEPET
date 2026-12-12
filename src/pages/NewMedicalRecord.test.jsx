@@ -94,6 +94,8 @@ describe("<NewMedicalRecord /> — Página dedicada sem modais (/historico-medic
     renderPage("/historico-medico/novo?petId=1");
 
     const botaoSalvar = await screen.findByRole("button", { name: /Salvar no Histórico/i });
+    // Só espaços: passa pelo "required" do navegador e cai na validação da tela.
+    await user.type(screen.getByLabelText(/Descrição/i), "   ");
     await user.click(botaoSalvar);
 
     expect(toast.error).toHaveBeenCalledWith("Preencha a descrição do atendimento.");

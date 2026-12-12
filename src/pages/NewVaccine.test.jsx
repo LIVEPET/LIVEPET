@@ -94,6 +94,8 @@ describe("<NewVaccine /> — Página dedicada sem modais (/saude/vacinas/nova)",
     renderPage("/saude/vacinas/nova?petId=1");
 
     const botaoSalvar = await screen.findByRole("button", { name: /Salvar Vacina/i });
+    // Só espaços: passa pelo "required" do navegador e cai na validação da tela.
+    await user.type(screen.getByLabelText(/Nome da Vacina/i), "   ");
     await user.click(botaoSalvar);
 
     expect(toast.error).toHaveBeenCalledWith("Informe o nome da vacina.");

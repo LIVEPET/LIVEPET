@@ -98,7 +98,11 @@ describe("<Profile />", () => {
 
   it("edita o nome e salva chamando authService.updateMe", async () => {
     const user = userEvent.setup();
-    authService.updateMe.mockResolvedValue({ ...TUTOR, nome: "Yasmim Lima" });
+    const salvo = { ...TUTOR, nome: "Yasmim Lima" };
+    authService.updateMe.mockImplementation(async () => {
+      authService.getMe.mockResolvedValue(salvo);
+      return salvo;
+    });
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
@@ -376,7 +380,7 @@ describe("<Profile />", () => {
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
 
-    expect(await screen.findByText("A foto nova será salva com as alterações.")).toBeInTheDocument();
+    expect(await screen.findByText("A foto nova será salva ao confirmar as alterações.")).toBeInTheDocument();
     expect(authService.updateMe).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: /Salvar Alterações/i }));
@@ -392,13 +396,13 @@ describe("<Profile />", () => {
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
-    await screen.findByText("A foto nova será salva com as alterações.");
+    await screen.findByText("A foto nova será salva ao confirmar as alterações.");
     await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
 
     expect(authService.updateMe).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
     await screen.findByLabelText(/Nome Completo/i);
-    expect(screen.queryByText("A foto nova será salva com as alterações.")).not.toBeInTheDocument();
+    expect(screen.queryByText("A foto nova será salva ao confirmar as alterações.")).not.toBeInTheDocument();
   });
   const abrirSeguranca = async (user) => {
     await user.click(await screen.findByRole("tab", { name: /Sobre/i }));
