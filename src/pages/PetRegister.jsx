@@ -14,7 +14,6 @@ import {
   X,
   CheckCircle2,
   Phone,
-  Cake,
   Calendar,
   Stethoscope,
   Cpu,
@@ -55,11 +54,6 @@ export const petSchema = z.object({
   gender: z.enum(["Macho", "Fêmea"], {
     error: () => "Selecione o sexo",
   }),
-  age: z
-    .string()
-    .trim()
-    .optional()
-    .or(z.literal("")),
   tutorPhone: z
     .string()
     .trim()
@@ -81,7 +75,6 @@ export const petSchema = z.object({
         message: "Peso inválido",
       },
     ),
-  status: z.enum(["Ativo", "Inativo", "Em Tratamento"]),
 });
 
 const SPECIES = ["Cachorro", "Gato", "Ave", "Roedor", "Réptil", "Outro"];
@@ -116,11 +109,9 @@ const PetRegister = () => {
     breed: "",
     microchip: "",
     data_nascimento: "",
-    age: "",
     size: "",
     gender: "",
     weight: "",
-    status: "Ativo",
     tutorPhone: "",
     allergies: "",
   });
@@ -242,11 +233,9 @@ const PetRegister = () => {
       breed: "",
       microchip: "",
       data_nascimento: "",
-      age: "",
       size: "",
       gender: "",
       weight: "",
-      status: "Ativo",
       tutorPhone: "",
       allergies: "",
     });
@@ -399,7 +388,7 @@ const PetRegister = () => {
                 >
                   <Camera className="mb-3 h-10 w-10" />
                   <p className="text-sm font-semibold">Adicionar foto</p>
-                  <p className="text-xs">JPG ou PNG, até 5MB</p>
+                  <p className="text-xs">JPG ou PNG, até 10MB</p>
                 </button>
               )}
               <input
@@ -503,33 +492,9 @@ const PetRegister = () => {
                     type="date"
                     value={form.data_nascimento}
                     max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) => {
-                      const birthStr = e.target.value;
-                      let calculatedAge = form.age;
-                      if (birthStr) {
-                        const birthDate = new Date(birthStr);
-                        const today = new Date();
-                        let years = today.getFullYear() - birthDate.getFullYear();
-                        const m = today.getMonth() - birthDate.getMonth();
-                        if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-                          years--;
-                        }
-                        calculatedAge = Math.max(0, years).toString();
-                      }
-                      setForm({
-                        ...form,
-                        data_nascimento: birthStr,
-                        age: calculatedAge,
-                      });
-                    }}
-                  />
-                </Field>
-                <Field label="Idade (anos)" error={errors.age} icon={Cake}>
-                  <Input
-                    value={form.age}
-                    onChange={(e) => setForm({ ...form, age: e.target.value.replace(/\D/g, "").slice(0, 2) })}
-                    placeholder="Ex.: 3"
-                    inputMode="numeric"
+                    onChange={(e) =>
+                      setForm({ ...form, data_nascimento: e.target.value })
+                    }
                   />
                 </Field>
                 <Field label="Porte *" error={errors.size} icon={Ruler}>
@@ -560,27 +525,6 @@ const PetRegister = () => {
                     placeholder="Ex.: 12.5"
                     inputMode="decimal"
                   />
-                </Field>
-                <Field
-                  label="Status do pet *"
-                  error={errors.status}
-                  icon={Activity}
-                >
-                  <Select
-                    value={form.status}
-                    onValueChange={(v) => setForm({ ...form, status: v })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Ativo">Ativo</SelectItem>
-                      <SelectItem value="Em Tratamento">
-                        Em Tratamento
-                      </SelectItem>
-                      <SelectItem value="Inativo">Inativo</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </Field>
               </div>
             </Card>

@@ -263,13 +263,6 @@ const Tasks = () => {
                     {p.nome}
                   </SelectItem>
                 ))}
-                {/* Fallback names if pets list is loading/empty */}
-                {pets.length === 0 && (
-                  <>
-                    <SelectItem value="Thor">Thor</SelectItem>
-                    <SelectItem value="Mia">Mia</SelectItem>
-                  </>
-                )}
               </SelectContent>
             </Select>
 

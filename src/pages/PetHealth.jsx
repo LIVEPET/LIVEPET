@@ -234,7 +234,7 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-primary-foreground/75">
             Acompanhamento preventivo de {pet.apelido} — {pet.raca} ·{" "}
-            {pet.registro}. Atualizado com base no prontuário oficial do pet.
+            {pet.registro}. Com base no que foi registrado neste pet.
           </p>
         </div>
       </section>
@@ -245,7 +245,7 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
             to={`/historico-medico?petId=${pet.id}`}
             className="inline-flex items-center gap-2 text-sm text-muted-foreground transition-smooth hover:text-primary"
           >
-            <History className="h-4 w-4" /> Histórico veterinário completo
+            <History className="h-4 w-4" /> Ver histórico completo
           </Link>
 
           <Button

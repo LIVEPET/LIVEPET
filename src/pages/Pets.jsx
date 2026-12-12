@@ -51,8 +51,9 @@ import {
 } from "@/components/ui/dialog";
 import { getStoredUser, petsService } from "@/services/api";
 import { compressImage } from "@/lib/image";
+import { readUserJSON, writeUserJSON } from "@/lib/userStorage";
 import { BLANK_PET_IMAGE, getPetPhoto } from "@/lib/petPlaceholder";
-import { formatTutorCity, hasApprovedPedigree, hasVetRecord } from "@/lib/petBadges";
+import { formatTutorCity, hasApprovedPedigree } from "@/lib/petBadges";
 import { buildHealthSummary, buildPetTags, buildPetWeight } from "@/lib/petCard";
 
 const PETS = [];
@@ -180,6 +181,8 @@ const getAgeGroup = (birthDateStr) => {
   }
 };
 
+const FAVORITES_KEY = "livepet:favoritos";
+
 const Pets = () => {
   const [pets, setPets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -188,7 +191,9 @@ const Pets = () => {
   const [breed, setBreed] = useState("Todas");
   const [size, setSize] = useState("Todos");
   const [pedigreeOnly, setPedigreeOnly] = useState(false);
-  const [favorites, setFavorites] = useState(new Set());
+  const [favorites, setFavorites] = useState(
+    () => new Set(readUserJSON(FAVORITES_KEY, [])),
+  );
   const [bursts, setBursts] = useState({});
   const [vaxDialog, setVaxDialog] = useState(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
@@ -244,7 +249,6 @@ const Pets = () => {
               image: getPetPhoto(p.foto_url),
               img: getPetPhoto(p.foto_url),
               pedigree: hasApprovedPedigree(p),
-              vetCertified: hasVetRecord(p),
               vaccines: (p.vaccines || []).map((v) => ({
                 name: v.nome,
                 lastDate: v.data_aplicacao,
@@ -283,7 +287,7 @@ const Pets = () => {
       setClinicRequests((prev) => prev.filter((r) => r.id !== requestId));
       if (action === "aprovar") {
         toast.success(
-          "Vínculo aprovado com sucesso! A clínica parceira agora pode registrar atendimentos e sincronizar o prontuário do pet.",
+          "Vínculo aprovado. A clínica agora pode registrar atendimentos no prontuário do pet.",
         );
       } else {
         toast("Solicitação de vínculo com a clínica recusada.");
@@ -331,10 +335,9 @@ const Pets = () => {
         nome: vaccineName,
         data_aplicacao: today,
         proxima_dose: dueDate,
-        veterinario: "Clínica Veterinária Parceira",
       });
       toast.success(`${vaccineName} registrada com sucesso na carteira do pet!`, {
-        description: `Próxima dose agendada para ${dueDate}.`,
+        description: `Próximo reforço previsto para ${formatDateBR(dueDate)}. Confirme a data com o veterinário.`,
       });
     } catch (err) {
       toast.error(`Erro ao salvar vacina no servidor`, {
@@ -457,6 +460,7 @@ const Pets = () => {
         next.add(id);
         setBursts((b) => ({ ...b, [id]: (b[id] ?? 0) + 1 }));
       }
+      writeUserJSON(FAVORITES_KEY, [...next]);
       return next;
     });
   };
@@ -947,11 +951,6 @@ const PetCard = ({
                 <ShieldCheck className="h-3 w-3" /> Pedigree
               </span>
             )}
-            {pet.vetCertified && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-primary shadow-soft backdrop-blur">
-                <Stethoscope className="h-3 w-3" /> Vet
-              </span>
-            )}
           </div>
 
           {/* Action buttons (Camera + Favorite) */}
@@ -1322,8 +1321,8 @@ const VaccineDialog = ({ pet, mode, onClose, onApplyVaccine }) => {
               <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <FileText className="h-3.5 w-3.5" />
                 {mode === "card"
-                  ? "Documento oficial verificado"
-                  : "Alertas calculados em tempo real"}
+                  ? "Informações registradas neste pet"
+                  : "Calculado pelas datas registradas"}
               </p>
               <Button size="sm" className="rounded-full" onClick={onClose}>
                 Fechar

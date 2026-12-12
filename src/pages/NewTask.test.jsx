@@ -93,7 +93,7 @@ describe("<NewTask /> — Página dedicada sem modais (/tasks/nova)", () => {
         ]),
       );
       expect(toast.success).toHaveBeenCalledWith(
-        "Nova tarefa agendada!",
+        "Tarefa salva neste aparelho.",
         expect.objectContaining({
           description: '"Dar vacina anual" foi adicionada à rotina.',
         }),
