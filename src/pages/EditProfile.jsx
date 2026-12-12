@@ -44,6 +44,7 @@ const EditProfile = () => {
     setValue,
     setFocus,
     reset,
+    trigger,
     handleSubmit,
     formState: { isValid, isDirty },
   } = form;
@@ -57,6 +58,7 @@ const EditProfile = () => {
         if (active && data) {
           setUser(data);
           reset(formFromUser(data));
+          trigger();
         }
       })
       .catch((err) => {
@@ -65,7 +67,7 @@ const EditProfile = () => {
     return () => {
       active = false;
     };
-  }, [reset]);
+  }, [reset, trigger]);
 
   // Foco automático no campo especificado (ex.: ?campo=telefone ou state.focusField)
   useEffect(() => {
