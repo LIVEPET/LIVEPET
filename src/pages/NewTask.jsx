@@ -84,7 +84,7 @@ const NewTask = () => {
     const updated = [newTask, ...(Array.isArray(currentTasks) ? currentTasks : [])];
     writeUserJSON(STORAGE_KEY, updated);
 
-    toast.success("Nova tarefa agendada!", {
+    toast.success("Tarefa salva neste aparelho.", {
       description: `"${newTask.label}" foi adicionada à rotina.`,
     });
 
@@ -148,12 +148,6 @@ const NewTask = () => {
                           {p.nome}
                         </SelectItem>
                       ))}
-                      {pets.length === 0 && !loadingPets && (
-                        <>
-                          <SelectItem value="Thor">Thor</SelectItem>
-                          <SelectItem value="Mia">Mia</SelectItem>
-                        </>
-                      )}
                     </SelectContent>
                   </Select>
                 </div>

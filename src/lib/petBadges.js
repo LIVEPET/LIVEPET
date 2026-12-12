@@ -31,3 +31,7 @@ export const formatTutorCity = (user) => {
   if (!cidade) return "";
   return estado ? `${cidade}, ${estado}` : cidade;
 };
+
+/** Versões antigas gravavam um veterinário que ninguém informou: não exibir. */
+export const realVetName = (name) =>
+  name && name !== "Clínica Veterinária Parceira" ? name : "";

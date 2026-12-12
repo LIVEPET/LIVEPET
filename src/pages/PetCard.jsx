@@ -12,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { getStoredUser, petsService } from "@/services/api";
+import { realVetName } from "@/lib/petBadges";
 import PetsCategoryHub from "@/components/PetsCategoryHub";
 
 import {
@@ -183,7 +183,7 @@ const PetCard = () => {
         const data = await petsService.getPublicEmergency(token);
         if (isMounted) setEmergencyPet(data);
       } catch (err) {
-        if (isMounted) setEmergencyError("Animal não encontrado ou QR Code desativado.");
+        if (isMounted) setEmergencyError("Não foi possível abrir este cartão. Tente de novo.");
       } finally {
         if (isMounted) setEmergencyLoading(false);
       }
@@ -256,8 +256,8 @@ const PetCard = () => {
   const tutorData = useMemo(() => {
     return {
       name: currentUser?.nome || "Tutor LivePet",
-      phone: currentUser?.telefone || "(62) 99999-0000",
-      email: currentUser?.email || "tutor@livepet.com",
+      phone: currentUser?.telefone || "",
+      email: currentUser?.email || "",
     };
   }, [currentUser]);
 
@@ -285,17 +285,15 @@ const PetCard = () => {
     if (vetContact) {
       return {
         name: vetContact.nome,
-        phone: vetContact.telefone || "Apoio clínico",
-        crmv: vetContact.crmv || "Médico Veterinário",
+        phone: vetContact.telefone || "",
       };
     }
 
-    const vetFromVac = (selectedPet?.vaccines || []).find((v) => v.veterinario)?.veterinario;
+    const vetFromVac = (selectedPet?.vaccines || []).map((v) => realVetName(v.veterinario)).find(Boolean);
     if (vetFromVac) {
       return {
         name: vetFromVac,
-        phone: "Registrado em Vacinação",
-        crmv: "CRMV Ativo",
+        phone: "Informado na vacina",
       };
     }
 
@@ -303,17 +301,15 @@ const PetCard = () => {
     if (vetFromMed) {
       return {
         name: vetFromMed,
-        phone: "Registrado em Prontuário",
-        crmv: "CRMV Ativo",
+        phone: "Informado no prontuário",
       };
     }
 
     return {
-      name: "Clínica Parceira LivePet",
-      phone: tutorData.phone,
-      crmv: "Rede de Atendimento",
+      name: "Não informado",
+      phone: "",
     };
-  }, [customContacts, selectedPet, tutorData.phone]);
+  }, [customContacts, selectedPet]);
 
   const resetContactForm = () => {
     setNewContactName("");
@@ -417,7 +413,7 @@ const PetCard = () => {
       timeline: [
         { date: "Hoje", title: "Responsável pelo animal", type: "Rotina" },
       ],
-      notes: "Tutor titular cadastrado na plataforma oficial LivePet.",
+      notes: "Tutor titular deste pet.",
     });
 
     // 2. Contatos da rede de cuidados e emergência cadastrados pelo usuário
@@ -470,7 +466,7 @@ const PetCard = () => {
     );
 
     if (!hasVetContact) {
-      const vetFromVac = vaccinesList.find((v) => v.veterinario)?.veterinario;
+      const vetFromVac = vaccinesList.map((v) => realVetName(v.veterinario)).find(Boolean);
       if (vetFromVac) {
         contacts.push({
           id: "vet-vacina",
@@ -478,7 +474,7 @@ const PetCard = () => {
           role: "Veterinário(a) de Registro",
           relationTutor: "Profissional de saúde",
           relationPet: "Atendimento clínico",
-          phone: tutorData.phone,
+          phone: "",
           photo: null,
           category: "emergency",
           bondLevel: "Alto",
@@ -531,7 +527,7 @@ const PetCard = () => {
   const lineageData = useMemo(() => {
     const lin = selectedPet?.lineage;
     const selfName = selectedPet?.nome || "Pet";
-    const registryNum = lin?.registro || `CBKC-${selectedPet?.id || 1000}`;
+    const registryNum = lin?.registro || "Não informado";
 
     return {
       registry: registryNum,
@@ -597,7 +593,7 @@ const PetCard = () => {
         name: selectedPet.nome,
         role: "Titular",
         registry: lineageData.registry,
-        titles: "Pedigree certificado LivePet",
+        titles: "Informado pelo tutor",
       });
     }
   }, [selectedPet, lineageData]);
@@ -623,7 +619,7 @@ const PetCard = () => {
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <AlertCircle className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-bold">Animal não encontrado</h1>
+          <h1 className="text-2xl font-bold">Não foi possível abrir o cartão</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {emergencyError || "Este QR Code pode estar desatualizado ou não cadastrado na rede LivePet."}
           </p>
@@ -635,11 +631,6 @@ const PetCard = () => {
     }
 
     const hasVaccines = emergencyPet.vacinas_principais && emergencyPet.vacinas_principais.length > 0;
-    const isRabiesVaccinated = emergencyPet.vacinas_principais?.some((v) => {
-      const n = (v.nome || "").toLowerCase();
-      return n.includes("raiva") || n.includes("antirrábica") || n.includes("antirrabica");
-    });
-
     const cleanPhone = emergencyPet.tutor_telefone ? emergencyPet.tutor_telefone.replace(/\D/g, "") : "";
     const whatsappUrl = cleanPhone
       ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
@@ -695,14 +686,12 @@ const PetCard = () => {
           <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
             <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-sm">
               <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Proteção e Vacinação Comprovada</span>
+              <span>Vacinas informadas pelo tutor</span>
             </div>
             <p className="text-xs text-emerald-900/85 dark:text-emerald-200/85 leading-relaxed">
-              {isRabiesVaccinated
-                ? "Este animal possui vacinação antirrábica registrada na plataforma. Ele é vacinado, cuidado e NÃO oferece risco de raiva. Por favor, trate-o com carinho e ajude-o a voltar para sua família!"
-                : hasVaccines
-                ? "Este animal possui histórico de vacinas registrado na plataforma LivePet. Ele é vacinado e acompanhado por tutor responsável."
-                : "Animal registrado no LivePet. Por favor, acolha-o em segurança até conseguir contato com o tutor."}
+              {hasVaccines
+                ? "O tutor registrou as vacinas abaixo. O LivePet não confere essas informações."
+                : "Nenhuma vacina registrada. Acolha o animal com cuidado até falar com o tutor."}
             </p>
 
             {hasVaccines && (
@@ -826,7 +815,7 @@ const PetCard = () => {
 
           <div className="text-center pt-1">
             <p className="text-[11px] text-muted-foreground">
-              Identificação digital oficial fornecida pela plataforma <strong>LivePet</strong>.
+              Identificação digital fornecida pela plataforma <strong>LivePet</strong>.
             </p>
           </div>
         </Card>
@@ -861,7 +850,7 @@ const PetCard = () => {
         </h1>
         <p className="mx-auto mt-3 max-w-md text-muted-foreground">
           Olá, <strong className="text-foreground">{tutorData.name}</strong>!
-          Para gerar o seu Cartão Animal oficial com QR Code de emergência,
+          Para gerar o seu Cartão Animal com QR Code de emergência,
           vacinas e histórico clínico, cadastre seu primeiro pet.
         </p>
         <div className="mt-8 flex justify-center gap-4">
@@ -886,14 +875,14 @@ const PetCard = () => {
         <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
           <div>
             <Badge className="mb-3 rounded-full bg-primary-soft text-primary hover:bg-primary-soft">
-              Carteira digital oficial · LivePet
+              Carteira digital · LivePet
             </Badge>
             <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
               Cartão Animal
             </h1>
             <p className="mt-2 max-w-xl text-muted-foreground">
-              Identificação oficial do pet com QR Code de emergência vinculado ao
-              sistema LivePet. Dados exclusivos do tutor{" "}
+              Identificação do pet com QR Code de emergência vinculado ao
+              sistema LivePet. Dados informados pelo tutor{" "}
               <strong className="text-foreground">{tutorData.name}</strong>.
             </p>
           </div>
@@ -983,7 +972,7 @@ const PetCard = () => {
                 </div>
                 <div className="w-full text-center">
                   <p className="text-[10px] uppercase tracking-widest opacity-80">
-                    Cartão Oficial
+                    Cartão do pet
                   </p>
                   <p className="font-mono text-xs font-semibold">
                     ID #{selectedPet.id} · {selectedPet.token_publico?.slice(0, 6)}
@@ -1052,7 +1041,7 @@ const PetCard = () => {
                       </p>
                       <p className="text-sm font-semibold">{tutorData.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {tutorData.phone}
+                        {tutorData.phone || "Telefone não informado"}
                       </p>
                     </div>
                   </div>
@@ -1064,7 +1053,7 @@ const PetCard = () => {
                       </p>
                       <p className="text-sm font-semibold">{vetInfo.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {vetInfo.crmv} · {vetInfo.phone}
+                        {vetInfo.phone}
                       </p>
                     </div>
                   </div>
@@ -1167,20 +1156,6 @@ const PetCard = () => {
               accent="bg-rose-50 text-rose-700"
             >
               <div className="space-y-3">
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-medium text-muted-foreground">
-                      Índice de saúde LivePet
-                    </span>
-                    <span className="font-semibold text-foreground">
-                      {vaccinesList.length > 0 ? "92/100" : "80/100"}
-                    </span>
-                  </div>
-                  <Progress
-                    value={vaccinesList.length > 0 ? 92 : 80}
-                    className="h-2"
-                  />
-                </div>
                 <ul className="space-y-2 text-sm">
                   <HealthRow
                     icon={<ShieldCheck className="h-4 w-4 text-emerald-600" />}
@@ -1196,7 +1171,7 @@ const PetCard = () => {
                     label="Peso aferido"
                     value={
                       selectedPet.peso
-                        ? `${selectedPet.peso} kg · Regular`
+                        ? `${selectedPet.peso} kg`
                         : "Não informado"
                     }
                   />
@@ -1341,7 +1316,7 @@ const PetCard = () => {
                   <Crown className="h-5 w-5 text-amber-600" />
                   <div className="min-w-0">
                     <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                      Registro Oficial
+                      Registro informado
                     </p>
                     <p className="truncate font-semibold text-foreground">
                       {lineageData.registry}
@@ -1349,7 +1324,7 @@ const PetCard = () => {
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Certificação genealógica de {selectedPet.nome}. Raça:{" "}
+                  Linhagem de {selectedPet.nome} informada pelo tutor. Raça:{" "}
                   <strong>{selectedPet.raca || "SRD"}</strong>.
                 </p>
                 <Button
@@ -1419,7 +1394,7 @@ const PetCard = () => {
               Ficha do Animal — {selectedPet?.nome}
             </DialogTitle>
             <DialogDescription>
-              Dados compartilhados através do escaneamento do QR Code oficial.
+              Dados compartilhados através do escaneamento do QR Code.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-2">
@@ -1447,7 +1422,7 @@ const PetCard = () => {
                   Tutor Responsável
                 </p>
                 <p className="font-semibold">{tutorData.name}</p>
-                <p className="text-muted-foreground">{tutorData.phone}</p>
+                <p className="text-muted-foreground">{tutorData.phone || "Telefone não informado"}</p>
               </div>
               <div className="rounded-xl border p-3 text-sm">
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -1624,7 +1599,7 @@ const PetCard = () => {
                               name: selectedPet?.nome,
                               role: "Titular",
                               registry: lineageData.registry,
-                              titles: "Pedigree certificado LivePet",
+                              titles: "Informado pelo tutor",
                             })
                           }
                           delay={420}
@@ -1648,7 +1623,7 @@ const PetCard = () => {
                       </p>
                     </div>
                     <Badge variant="secondary" className="gap-1">
-                      <ShieldCheck className="h-3 w-3" /> Verificado
+                      Informado
                     </Badge>
                   </div>
 
@@ -1710,7 +1685,7 @@ const PetCard = () => {
               Histórico Veterinário — {selectedPet?.nome}
             </DialogTitle>
             <DialogDescription>
-              Linha do tempo oficial integrada aos registros de vacinas e
+              Linha do tempo com os registros de vacinas e
               consultas do LivePet.
             </DialogDescription>
           </DialogHeader>
@@ -1733,7 +1708,7 @@ const PetCard = () => {
                       <p className="mt-1 font-semibold">{v.nome}</p>
                       <p className="text-xs text-muted-foreground">
                         Aplicada em {formatDate(v.data_aplicacao)}
-                        {v.veterinario && ` · ${v.veterinario}`}
+                        {realVetName(v.veterinario) && ` · ${v.veterinario}`}
                       </p>
                     </div>
                   </li>
@@ -1836,6 +1811,8 @@ const PetCard = () => {
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {selectedContact.phone && (
+                  <>
                   <Button asChild size="sm" className="rounded-full">
                     <a href={`tel:${selectedContact.phone.replace(/\D/g, "")}`}>
                       <Phone className="mr-1.5 h-3.5 w-3.5" /> Ligar
@@ -1858,6 +1835,8 @@ const PetCard = () => {
                       <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Mensagem
                     </a>
                   </Button>
+                  </>
+                  )}
                   {selectedContact.email && (
                     <Button
                       asChild
@@ -1896,7 +1875,7 @@ const PetCard = () => {
                   icon={<User className="h-4 w-4" />}
                 >
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <Field label="Telefone" value={selectedContact.phone} />
+                    <Field label="Telefone" value={selectedContact.phone || "Não informado"} />
                     <Field label="Função" value={selectedContact.role} />
                     <Field
                       label="Relação com o tutor"
@@ -2313,7 +2292,7 @@ const CareCard = ({ contact, onClick }) => (
         </span>
         <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
           <Phone className="h-2.5 w-2.5" />
-          {contact.phone}
+          {contact.phone || "Não informado"}
         </span>
       </div>
     </div>

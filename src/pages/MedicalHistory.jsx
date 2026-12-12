@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getStoredUser, petsService } from "@/services/api";
+import { realVetName } from "@/lib/petBadges";
 import { BLANK_PET_IMAGE, getPetPhoto } from "@/lib/petPlaceholder";
 
 const typeMeta = {
@@ -145,10 +146,9 @@ const MedicalHistory = () => {
                   id: `v-app-${v.id}`,
                   petId: p.id,
                   date: v.data_aplicacao,
-                  time: "09:00",
                   type: "vacina",
                   title: `Vacina: ${v.nome}`,
-                  vet: v.veterinario || "Clínica Veterinária",
+                  vet: realVetName(v.veterinario),
                   notes: v.lote
                     ? `Dose aplicada. Lote ${v.lote}`
                     : "Dose aplicada com sucesso.",
@@ -162,12 +162,11 @@ const MedicalHistory = () => {
                   id: `v-due-${v.id}`,
                   petId: p.id,
                   date: v.proxima_dose,
-                  time: "10:00",
                   type: "vacina",
                   title: `Reforço: ${v.nome}`,
-                  vet: v.veterinario || "Clínica Veterinária",
-                  notes: "Dose de reforço agendada pelo veterinário.",
-                  status: "Agendado",
+                  vet: realVetName(v.veterinario),
+                  notes: "Data prevista do reforço.",
+                  status: "Previsto",
                 });
               }
             });
@@ -190,15 +189,14 @@ const MedicalHistory = () => {
                 id: `mr-${m.id}`,
                 petId: p.id,
                 date: dataStr,
-                time: "14:30",
                 type: tipoCategoria,
                 title: m.tipo || "Registro Médico",
-                vet: "Clínica Veterinária Parceira",
+                vet: "",
                 notes:
                   m.descricao ||
                   (m.peso_registrado
                     ? `Peso registrado: ${m.peso_registrado} kg`
-                    : "Atendimento clínico realizado"),
+                    : "Sem descrição"),
                 status: "Concluído",
               });
             });
@@ -263,8 +261,7 @@ const MedicalHistory = () => {
       weekDays.forEach((d) => {
         const key = d.toISOString().slice(0, 10);
         map[p.id][key] = events
-          .filter((e) => e.petId === p.id && e.date === key)
-          .sort((a, b) => a.time.localeCompare(b.time));
+          .filter((e) => e.petId === p.id && e.date === key);
       });
     });
     return map;
@@ -298,7 +295,7 @@ const MedicalHistory = () => {
     doc.text("Carteirinha Médica Digital", margin, 18);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
-    doc.text("LivePet • Histórico veterinário completo", margin, 26);
+    doc.text("LivePet • Histórico do pet", margin, 26);
     doc.setFontSize(9);
     doc.text(
       `Emitida em ${new Date().toLocaleDateString("pt-BR")}`,
@@ -334,12 +331,12 @@ const MedicalHistory = () => {
     y += 10;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text("Histórico veterinário", margin, y);
+    doc.text("Histórico do pet", margin, y);
     y += 8;
 
     const petEvents = events
       .filter((e) => e.petId === pet.id)
-      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      .sort((a, b) => a.date.localeCompare(b.date));
 
     doc.setFontSize(10);
     if (petEvents.length === 0) {
@@ -358,14 +355,14 @@ const MedicalHistory = () => {
         );
         doc.setFont("helvetica", "bold");
         doc.setTextColor(40, 40, 40);
-        doc.text(`${dateStr} • ${e.time}  —  ${meta.label}`, margin, y);
+        doc.text(`${dateStr}  —  ${meta.label}`, margin, y);
         y += 5;
         doc.setFont("helvetica", "normal");
         doc.text(e.title, margin, y);
         y += 5;
         doc.setTextColor(110, 110, 110);
         const notes = doc.splitTextToSize(
-          `${e.vet} — ${e.notes}`,
+          [e.vet, e.notes].filter(Boolean).join(" — "),
           w - margin * 2,
         );
         doc.text(notes, margin, y);
@@ -377,7 +374,7 @@ const MedicalHistory = () => {
     // Footer
     doc.setFontSize(8);
     doc.setTextColor(140, 140, 140);
-    doc.text("Documento gerado eletronicamente — LivePet Oficial", margin, 290);
+    doc.text("Resumo gerado pelo LivePet com dados informados pelo tutor.", margin, 290);
 
     doc.save(`carteirinha-${pet.name.toLowerCase()}.pdf`);
     toast.success(`Carteirinha de ${pet.name} baixada com sucesso!`);
@@ -404,8 +401,8 @@ const MedicalHistory = () => {
           Nenhum pet cadastrado ainda
         </h2>
         <p className="mt-2 text-muted-foreground">
-          Cadastre seu primeiro pet para acompanhar consultas, vacinas e o
-          prontuário clínico em tempo real.
+          Cadastre seu primeiro pet para registrar consultas, vacinas e
+          exames.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Button asChild className="rounded-full gradient-primary">
@@ -696,8 +693,7 @@ const MedicalHistory = () => {
                                     </span>
                                     <span className="truncate">{e.title}</span>
                                   </div>
-                                  <div className="mt-1 flex items-center justify-between text-[10px] text-muted-foreground">
-                                    <span>{e.time}</span>
+                                  <div className="mt-1 flex items-center justify-end text-[10px] text-muted-foreground">
                                     <Badge
                                       variant="outline"
                                       className="px-1 py-0 text-[9px]"
