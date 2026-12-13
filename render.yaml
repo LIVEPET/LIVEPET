@@ -68,3 +68,11 @@ services:
       # URL da API Back-end FastAPI no Render
       - key: VITE_API_URL
         value: "https://livepet.onrender.com"
+
+      # Entrada com Google: sem as duas variáveis, o botão não aparece.
+      # Os valores são definidos no painel do Render.
+      - key: VITE_GOOGLE_LOGIN
+        sync: false
+
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
