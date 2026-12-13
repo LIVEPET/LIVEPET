@@ -15,6 +15,12 @@ describe("buildReloadUrl", () => {
     expect(url).toBe("/cartao?token=abc123&v=2&reload=deploy");
   });
 
+  it("recarrega sempre dentro do próprio site", () => {
+    expect(buildReloadUrl({ pathname: "//outro.exemplo/x", search: "", hash: "" }, 5)).toBe("/outro.exemplo/x?v=5&reload=deploy");
+    expect(buildReloadUrl({ pathname: "/\\outro.exemplo", search: "", hash: "" }, 5)).toBe("/outro.exemplo?v=5&reload=deploy");
+    expect(buildReloadUrl({ pathname: "", search: "", hash: "" }, 5)).toBe("/?v=5&reload=deploy");
+  });
+
   it("funciona sem parâmetros e mantém a âncora", () => {
     expect(buildReloadUrl({ pathname: "/login", search: "", hash: "" }, 5)).toBe("/login?v=5&reload=deploy");
     expect(buildReloadUrl({ pathname: "/", search: "", hash: "#topo" }, 5)).toBe("/?v=5&reload=deploy#topo");

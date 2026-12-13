@@ -64,7 +64,9 @@ export function buildReloadUrl(location, timestamp) {
   const params = new URLSearchParams(location.search || "");
   params.set("v", String(timestamp));
   params.set("reload", "deploy");
-  return `${location.pathname}?${params.toString()}${location.hash || ""}`;
+  // Sempre um caminho dentro do próprio site (uma barra só no começo).
+  const path = `/${String(location.pathname || "").replace(/^[/\\]+/, "")}`;
+  return `${path}?${params.toString()}${location.hash || ""}`;
 }
 
 /**
