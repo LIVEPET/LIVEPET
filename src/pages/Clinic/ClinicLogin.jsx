@@ -12,7 +12,6 @@ import { useClinicAuth } from "@/contexts/clinicAuth";
 const highlights = [
   { icon: CalendarCheck, title: "Agenda organizada", text: "Confirmações, atendimentos do dia e histórico em um só lugar." },
   { icon: Users, title: "Pacientes conectados", text: "Acesse o Cartão Animal e o histórico veterinário de cada pet." },
-  { icon: ShieldCheck, title: "Dados verificados", text: "Pedigree e vacinas validados pela rede LivePet." },
 ];
 
 const ClinicLogin = () => {

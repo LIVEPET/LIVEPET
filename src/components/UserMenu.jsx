@@ -6,7 +6,6 @@ import {
   PawPrint,
   Heart,
   Stethoscope,
-  Settings,
   ListChecks,
   MessageCircle,
 } from "lucide-react";
@@ -149,16 +148,6 @@ const UserMenu = () => {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={() =>
-            toast("Em breve", {
-              description: "Tela de configurações em desenvolvimento.",
-            })
-          }
-          className="cursor-pointer gap-2"
-        >
-          <Settings className="h-4 w-4" /> Configurações
-        </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/perfil" className="cursor-pointer gap-2">
             <User className="h-4 w-4" /> Meu perfil

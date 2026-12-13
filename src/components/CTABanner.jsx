@@ -11,7 +11,7 @@ const CTABanner = () => {
             Cuide melhor do seu pet hoje.
           </h3>
           <p className="max-w-md text-sm text-primary-foreground/80">
-            Sem cartão. Cadastre pets e teste grátis.
+            Sem cartão. Cadastre seus pets de graça.
           </p>
           <Button
             asChild

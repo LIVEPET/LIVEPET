@@ -113,7 +113,7 @@ describe("Testimonials", () => {
 
     expect(
       await screen.findByText(
-        "Ainda não temos depoimentos. Cadastre seu pet e conte como foi.",
+        "Ainda não temos depoimentos.",
       ),
     ).toBeInTheDocument();
   });

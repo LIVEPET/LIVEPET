@@ -1,28 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
 import {
   Award,
   ShieldCheck,
   Crown,
   Search,
-  Star,
   Sparkles,
-  HeartPulse,
   Calendar,
   Dna,
   FileCheck2,
   Filter,
   Heart,
   CheckCircle2,
-  Download,
-  Share2,
   ThumbsUp,
   Plus,
   Loader2,
-  MapPin,
   PawPrint,
-  User as UserIcon,
   Palette,
   GitBranch,
   FileText,
@@ -51,8 +44,6 @@ import { toast } from "sonner";
 import { BLANK_PET_IMAGE, getPetPhoto } from "@/lib/petPlaceholder";
 
 const SIZES = ["Todos", "Pequeno", "Médio", "Grande"];
-const GROUPS = ["Todos", "Trabalho", "Pastor", "Toy", "Esportivo", "Companhia"];
-const ENTITIES = ["Todos", "CBKC", "FCI", "AKC"];
 
 const formatDateBR = (iso) => {
   if (!iso) return "Não informada";
@@ -103,9 +94,6 @@ const Pedigree = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [size, setSize] = useState("Todos");
-  const [group, setGroup] = useState("Todos");
-  const [entity, setEntity] = useState("Todos");
-  const [championOnly, setChampionOnly] = useState(false);
   const [selected, setSelected] = useState(null);
   const [detailDog, setDetailDog] = useState(null);
   const [currentTab, setCurrentTab] = useState("catalogo");
@@ -120,9 +108,6 @@ const Pedigree = () => {
       const data = await petsService.list();
       if (Array.isArray(data) && data.length > 0) {
         const mapped = data.map((p) => {
-          const regNum = p.token_publico
-            ? `CBKC-${p.token_publico.slice(0, 8).toUpperCase()}`
-            : `CBKC-${p.id}`;
           const lin = p.lineage || {};
 
           const fatherName =
@@ -136,31 +121,16 @@ const Pedigree = () => {
             id: p.id,
             name: p.nome,
             breed: p.raca || "SRD",
-            registry: lin.registro || regNum,
-            entity: lin.registro?.startsWith("FCI")
-              ? "FCI"
-              : lin.registro?.startsWith("AKC")
-              ? "AKC"
-              : "CBKC",
+            registry: lin.registro || "Não informado",
             size: p.porte || "Médio",
-            group: "Companhia",
-            champion: Boolean(lin.pai_titulos || lin.mae_titulos),
             sex: p.sexo || "Macho",
             gender: p.sexo || "Macho",
             age: formatAge(p.data_nascimento),
             microchip: p.microchip || "Não informado",
-            color: p.cor || "Padrão",
+            color: p.cor || "Não informada",
             birth: formatDateBR(p.data_nascimento),
             rawBirth: p.data_nascimento || "",
-            kennel: "Canil Oficial LivePet",
-            breeder: "Tutor Responsável",
-            owner: "Tutor Oficial",
-            city: "Goiânia, GO",
-            qr: `https://livepet.app/cartao?token=${p.token_publico || p.id}`,
             img: getPetPhoto(p.foto_url),
-            rating: 5.0,
-            reviews: 1,
-            vetNote: "Laudo veterinário e vacinação preventiva em dia.",
             rawPet: p,
             lineage: lin,
             isVerified: lin.status_verificacao === "aprovado",
@@ -169,22 +139,6 @@ const Pedigree = () => {
             parents: {
               father: fatherName,
               mother: motherName,
-            },
-            health: {
-              hip: "Laudo Normal (A)",
-              elbows: "Grau 0 (Normal)",
-              eyes: "Livre de anomalias",
-              dna: "Perfil arquivado",
-              vaccines:
-                (p.vaccines || []).length > 0 ? "Em dia" : "A atualizar",
-            },
-            titles: ["Registro LivePet Oficial"],
-            ratings: {
-              structure: 4.8,
-              movement: 4.9,
-              temperament: 5.0,
-              head: 4.7,
-              coat: 4.8,
             },
           };
         });
@@ -238,7 +192,7 @@ const Pedigree = () => {
       await lineageService.approveRequest(requestId);
       toast.dismiss(toastId);
       toast.success("Vínculo de linhagem aprovado com sucesso!", {
-        description: "A árvore genealógica do pet foi atualizada e verificada.",
+        description: "A árvore genealógica do pet foi atualizada.",
       });
       await Promise.all([loadRequests(), fetchDogs()]);
     } catch (err) {
@@ -286,9 +240,6 @@ const Pedigree = () => {
   const filtered = useMemo(() => {
     return dogs.filter((d) => {
       if (size !== "Todos" && d.size !== size) return false;
-      if (group !== "Todos" && d.group !== group) return false;
-      if (entity !== "Todos" && d.entity !== entity) return false;
-      if (championOnly && !d.champion) return false;
       if (search) {
         const q = search.toLowerCase();
         return (
@@ -299,9 +250,7 @@ const Pedigree = () => {
       }
       return true;
     });
-  }, [dogs, search, size, group, entity, championOnly]);
-
-  const certificateUrl = selected ? `https://livepet.app/pedigree/${selected.id}` : '';
+  }, [dogs, search, size]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -331,13 +280,13 @@ const Pedigree = () => {
             Pedigree Digital LivePet
           </span>
           <h1 className="mt-5 max-w-3xl font-display text-4xl font-bold leading-[1.05] sm:text-5xl">
-            Cadastre, valide e compartilhe o{" "}
-            <span className="italic text-warm">pedigree oficial</span> do seu
+            Registre e veja a{" "}
+            <span className="italic text-warm">árvore genealógica</span> do seu
             cão.
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-primary-foreground/75">
-            Certificado digital com QR Code, árvore genealógica, avaliações e
-            laudos veterinários — verificado junto a CBKC, FCI e AKC.
+            Linhagem informada pelos tutores. O LivePet não confere registros
+            em entidades de criação.
           </p>
         </div>
       </section>
@@ -375,49 +324,6 @@ const Pedigree = () => {
                   value={size}
                   onChange={(v) => setSize(v)}
                 />
-
-                <FilterChips
-                  label="Grupo"
-                  options={GROUPS}
-                  value={group}
-                  onChange={(v) => setGroup(v)}
-                />
-
-                <FilterChips
-                  label="Entidade"
-                  options={ENTITIES}
-                  value={entity}
-                  onChange={(v) => setEntity(v)}
-                />
-
-                <button
-                  onClick={() => setChampionOnly((c) => !c)}
-                  className={`group flex w-full items-center justify-between rounded-xl border-2 p-3 transition-all ${
-                    championOnly
-                      ? "border-warm bg-warm/10"
-                      : "border-border bg-card hover:border-warm/50"
-                  }`}
-                >
-                  <span className="flex items-center gap-2 text-sm font-semibold">
-                    <Crown
-                      className={`h-4 w-4 transition-all ${
-                        championOnly ? "text-warm" : "text-muted-foreground"
-                      } ${championOnly ? "rotate-12 scale-110" : ""}`}
-                    />
-                    Apenas campeões
-                  </span>
-                  <span
-                    className={`relative h-5 w-9 rounded-full transition-colors ${
-                      championOnly ? "bg-warm" : "bg-muted"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-4 w-4 rounded-full bg-card shadow-sm transition-all ${
-                        championOnly ? "left-[18px]" : "left-0.5"
-                      }`}
-                    />
-                  </span>
-                </button>
 
                 <div className="rounded-xl bg-primary-soft/50 p-3 text-center">
                   <p className="font-display text-2xl font-bold text-primary">
@@ -559,7 +465,6 @@ const Pedigree = () => {
                 {selected && (
                   <DigitalCertificate
                     dog={selected}
-                    certificateUrl={certificateUrl}
                   />
                 )}
 
@@ -575,8 +480,7 @@ const Pedigree = () => {
                         Cães com pedigree disponível
                       </h2>
                       <p className="text-xs text-muted-foreground">
-                        Toque em um card para abrir o certificado digital
-                        completo.
+                        Toque em um card para abrir a ficha completa.
                       </p>
                     </div>
                     <div className="flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 shadow-soft">
@@ -603,8 +507,7 @@ const Pedigree = () => {
                         Nenhum pet cadastrado ainda
                       </p>
                       <p className="mt-1 text-sm">
-                        Cadastre seu pet para emitir o certificado digital de
-                        pedigree oficial com QR Code.
+                        Cadastre seu pet para registrar a árvore genealógica dele.
                       </p>
                       <div className="mt-4 flex justify-center">
                         <Button
@@ -652,18 +555,7 @@ const Pedigree = () => {
 
                               {/* Top badges */}
                               <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
-                                <div className="flex flex-col gap-1.5">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary backdrop-blur">
-                                    <ShieldCheck className="h-3 w-3" />
-                                    {dog.entity}
-                                  </span>
-                                  {dog.champion && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-warm to-warm/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-warm-foreground shadow-warm">
-                                      <Crown className="h-3 w-3" />
-                                      Campeão
-                                    </span>
-                                  )}
-                                </div>
+                                <span />
                                 <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-bold text-primary-foreground backdrop-blur">
                                   <Calendar className="h-3 w-3 text-warm" />
                                   {dog.birth !== "Não informada" ? dog.birth : dog.age}
@@ -691,7 +583,6 @@ const Pedigree = () => {
                                 <MetaChip>{dog.age}</MetaChip>
                                 <MetaChip>{dog.gender}</MetaChip>
                                 <MetaChip>{dog.size}</MetaChip>
-                                <MetaChip>{dog.city}</MetaChip>
                               </div>
 
                               {/* parents */}
@@ -714,21 +605,13 @@ const Pedigree = () => {
                                 </div>
                               </div>
 
-                              {/* vet note */}
-                              <div className="flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2 text-[11px] text-foreground">
-                                <HeartPulse className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                                <p className="line-clamp-2 leading-snug">
-                                  {dog.vetNote}
-                                </p>
-                              </div>
-
                               {/* footer */}
                               <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3">
                                 <span className="font-mono text-[10px] font-semibold text-muted-foreground">
                                   {dog.registry}
                                 </span>
                                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary transition-transform duration-300 group-hover:translate-x-1">
-                                  Ver certificado
+                                  Ver ficha
                                   <Sparkles className="h-3 w-3" />
                                 </span>
                               </div>
@@ -807,18 +690,7 @@ const DogDetailModal = ({ dog, onClose, onViewCertificate, onViewTree }) => {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/10" />
 
                 <div className="absolute left-4 right-4 top-4 flex items-start justify-between gap-2">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-primary backdrop-blur">
-                      <ShieldCheck className="h-3 w-3" />
-                      {dog.entity} verificado
-                    </span>
-                    {dog.champion && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-warm to-warm/80 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-warm-foreground shadow-warm">
-                        <Crown className="h-3 w-3" />
-                        Campeão
-                      </span>
-                    )}
-                  </div>
+                  <span />
                   <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-primary-foreground backdrop-blur">
                     <Calendar className="h-3 w-3 text-warm" />
                     {dog.birth !== "Não informada" ? dog.birth : dog.age}
@@ -833,7 +705,7 @@ const DogDetailModal = ({ dog, onClose, onViewCertificate, onViewTree }) => {
                     {dog.name}
                   </h3>
                   <p className="mt-1 text-xs text-primary-foreground/85">
-                    {dog.breed} · {dog.group}
+                    {dog.breed}
                   </p>
                 </div>
               </div>
@@ -857,12 +729,6 @@ const DogDetailModal = ({ dog, onClose, onViewCertificate, onViewTree }) => {
                   </DetailCell>
                   <DetailCell icon={Palette} label="Pelagem">
                     {dog.color}
-                  </DetailCell>
-                  <DetailCell icon={MapPin} label="Cidade">
-                    {dog.city}
-                  </DetailCell>
-                  <DetailCell icon={UserIcon} label="Tutor / canil" wide>
-                    {dog.owner}
                   </DetailCell>
                 </dl>
 
@@ -889,14 +755,6 @@ const DogDetailModal = ({ dog, onClose, onViewCertificate, onViewTree }) => {
                   </div>
                 </div>
 
-                {/* Vet note */}
-                <div className="mt-4 flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2.5 text-[12px] text-foreground">
-                  <HeartPulse className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <p className="leading-snug">
-                    {dog.vetNote || "Acompanhamento veterinário e vacinas em dia."}
-                  </p>
-                </div>
-
                 {/* CTAs */}
                 <div className="mt-6 grid gap-2 sm:grid-cols-2">
                   <Button
@@ -904,7 +762,7 @@ const DogDetailModal = ({ dog, onClose, onViewCertificate, onViewTree }) => {
                     className="rounded-full gradient-primary text-primary-foreground shadow-glow"
                   >
                     <ShieldCheck className="h-4 w-4" />
-                    Ver certificado
+                    Ver ficha
                   </Button>
                   <Button
                     onClick={() => onViewTree(dog)}
@@ -967,13 +825,13 @@ const FilterChips = ({ label, options, value, onChange }) => (
   </div>
 );
 
-const DigitalCertificate = ({ dog, certificateUrl }) => {
+const DigitalCertificate = ({ dog }) => {
   return (
     <Card className="relative overflow-hidden border-2 border-warm/30 bg-card p-0 shadow-glow">
       {/* decorative top stripe */}
       <div className="h-2 bg-gradient-to-r from-primary via-warm to-primary" />
 
-      <div className="relative grid gap-0 p-6 md:grid-cols-[minmax(0,1fr)_280px] md:p-8">
+      <div className="relative grid gap-0 p-6 md:p-8">
         <div className="space-y-5">
           {/* Header */}
           <div className="flex items-start justify-between gap-4 border-b-2 border-dashed border-border pb-5">
@@ -983,10 +841,10 @@ const DigitalCertificate = ({ dog, certificateUrl }) => {
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                  Certificado de Pedigree
+                  Ficha de linhagem
                 </p>
                 <p className="font-display text-base font-bold text-foreground">
-                  LivePet · {dog.entity} Verificado
+                  LivePet · dados informados pelo tutor
                 </p>
               </div>
             </div>
@@ -1011,16 +869,6 @@ const DigitalCertificate = ({ dog, certificateUrl }) => {
                 {dog.breed} · {dog.gender} · {dog.color}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-                  <ShieldCheck className="h-3 w-3" />
-                  {dog.entity || "CBKC"} Oficial
-                </span>
-                {dog.champion && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-warm px-2 py-0.5 text-[10px] font-bold uppercase text-warm-foreground shadow-warm">
-                    <Crown className="h-3 w-3" />
-                    Campeão
-                  </span>
-                )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                   <Calendar className="h-3 w-3" />
                   Nascimento: {dog.birth}
@@ -1061,60 +909,6 @@ const DigitalCertificate = ({ dog, certificateUrl }) => {
             <InfoCell icon={Dna} label="Mãe" value={dog.parents?.mother || "—"} />
           </div>
 
-          {/* Vet note */}
-          <div className="rounded-2xl border border-primary/20 bg-primary-soft/40 p-4">
-            <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-              <HeartPulse className="h-3.5 w-3.5" />
-              Avaliação Veterinária
-            </div>
-            <p className="text-sm text-foreground">{dog.vetNote}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              className="rounded-full gradient-primary text-primary-foreground"
-            >
-              <Download className="h-4 w-4" />
-              Baixar PDF
-            </Button>
-            <Button size="sm" variant="outline" className="rounded-full">
-              <Share2 className="h-4 w-4" />
-              Compartilhar
-            </Button>
-          </div>
-        </div>
-
-        {/* QR side */}
-        <div className="relative flex flex-col items-center justify-center gap-4 border-t-2 border-dashed border-border pt-6 md:border-l-2 md:border-t-0 md:pl-8 md:pt-0">
-          <div className="relative rounded-2xl border-2 border-border bg-card p-4 shadow-soft">
-            <span className="absolute -right-3 -top-3 z-10 flex h-14 w-14 rotate-12 items-center justify-center rounded-full border-[3px] border-warm bg-card shadow-warm">
-              <div className="text-center leading-tight">
-                <ShieldCheck
-                  className="mx-auto h-3.5 w-3.5 text-warm"
-                  strokeWidth={2.5}
-                />
-                <p className="mt-0.5 font-display text-[7px] font-bold uppercase tracking-wider text-warm">
-                  Verificado
-                </p>
-              </div>
-            </span>
-            <QRCodeSVG
-              value={certificateUrl}
-              size={160}
-              level="H"
-              bgColor="transparent"
-              fgColor="hsl(152 76% 14%)"
-            />
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Escaneie para validar
-            </p>
-            <p className="mt-1 font-mono text-[10px] text-primary break-all">
-              livepet.app/p/{dog.id}
-            </p>
-          </div>
         </div>
       </div>
 
@@ -1140,8 +934,7 @@ const FamilyTree = ({ dog }) => {
     gender: dog.gender === "Macho" ? "M" : "F",
     img: dog.img,
     registry: dog.registry,
-    champion: dog.champion,
-    titles: dog.titles || ["Pet atual"],
+    titles: ["Pet atual"],
   };
   const father = {
     id: "f",
@@ -1406,12 +1199,12 @@ const FamilyTree = ({ dog }) => {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.25em] text-primary">
               <Dna className="h-3 w-3" />
-              Linhagem oficial
+              Linhagem informada
             </span>
             {dog.isVerified ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-emerald-600 ring-1 ring-emerald-500/30">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                🛡️ Verificado Oficial LivePet
+                Vínculo aprovado
               </span>
             ) : dog.isPending ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-600 ring-1 ring-amber-500/30">
@@ -1634,17 +1427,6 @@ const FamilyTree = ({ dog }) => {
         </div>
       </div>
 
-      {/* footer legend */}
-      <div className="relative mt-6 flex flex-wrap items-center justify-center gap-5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <Crown className="h-3 w-3 text-accent-yellow" />
-          Campeão verificado
-        </span>
-        <span className="flex items-center gap-1.5">
-          <CheckCircle2 className="h-3 w-3 text-primary" />
-          CBKC / FCI / AKC
-        </span>
-      </div>
     </div>
   );
 };
@@ -2024,7 +1806,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
               {currentLineage?.status_verificacao === "aprovado" ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-3 py-1 text-[11px] font-bold text-emerald-300 ring-1 ring-emerald-500/40">
                   <ShieldCheck className="h-3.5 w-3.5" />
-                  Verificado Oficial LivePet
+                  Vínculo aprovado
                 </span>
               ) : currentLineage?.status_verificacao === "pendente" ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1 text-[11px] font-bold text-amber-300 ring-1 ring-amber-500/40">
@@ -2066,7 +1848,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
             </h3>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field
-                label="Número de Registro Oficial (CBKC / FCI / AKC)"
+                label="Número de registro (se tiver)"
                 placeholder="Ex.: CBKC 14.892 ou FCI 99.412"
                 value={registro}
                 onChange={(e) => setRegistro(e.target.value)}
@@ -2085,7 +1867,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
               </div>
               <div className="space-y-2">
                 <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Token Público de Validação
+                  Código do pet no LivePet
                 </Label>
                 <Input
                   disabled
@@ -2108,7 +1890,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                     Padreador (Pai)
                   </h4>
                   <p className="text-[11px] text-muted-foreground">
-                    Linhagem paterna oficial de 1ª geração
+                    Linhagem paterna de 1ª geração
                   </p>
                 </div>
               </div>
@@ -2260,7 +2042,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                     Matriz (Mãe)
                   </h4>
                   <p className="text-[11px] text-muted-foreground">
-                    Linhagem materna oficial de 1ª geração
+                    Linhagem materna de 1ª geração
                   </p>
                 </div>
               </div>
@@ -2423,7 +2205,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                   onChange={(e) => setAvoPatMNome(e.target.value)}
                 />
                 <Field
-                  label="Registro Oficial"
+                  label="Registro"
                   placeholder="Ex.: FCI 04.221"
                   value={avoPatMRegistro}
                   onChange={(e) => setAvoPatMRegistro(e.target.value)}
@@ -2442,7 +2224,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                   onChange={(e) => setAvoPatFNome(e.target.value)}
                 />
                 <Field
-                  label="Registro Oficial"
+                  label="Registro"
                   placeholder="Ex.: CBKC 04.118"
                   value={avoPatFRegistro}
                   onChange={(e) => setAvoPatFRegistro(e.target.value)}
@@ -2461,7 +2243,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                   onChange={(e) => setAvoMatMNome(e.target.value)}
                 />
                 <Field
-                  label="Registro Oficial"
+                  label="Registro"
                   placeholder="Ex.: AKC 04.502"
                   value={avoMatMRegistro}
                   onChange={(e) => setAvoMatMRegistro(e.target.value)}
@@ -2480,7 +2262,7 @@ const RegistrationForm = ({ pets = [], selectedPet, onSaved }) => {
                   onChange={(e) => setAvoMatFNome(e.target.value)}
                 />
                 <Field
-                  label="Registro Oficial"
+                  label="Registro"
                   placeholder="Ex.: FCI 04.901"
                   value={avoMatFRegistro}
                   onChange={(e) => setAvoMatFRegistro(e.target.value)}

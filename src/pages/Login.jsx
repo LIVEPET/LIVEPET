@@ -129,7 +129,7 @@ const Login = () => {
               <span className="italic text-primary">Menos planilhas.</span>
             </h1>
             <p className="mt-5 max-w-md text-base text-muted-foreground">
-              Prontuário, vacinas, agendamentos e pedigree em um app feito com —
+              Prontuário, vacinas e pedigree em um app feito com —
               e para — quem ama animais.
             </p>
           </div>
@@ -143,13 +143,13 @@ const Login = () => {
               },
               {
                 icon: Bell,
-                title: "Lembretes inteligentes",
-                desc: "Vacinas e consultas no tempo certo.",
+                title: "Datas de vacina à vista",
+                desc: "Veja o próximo reforço de cada vacina na carteira do seu pet.",
               },
               {
                 icon: Shield,
-                title: "Validação de pedigree",
-                desc: "Disponível nos planos Pro e Família.",
+                title: "Árvore genealógica",
+                desc: "Registre a linhagem informada por você.",
               },
             ].map(({ icon: Icon, title, desc }) => (
               <li
@@ -213,7 +213,7 @@ const Login = () => {
                 <p className="text-sm text-muted-foreground">
                   {tab === "login"
                     ? "Que bom te ver de novo por aqui."
-                    : "É grátis e leva menos de 1 minuto."}
+                    : "É grátis."}
                 </p>
               </div>
             </div>

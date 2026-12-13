@@ -205,7 +205,7 @@ describe("<Profile />", () => {
     expect(within(painel).queryByText("Thor")).not.toBeInTheDocument();
     expect(within(painel).getByText("Registro: CBKC 4521987")).toBeInTheDocument();
     expect(within(painel).getAllByText(/^Registro:/)).toHaveLength(1);
-    expect(within(painel).getByText("Verificado")).toBeInTheDocument();
+    expect(within(painel).getByText("Vínculo aprovado")).toBeInTheDocument();
     expect(within(painel).getByText("Declarado pelo tutor")).toBeInTheDocument();
     expect(within(painel).queryByText(/emitidos junto à CBKC/i)).not.toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ const Hero = ({ stats, loading, error }) => {
         <div className="flex flex-col gap-7 animate-fade-up">
           <span className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/20 bg-card/80 px-4 py-2 text-xs font-semibold text-primary backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-warm" />
-            Validação de pedigree oficial
+            Árvore genealógica do seu pet
           </span>
 
           <h1 className="font-display text-4xl font-bold leading-[0.95] text-foreground text-balance sm:text-5xl lg:text-6xl">
@@ -27,7 +27,7 @@ const Hero = ({ stats, loading, error }) => {
             <span className="font-semibold text-foreground">
               Tudo o que você precisa:
             </span>{" "}
-            validação de pedigree, Cartão Animal com QR Code, carteira de
+            árvore genealógica, Cartão Animal com QR Code, carteira de
             vacinas, árvore genealógica, match e adoção responsável, além da
             rede de cuidados do seu pet.
           </p>

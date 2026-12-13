@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Instagram, Facebook, Youtube, Heart } from "lucide-react";
+import { Heart } from "lucide-react";
 import Logo from "./Logo";
 
 const productLinks = [
@@ -18,7 +18,6 @@ const communityLinks = [
 
 const supportLinks = [
   { label: "Central de Ajuda", to: "/#faq" },
-  { label: "Privacidade", to: "/#" },
 ];
 
 const Footer = () => {
@@ -32,36 +31,6 @@ const Footer = () => {
               Cuidar nunca foi tão fácil. Toda a saúde do seu pet, organizada
               com carinho.
             </p>
-            <div className="flex items-center gap-2 pt-1">
-              {[
-                {
-                  Icon: Instagram,
-                  href: "https://instagram.com",
-                  label: "Instagram",
-                },
-                {
-                  Icon: Facebook,
-                  href: "https://facebook.com",
-                  label: "Facebook",
-                },
-                {
-                  Icon: Youtube,
-                  href: "https://youtube.com",
-                  label: "YouTube",
-                },
-              ].map(({ Icon, href, label }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  aria-label={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary-soft hover:text-primary"
-                >
-                  <Icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
           </div>
 
           <FooterCol title="Produto" links={productLinks} />

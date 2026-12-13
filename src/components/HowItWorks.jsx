@@ -11,9 +11,9 @@ import {
 const features = [
   {
     icon: ShieldCheck,
-    title: "Validação de pedigree",
+    title: "Pedigree informado",
     description:
-      "Certificados verificados com selo oficial e histórico de linhagem confiável.",
+      "Registre a linhagem do seu pet. As informações são declaradas pelos tutores.",
     anim: "animate-wiggle-slow",
   },
   {
@@ -27,7 +27,7 @@ const features = [
     icon: Syringe,
     title: "Carteira de vacinas",
     description:
-      "Histórico completo, lembretes automáticos e alertas inteligentes.",
+      "Histórico do pet organizado em um só lugar.",
     anim: "animate-heartbeat",
   },
   {
@@ -39,9 +39,9 @@ const features = [
   },
   {
     icon: Heart,
-    title: "Match e adoção responsável",
+    title: "Adoção responsável",
     description:
-      "Encontre o pet ideal com base em perfil, rotina e compatibilidade.",
+      "Veja anúncios de adoção e fale com quem publicou.",
     anim: "animate-heartbeat",
   },
   {

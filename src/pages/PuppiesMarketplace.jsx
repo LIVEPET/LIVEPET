@@ -316,9 +316,7 @@ const PuppiesMarketplace = () => {
         pedigree: formPedigree,
         pedigree_registro: formPedigree ? formPedigreeReg.trim() || null : null,
         telefone_contato: formPhone.trim() || currentUser?.telefone || null,
-        descricao:
-          formDesc.trim() ||
-          "Filhote criado com carinho, alimentação de qualidade e acompanhamento veterinário em dia.",
+        descricao: formDesc.trim() || null,
         foto_url: photoToUse,
         pet_id: selectedMyPetId !== "manual" ? Number(selectedMyPetId) : null,
       };
@@ -461,8 +459,8 @@ const PuppiesMarketplace = () => {
             <span className="italic text-warm">comunidade</span>.
           </h1>
           <p className="mt-3 max-w-2xl text-base text-primary-foreground/75">
-            Encontre um novo companheiro ou anuncie com responsabilidade. Adoção responsável e ninhadas
-            verificadas, com pedigree certificado e chat direto com o tutor.
+            Encontre um novo companheiro ou anuncie com responsabilidade. Os anúncios são publicados por
+            tutores. O LivePet não verifica anunciantes, saúde nem pedigree.
           </p>
         </div>
       </section>
@@ -548,11 +546,8 @@ const PuppiesMarketplace = () => {
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <p>
             Mostrando <strong>{filteredAndSortedListings.length}</strong>{" "}
-            {filteredAndSortedListings.length === 1 ? "anúncio oficial" : "anúncios oficiais"} no catálogo.
+            {filteredAndSortedListings.length === 1 ? "anúncio" : "anúncios"} no catálogo.
           </p>
-          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5 text-primary" /> Anúncios verificados periodicamente a cada 30 dias
-          </span>
         </div>
 
         {/* Grid de Anúncios Reais */}
@@ -562,7 +557,7 @@ const PuppiesMarketplace = () => {
               <PawPrint className="h-6 w-6" />
             </div>
             <p className="text-base font-semibold">Carregando anúncios...</p>
-            <p className="text-xs text-muted-foreground">Consultando catálogo oficial de filhotes e ninhadas.</p>
+            <p className="text-xs text-muted-foreground">Só um instante.</p>
           </div>
         ) : filteredAndSortedListings.length === 0 ? (
           <div className="rounded-3xl border border-dashed bg-card/60 p-12 text-center">
@@ -571,7 +566,7 @@ const PuppiesMarketplace = () => {
             </div>
             <h3 className="text-lg font-bold text-foreground">Nenhum filhote anunciado no momento</h3>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Apenas filhotes cadastrados oficialmente por tutores ou criadores aparecem aqui.
+              Aqui aparecem os anúncios publicados por tutores e criadores.
               Seja o primeiro a anunciar um filhote ou ninhada da sua criação!
             </p>
             <Button
@@ -769,7 +764,7 @@ const PuppiesMarketplace = () => {
                 </Badge>
                 {previewPuppy.pedigree && (
                   <Badge className="rounded-full bg-warm text-foreground font-bold backdrop-blur">
-                    Pedigree Certificado
+                    Pedigree informado
                   </Badge>
                 )}
               </div>
@@ -812,7 +807,7 @@ const PuppiesMarketplace = () => {
                 <div className="rounded-2xl bg-warm/15 border border-warm/30 p-3 flex items-center gap-2 text-xs">
                   <Award className="h-4 w-4 text-warm shrink-0" />
                   <span>
-                    Registro de Linhagem Oficial: <strong>{previewPuppy.pedigree_registro}</strong>
+                    Registro informado pelo anunciante: <strong>{previewPuppy.pedigree_registro}</strong>
                   </span>
                 </div>
               )}
@@ -837,7 +832,7 @@ const PuppiesMarketplace = () => {
                     </div>
                     <div>
                       <p className="font-semibold text-sm">{previewPuppy.tutor_nome}</p>
-                      <p className="text-xs text-muted-foreground">Membro verificado no LivePet</p>
+                      <p className="text-xs text-muted-foreground">Membro do LivePet</p>
                     </div>
                   </div>
 
@@ -1151,7 +1146,7 @@ const PuppiesMarketplace = () => {
             <div className="rounded-2xl border p-3.5 space-y-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-bold text-foreground">Certificado de Pedigree</p>
+                  <p className="text-xs font-bold text-foreground">Pedigree (informado por você)</p>
                   <p className="text-[10px] text-muted-foreground">O filhote possui registro oficial em kennel club?</p>
                 </div>
                 <Switch checked={formPedigree} onCheckedChange={setFormPedigree} />
@@ -1189,7 +1184,7 @@ const PuppiesMarketplace = () => {
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <Clock className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
               <span>
-                <strong>Ciclo de 30 dias:</strong> Após 30 dias, você receberá uma confirmação automática no Chat. Se não for respondida em 24h, o anúncio será removido automaticamente para manter a base limpa.
+                <strong>Ciclo de 30 dias:</strong> Após 30 dias, é preciso renovar o anúncio na tela de Chat. Sem resposta em 24h, ele é removido. O LivePet não envia aviso fora do site.
               </span>
             </div>
 
