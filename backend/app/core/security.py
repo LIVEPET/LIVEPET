@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional, Union
 import bcrypt
@@ -70,8 +71,6 @@ class InMemoryRateLimiter:
         self.lock = Lock()
 
     def is_allowed(self, key: str) -> bool:
-        if key in ["testclient", "test"]:
-            return True
         now = time.time()
         with self.lock:
             # Remove timestamps fora da janela
@@ -89,10 +88,15 @@ class InMemoryRateLimiter:
 
 
 def get_client_ip(request: Request) -> str:
-    """Extrai o IP real do cliente considerando proxies (Render/Cloudflare/Nginx)."""
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """IP usado como chave dos limitadores.
+
+    No Render a API fica atrás da Cloudflare, que define CF-Connecting-IP com o IP de quem
+    conectou. Fora do Render vale o IP da própria conexão.
+    """
+    if os.getenv("RENDER"):
+        cf_ip = request.headers.get("cf-connecting-ip")
+        if cf_ip:
+            return cf_ip.strip()
     return request.client.host if request.client else "127.0.0.1"
 
 
@@ -100,4 +104,7 @@ def get_client_ip(request: Request) -> str:
 login_rate_limiter = InMemoryRateLimiter(max_requests=15, window_seconds=60)
 register_rate_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=600)
 public_qr_rate_limiter = InMemoryRateLimiter(max_requests=60, window_seconds=60)
+# Limites por conta, independentes do IP de origem
+login_account_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=900)
+password_change_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=900)
 

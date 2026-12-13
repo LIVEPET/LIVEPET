@@ -65,20 +65,14 @@ class PetResponse(PetBase):
     model_config = ConfigDict(from_attributes=True)
 
 
-class PetExploreResponse(PetBase):
-    """Schema de resposta para pets disponíveis na comunidade / MatchPet."""
+class PetExploreResponse(BaseModel):
+    """Dados de um pet que outros tutores podem ver na descoberta (MatchPet)."""
     id: int
-    user_id: int
-    token_publico: str
-    tutor_id: int
-    tutor_nome: str
+    nome: str
+    especie: str
+    raca: Optional[str] = None
+    foto_url: Optional[str] = None
     tutor_cidade: Optional[str] = None
-    tutor_telefone: Optional[str] = None
-    vaccines: list[VaccineResponse] = []
-    medical_records: list[MedicalRecordResponse] = []
-    lineage: Optional[LineageResponse] = None
-
-    model_config = ConfigDict(from_attributes=True)
 
 
 class VaccinePublicSummary(BaseModel):

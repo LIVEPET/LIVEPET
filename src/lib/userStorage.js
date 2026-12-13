@@ -1,7 +1,7 @@
 /**
  * Dados salvos no navegador separados por usuário.
  *
- * Tarefas e conversas ficam no localStorage. Com uma chave única para todos,
+ * Tarefas e outras listas ficam no localStorage. Com uma chave única para todos,
  * quem entrasse depois no mesmo navegador via os dados da conta anterior.
  * Aqui cada usuário tem a própria chave: "<base>__u<id do usuário>".
  */

@@ -669,24 +669,6 @@ export const marketplaceService = {
       body: { acao },
     });
   },
-
-  /**
-   * Ambiente de Teste: Simula passagem de 30 dias para disparar confirmação via chat
-   */
-  async simulate30Days(listingId) {
-    return apiFetch(`/api/v1/marketplace/listings/${listingId}/simulate-30-days`, {
-      method: "POST",
-    });
-  },
-
-  /**
-   * Ambiente de Teste: Simula passagem de 24h sem resposta para exclusão automática
-   */
-  async simulateExpire24h(listingId) {
-    return apiFetch(`/api/v1/marketplace/listings/${listingId}/simulate-expire-24h`, {
-      method: "POST",
-    });
-  },
 };
 
 export const clinicService = {

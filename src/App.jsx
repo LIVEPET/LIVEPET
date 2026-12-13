@@ -23,7 +23,6 @@ import NewVaccine from "./pages/NewVaccine";
 import PetCard from "./pages/PetCard";
 import Profile from "./pages/Profile";
 import EditProfile from "./pages/EditProfile";
-import Chat from "./pages/Chat";
 import NotFound from "./pages/NotFound";
 
 import ClinicLogin from "./pages/Clinic/ClinicLogin";
@@ -101,7 +100,7 @@ const App = () => (
               <Route path="/matchpet" element={<MatchPet />} />
               <Route path="/saude" element={<PetHealth />} />
               <Route path="/saude/vacinas/nova" element={<NewVaccine />} />
-              <Route path="/chat" element={<Chat />} />
+              <Route path="/chat" element={<Navigate to="/vitrine-pet" replace />} />
               <Route path="/perfil" element={<Profile />} />
               <Route path="/perfil/editar" element={<EditProfile />} />
             </Route>

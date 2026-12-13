@@ -82,8 +82,8 @@ def test_create_and_delete_marketplace_listing(client, test_user, auth_headers):
         "idade_meses": 2,
         "quantidade": 4,
         "cidade": "Campinas - SP",
-        "tipo": "venda",
-        "preco": 1800.0,
+        "tipo": "adocao",
+        "preco": 0.0,
         "pedigree": True,
         "pedigree_registro": "CBKC-12345",
         "descricao": "Filhotes vacinados e vermifugados.",
@@ -94,7 +94,7 @@ def test_create_and_delete_marketplace_listing(client, test_user, auth_headers):
     listing = create_res.json()
     assert listing["id"] is not None
     assert listing["titulo"] == payload["titulo"]
-    assert listing["preco"] == 1800.0
+    assert listing["preco"] == 0.0
     assert listing["is_owner"] is True
     assert listing["tutor_nome"] == "Anunciante Teste"
 
@@ -121,21 +121,23 @@ def test_30_days_confirmation_and_renewal(client, test_user, auth_headers, db_se
         titulo="Filhote Spitz Alemão",
         especie="Cachorro",
         raca="Spitz",
-        preco=2500.0,
-        tipo="venda",
+        preco=0.0,
+        tipo="adocao",
         status="active",
     )
     db_session.add(listing)
     db_session.commit()
     db_session.refresh(listing)
 
-    # Simula 30 dias decorridos
-    sim_res = client.post(f"/api/v1/marketplace/listings/{listing.id}/simulate-30-days", headers=auth_headers)
-    assert sim_res.status_code == 200
-    assert sim_res.json()["listing"]["needs_confirmation"] is True
-    assert sim_res.json()["listing"]["status"] == "pending_confirmation"
+    # Anúncio com mais de 30 dias passa a pedir confirmação
+    listing.criado_em = datetime.now(timezone.utc) - timedelta(days=31)
+    db_session.commit()
 
-    # Confirmação pré-definida: "renovar" (sim, ainda está vendendo)
+    pendente = client.get("/api/v1/marketplace/listings", headers=auth_headers).json()[0]
+    assert pendente["needs_confirmation"] is True
+    assert pendente["status"] == "pending_confirmation"
+
+    # Confirmação pré-definida: "renovar" (o anúncio continua)
     confirm_res = client.post(
         f"/api/v1/marketplace/listings/{listing.id}/confirm",
         json={"acao": "renovar"},
@@ -155,16 +157,11 @@ def test_24h_unanswered_deletes_listing(client, test_user, auth_headers, db_sess
         especie="Gato",
         tipo="adocao",
         preco=0.0,
-        status="active",
+        status="pending_confirmation",
+        confirmacao_enviada_em=datetime.now(timezone.utc) - timedelta(hours=25),
     )
     db_session.add(listing)
     db_session.commit()
-    db_session.refresh(listing)
-
-    # Simula que passaram 24h sem resposta
-    sim_expire = client.post(f"/api/v1/marketplace/listings/{listing.id}/simulate-expire-24h", headers=auth_headers)
-    assert sim_expire.status_code == 200
-    assert sim_expire.json()["deleted"] is True
 
     # Verifica se sumiu do banco e da listagem
     list_res = client.get("/api/v1/marketplace/listings")
