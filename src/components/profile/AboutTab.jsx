@@ -52,7 +52,7 @@ const AboutTab = ({ currentUser, onEdit }) => (
       </div>
     </Card>
 
-    <SecurityCard email={currentUser?.email ?? ""} />
+    <SecurityCard email={currentUser?.email ?? ""} temSenha={currentUser?.tem_senha !== false} />
   </TabsContent>
 );
 

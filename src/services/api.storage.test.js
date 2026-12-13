@@ -88,3 +88,74 @@ describe("conferência da senha atual (#176)", () => {
     expect(getAuthToken()).toBe("token-abc");
   });
 });
+
+describe("entrada com Google", () => {
+  const resposta = (status, body) =>
+    Promise.resolve({ ok: status < 400, status, headers: { get: () => null }, json: async () => body });
+  const corpoEnviado = (espia) => JSON.parse(espia.mock.calls[0][1].body);
+
+  it("resposta ok guarda a sessão", async () => {
+    const espia = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        resposta(200, { status: "ok", access_token: "token-google", token_type: "bearer", user: { id: 5, tem_senha: false } }),
+      );
+
+    const dados = await authService.google({ credential: "comprovante-de-teste" });
+
+    expect(dados.status).toBe("ok");
+    expect(espia.mock.calls[0][0]).toMatch(/\/api\/v1\/auth\/google$/);
+    expect(espia.mock.calls[0][1].method).toBe("POST");
+    expect(corpoEnviado(espia)).toEqual({ credential: "comprovante-de-teste" });
+    expect(getAuthToken()).toBe("token-google");
+    expect(getStoredUser()).toEqual({ id: 5, tem_senha: false });
+  });
+
+  it("respostas cadastro e ligar não abrem sessão nem guardam o comprovante", async () => {
+    const espia = vi.spyOn(globalThis, "fetch");
+    espia.mockImplementationOnce(() => resposta(200, { status: "cadastro", email: "nova@exemplo.com", nome: "Nova" }));
+    espia.mockImplementationOnce(() => resposta(200, { status: "ligar", email: "tutor@exemplo.com" }));
+
+    await expect(authService.google({ credential: "comprovante-de-teste" })).resolves.toMatchObject({ status: "cadastro" });
+    await expect(authService.google({ credential: "comprovante-de-teste" })).resolves.toMatchObject({ status: "ligar" });
+
+    expect(getAuthToken()).toBeNull();
+    expect(getStoredUser()).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain("comprovante-de-teste");
+  });
+
+  it("reenvia o mesmo comprovante com os dados pedidos", async () => {
+    const espia = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => resposta(200, { status: "ok", access_token: "t", user: { id: 6 } }));
+
+    await authService.google({
+      credential: "comprovante-de-teste",
+      dataNascimento: "1990-05-10",
+      aceiteTermos: true,
+      aceitePrivacidade: true,
+    });
+    expect(corpoEnviado(espia)).toEqual({
+      credential: "comprovante-de-teste",
+      data_nascimento: "1990-05-10",
+      aceite_termos: true,
+      aceite_privacidade: true,
+    });
+
+    espia.mockClear();
+    await authService.google({ credential: "comprovante-de-teste", senha: "livepet1" });
+    expect(corpoEnviado(espia)).toEqual({ credential: "comprovante-de-teste", senha: "livepet1" });
+  });
+
+  it("recusa (401) não derruba quem já está logado", async () => {
+    setStoredAuth("token-abc", { id: 1 });
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => resposta(401, { detail: "Senha incorreta." }));
+
+    await expect(authService.google({ credential: "comprovante-de-teste", senha: "errada1" })).rejects.toMatchObject({
+      status: 401,
+      message: "Senha incorreta.",
+    });
+    expect(getAuthToken()).toBe("token-abc");
+    expect(getStoredUser()).toEqual({ id: 1 });
+  });
+});

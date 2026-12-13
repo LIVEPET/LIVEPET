@@ -16,7 +16,9 @@ const VAZIO = { senhaAtual: "", senha: "", confirmacao: "" };
 // Bloco "Segurança" da aba Sobre: troca de senha pelo PUT /api/v1/auth/me (#156).
 // Antes de salvar, a senha atual é conferida na API (#176): só quem a conhece troca a senha.
 // As senhas só existem no estado do formulário: não vão para console, localStorage nem URL.
-const SecurityCard = ({ email }) => {
+// Conta criada pela entrada com Google não tem senha do LivePet: o servidor avisa com
+// `tem_senha: false` e o formulário de troca não aparece.
+const SecurityCard = ({ email, temSenha = true }) => {
   const [mostrar, setMostrar] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const form = useForm({ resolver: zodResolver(passwordSchema), defaultValues: VAZIO, mode: "onChange" });
@@ -43,6 +45,21 @@ const SecurityCard = ({ email }) => {
   };
 
   const tipo = mostrar ? "text" : "password";
+
+  if (!temSenha) {
+    return (
+      <Card className="p-6 border-border/60 shadow-soft space-y-2">
+        <h3 className="flex items-center gap-2 font-display text-lg font-bold text-foreground">
+          <KeyRound className="h-4 w-4 text-primary" />
+          Segurança
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          Você entra com a sua conta Google. Esta conta não tem senha do LivePet, então não há senha para trocar
+          aqui.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="p-6 border-border/60 shadow-soft space-y-4">

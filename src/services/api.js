@@ -219,7 +219,8 @@ async function apiFetch(endpoint, options = {}) {
     }
 
     // Senha errada no login não é sessão expirada: não derruba quem já está logado (#176).
-    const isLoginEndpoint = endpoint.endsWith("/auth/login");
+    // Vale também para a entrada com Google, que responde 401 quando não confirma a conta.
+    const isLoginEndpoint = endpoint.endsWith("/auth/login") || endpoint.endsWith("/auth/google");
     if (response.status === 401 && !isLoginEndpoint) {
       if (isClinicEndpoint) {
         if (getClinicAuthToken() === clinicToken) clearStoredClinicAuth();
@@ -279,6 +280,27 @@ export const authService = {
     });
 
     setStoredAuth(data.access_token, data.user);
+    return data;
+  },
+
+  /**
+   * Entrada com Google: envia o comprovante do Google para o servidor conferir.
+   * Respostas: "ok" (sessão aberta), "cadastro" (faltam a data de nascimento e os aceites)
+   * ou "ligar" (falta a senha do LivePet). Nas duas últimas, a tela reenvia o mesmo
+   * comprovante com os dados. O comprovante não é guardado no navegador.
+   * @param {{ credential: string, dataNascimento?: string, aceiteTermos?: boolean, aceitePrivacidade?: boolean, senha?: string }} dados
+   */
+  async google({ credential, dataNascimento, aceiteTermos, aceitePrivacidade, senha }) {
+    const body = { credential };
+    if (dataNascimento) body.data_nascimento = dataNascimento;
+    if (aceiteTermos) body.aceite_termos = true;
+    if (aceitePrivacidade) body.aceite_privacidade = true;
+    if (senha) body.senha = senha;
+
+    const data = await apiFetch("/api/v1/auth/google", { method: "POST", body });
+    if (data?.status === "ok" && data.access_token) {
+      setStoredAuth(data.access_token, data.user);
+    }
     return data;
   },
 

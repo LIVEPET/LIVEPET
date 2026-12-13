@@ -414,6 +414,18 @@ describe("<Profile />", () => {
     };
   };
 
+  it("segurança: conta que entra só pelo Google não vê a troca de senha", async () => {
+    const user = userEvent.setup();
+    authService.getMe.mockResolvedValue({ ...TUTOR, tem_senha: false });
+    renderizar();
+
+    await user.click(await screen.findByRole("tab", { name: /Sobre/i }));
+
+    expect(await screen.findByText(/Você entra com a sua conta Google/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Senha atual$/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Alterar senha/i })).not.toBeInTheDocument();
+  });
+
   it("segurança: avisa senha fraca e não envia", async () => {
     const user = userEvent.setup();
     renderizar();
