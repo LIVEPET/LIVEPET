@@ -32,7 +32,31 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning("Aviso durante sincronização de colunas no startup: %s", e)
+    _preparar_google(engine)
     yield
+
+
+def _preparar_google(bind) -> None:
+    """Passo próprio da entrada com Google: confere a coluna users.google_sub e cria o índice único."""
+    import logging
+    from sqlalchemy import inspect
+    from app.core.google_auth import banco_pronto_para_google, garantir_indice_google_sub
+    log = logging.getLogger(__name__)
+    # Sem a coluna, toda leitura de tutor falharia. É melhor esta versão não subir
+    # (a anterior continua no ar) do que subir com login e cadastro quebrados.
+    if "google_sub" not in {c["name"] for c in inspect(bind).get_columns("users")}:
+        raise RuntimeError("Banco sem a coluna users.google_sub: esta versão não pode subir.")
+    try:
+        garantir_indice_google_sub(bind)
+        with bind.connect() as conn:
+            pronto = banco_pronto_para_google(conn)
+    except Exception as e:
+        log.error("Entrada com Google: falha ao preparar o banco: %s", e)
+        return
+    if pronto:
+        log.info("Entrada com Google: banco pronto (users.google_sub com índice único).")
+    else:
+        log.error("Entrada com Google: banco NÃO está pronto (falta users.google_sub ou o índice único).")
 
 
 openapi_tags = [
