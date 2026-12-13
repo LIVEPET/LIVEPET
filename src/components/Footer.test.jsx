@@ -23,4 +23,11 @@ describe("Footer", () => {
     expect(screen.getByText("Meus Pets").getAttribute("href")).toBe("/pets");
     expect(screen.getByText("Pedigree").getAttribute("href")).toBe("/pedigree");
   });
+
+  it("leva aos Termos, à Política de Privacidade e ao Aviso de Cookies", () => {
+    renderFooter();
+    expect(screen.getByText("Termos de Uso").getAttribute("href")).toBe("/termos");
+    expect(screen.getByText("Política de Privacidade").getAttribute("href")).toBe("/privacidade");
+    expect(screen.getByText("Aviso de Cookies").getAttribute("href")).toBe("/cookies");
+  });
 });

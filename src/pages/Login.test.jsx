@@ -44,6 +44,27 @@ describe("<Login />", () => {
     expect(screen.getByPlaceholderText("Digite sua senha")).toBeInTheDocument();
   });
 
+  it("leva ao pedido de troca de senha a partir da tela de entrada", () => {
+    renderizar();
+
+    expect(screen.getByRole("link", { name: "Esqueci minha senha" })).toHaveAttribute(
+      "href",
+      "/esqueci-senha",
+    );
+  });
+
+  it("abre os Termos e a Política de Privacidade a partir do cadastro", () => {
+    renderizar();
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta", pressed: false }));
+
+    expect(screen.getByRole("link", { name: "Termos" })).toHaveAttribute("href", "/termos");
+    expect(screen.getByRole("link", { name: "Política de Privacidade" })).toHaveAttribute(
+      "href",
+      "/privacidade",
+    );
+    expect(screen.queryByRole("link", { name: "Esqueci minha senha" })).not.toBeInTheDocument();
+  });
+
   it("avisa que a senha é curta em vez de quebrar na validação", async () => {
     renderizar();
 
