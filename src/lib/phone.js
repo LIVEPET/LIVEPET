@@ -18,3 +18,10 @@ export const isValidPhone = (value) => {
   if (digits.length === 11 && digits[2] !== "9") return false;
   return true;
 };
+
+// Número para links wa.me: acrescenta o 55 só quando o telefone veio sem o código do país.
+export const toWhatsappNumber = (value) => {
+  const digits = onlyDigits(value);
+  if (!digits) return "";
+  return digits.length <= 11 ? `55${digits}` : digits;
+};

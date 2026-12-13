@@ -26,6 +26,7 @@ import {
 import { toast } from "sonner";
 import { getStoredUser, petsService } from "@/services/api";
 import { realVetName } from "@/lib/petBadges";
+import { toWhatsappNumber } from "@/lib/phone";
 import PetsCategoryHub from "@/components/PetsCategoryHub";
 
 import {
@@ -502,26 +503,11 @@ const PetCard = () => {
     return contacts;
   }, [tutorData, currentUser, customContacts, vaccinesList, medicalHistory]);
 
-  // URL pública de emergência e QR Payload
+  // URL pública de emergência (é o conteúdo do QR Code)
   const publicEmergencyUrl = useMemo(() => {
     if (!selectedPet?.token_publico) return "";
     return `https://livepet-1.onrender.com/cartao?token=${selectedPet.token_publico}`;
   }, [selectedPet]);
-
-  const qrPayload = useMemo(() => {
-    if (!selectedPet) return "";
-    return JSON.stringify({
-      sistema: "LivePet",
-      pet: selectedPet.nome,
-      especie: selectedPet.especie,
-      raca: selectedPet.raca || "SRD",
-      porte: selectedPet.porte,
-      tutor: tutorData.name,
-      telefone_emergencia: tutorData.phone,
-      token_publico: selectedPet.token_publico,
-      url_emergencia: publicEmergencyUrl,
-    });
-  }, [selectedPet, tutorData, publicEmergencyUrl]);
 
   // Pedigree e Linhagem
   const lineageData = useMemo(() => {
@@ -633,7 +619,7 @@ const PetCard = () => {
     const hasVaccines = emergencyPet.vacinas_principais && emergencyPet.vacinas_principais.length > 0;
     const cleanPhone = emergencyPet.tutor_telefone ? emergencyPet.tutor_telefone.replace(/\D/g, "") : "";
     const whatsappUrl = cleanPhone
-      ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(
+      ? `https://wa.me/${toWhatsappNumber(cleanPhone)}?text=${encodeURIComponent(
           `Olá, encontrei o seu pet ${emergencyPet.nome} através do QR Code do LivePet!`
         )}`
       : null;
@@ -1064,11 +1050,11 @@ const PetCard = () => {
               <div className="flex flex-col items-center justify-center gap-3 border-t border-dashed border-border/60 bg-muted/30 p-6 md:border-l md:border-t-0">
                 <button
                   onClick={() => setOpen(true)}
-                  aria-label="Mostrar dados do QR Code"
+                  aria-label="Mostrar resumo do cartão"
                   className="group relative rounded-2xl border-2 border-primary/20 bg-white p-3 transition-smooth hover:border-primary hover:shadow-glow"
                 >
                   <QRCodeSVG
-                    value={qrPayload}
+                    value={publicEmergencyUrl}
                     size={160}
                     level="M"
                     bgColor="#ffffff"
@@ -1394,7 +1380,7 @@ const PetCard = () => {
               Ficha do Animal — {selectedPet?.nome}
             </DialogTitle>
             <DialogDescription>
-              Dados compartilhados através do escaneamento do QR Code.
+              Resumo do cartão. Quem escaneia o QR Code abre a página de emergência do pet.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-2">
@@ -1825,10 +1811,7 @@ const PetCard = () => {
                     className="rounded-full"
                   >
                     <a
-                      href={`https://wa.me/55${selectedContact.phone.replace(
-                        /\D/g,
-                        ""
-                      )}`}
+                      href={`https://wa.me/${toWhatsappNumber(selectedContact.phone)}`}
                       target="_blank"
                       rel="noreferrer"
                     >
