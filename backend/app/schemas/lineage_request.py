@@ -28,7 +28,6 @@ class PetSummary(BaseModel):
     porte: Optional[str] = None
     sexo: Optional[str] = None
     foto_url: Optional[str] = None
-    token_publico: str
     tutor_id: int
     tutor_nome: str
     tutor_canil: Optional[str] = None

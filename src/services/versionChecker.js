@@ -53,9 +53,20 @@ export async function performHardUpdateAndLogout(reason = "nova_versao") {
   localStorage.setItem(KEY_LAST_UPDATE_TIME, String(Date.now()));
 
   // 6. Força o navegador a buscar a versão mais recente contornando qualquer cache
-  const timestamp = Date.now();
-  const cleanPath = window.location.pathname;
-  window.location.replace(`${cleanPath}?v=${timestamp}&reload=deploy`);
+  window.location.replace(buildReloadUrl(window.location, Date.now()));
+}
+
+/**
+ * Monta o endereço da recarga mantendo os parâmetros que já estavam na página
+ * (ex.: o código do cartão do pet), trocando só os de controle de versão.
+ */
+export function buildReloadUrl(location, timestamp) {
+  const params = new URLSearchParams(location.search || "");
+  params.set("v", String(timestamp));
+  params.set("reload", "deploy");
+  // Sempre um caminho dentro do próprio site (uma barra só no começo).
+  const path = `/${String(location.pathname || "").replace(/^[/\\]+/, "")}`;
+  return `${path}?${params.toString()}${location.hash || ""}`;
 }
 
 /**

@@ -131,7 +131,6 @@ def search_pet_by_token(
         porte=pet.porte,
         sexo=pet.sexo,
         foto_url=pet.foto_url,
-        token_publico=pet.token_publico,
         tutor_id=tutor.id if tutor else 0,
         tutor_nome=tutor.nome if tutor else "Tutor LivePet",
         tutor_canil=tutor.nome_canil if tutor else None,
@@ -283,6 +282,12 @@ def approve_lineage_request(
             detail="Apenas o tutor dono do pet ascendente pode autorizar este vínculo.",
         )
 
+    if req.status != "pendente":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esta solicitação já foi respondida.",
+        )
+
     req.status = "aprovado"
     req.respondido_em = datetime.now(timezone.utc)
     _apply_approved_lineage(db, req)
@@ -332,9 +337,22 @@ def reject_lineage_request(
 )
 def get_pet_lineage(
     pet_id: int,
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Retorna os dados de pedigree de um pet cadastrado."""
+    """Retorna os dados de pedigree de um pet do tutor logado."""
+    pet = db.query(Pet).filter(Pet.id == pet_id).first()
+    if not pet:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pet não encontrado.",
+        )
+    if pet.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você só pode consultar o pedigree dos seus próprios pets.",
+        )
+
     lineage = db.query(Lineage).filter(Lineage.pet_id == pet_id).first()
     return lineage
 
