@@ -7,10 +7,9 @@ import {
   Mail,
   Lock,
   PawPrint,
-  Shield,
   Stethoscope,
-  Bell,
-  Sparkles,
+  Network,
+  Syringe,
   User,
   Loader2,
 } from "lucide-react";
@@ -21,6 +20,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { z } from "zod";
 import Logo from "@/components/Logo";
+import loginDesktop from "@/assets/login-tutores-desktop.webp";
+import loginMobile from "@/assets/login-tutores-mobile.webp";
 import { authService } from "@/services/api";
 
 // O login com Google ainda não existe na API. O botão só aparece quando
@@ -106,7 +107,7 @@ const Login = () => {
         style={{ animationDelay: "2s" }}
       />
 
-      <header className="relative z-10 flex items-center justify-between px-6 py-6 sm:px-10">
+      <header className="relative z-10 flex items-center justify-between px-6 py-4 sm:px-10 lg:py-6">
         <Logo />
         <Link
           to="/"
@@ -117,55 +118,40 @@ const Login = () => {
         </Link>
       </header>
 
-      <main className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 px-6 pb-20 pt-2 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-10">
-        <section className="hidden flex-col gap-8 lg:flex">
-          <div>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/20 bg-primary-soft px-4 py-2 text-xs font-semibold text-primary shadow-soft">
-              <Sparkles className="h-3.5 w-3.5" />A vida do seu pet, organizada
-              de verdade
-            </span>
-            <h1 className="mt-6 font-display text-5xl font-bold leading-[1.05] text-foreground">
-              Mais carinho.{" "}
-              <span className="italic text-primary">Menos planilhas.</span>
+      <main className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-5 px-6 pb-12 pt-0 lg:grid-cols-[1.05fr_1fr] lg:items-stretch lg:gap-12 lg:px-10 lg:pb-10">
+        {/* Foto: faixa no celular, painel alto no computador */}
+        <section className="relative lg:h-full lg:min-h-[660px] lg:overflow-hidden lg:rounded-[2rem] lg:bg-primary lg:shadow-card">
+          <picture>
+            <source media="(min-width: 1024px)" srcSet={loginDesktop} />
+            <img
+              src={loginMobile}
+              alt="Casal sorrindo na grama com o cachorro no colo"
+              className="aspect-[9/5] w-full rounded-[1.75rem] object-cover shadow-card lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:rounded-none lg:object-top lg:shadow-none"
+            />
+          </picture>
+          <div className="pt-4 text-center text-foreground lg:absolute lg:inset-x-0 lg:bottom-0 lg:p-9 lg:text-left lg:text-white">
+            <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl lg:text-[2.5rem] lg:leading-[1.1]">
+              Mais carinho. <span className="lg:block">Menos planilhas.</span>
             </h1>
-            <p className="mt-5 max-w-md text-base text-muted-foreground">
-              Prontuário, vacinas e pedigree em um app feito com —
-              e para — quem ama animais.
+            <p className="mt-3 hidden max-w-sm text-base text-white/90 lg:block">
+              Prontuário, vacinas e pedigree do seu pet em um só lugar.
             </p>
+            <ul className="mt-5 hidden flex-wrap gap-2 lg:flex">
+              {[
+                { icon: Stethoscope, title: "Prontuário" },
+                { icon: Syringe, title: "Vacinas" },
+                { icon: Network, title: "Pedigree" },
+              ].map(({ icon: Icon, title }) => (
+                <li
+                  key={title}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-primary"
+                >
+                  <Icon className="h-4 w-4" />
+                  {title}
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <ul className="grid gap-4">
-            {[
-              {
-                icon: Stethoscope,
-                title: "Prontuário digital",
-                desc: "Histórico completo sempre na mão.",
-              },
-              {
-                icon: Bell,
-                title: "Datas de vacina à vista",
-                desc: "Veja o próximo reforço de cada vacina na carteira do seu pet.",
-              },
-              {
-                icon: Shield,
-                title: "Árvore genealógica",
-                desc: "Registre a linhagem informada por você.",
-              },
-            ].map(({ icon: Icon, title, desc }) => (
-              <li
-                key={title}
-                className="group flex items-start gap-4 rounded-2xl border border-border/60 bg-card/80 p-4 backdrop-blur shadow-soft"
-              >
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-soft">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="font-semibold text-foreground">{title}</p>
-                  <p className="text-sm text-muted-foreground">{desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section className="relative">
