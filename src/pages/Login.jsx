@@ -305,7 +305,7 @@ const Login = () => {
                 <FieldError id="email-error" message={errors.email} />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="relative space-y-1.5">
                 <Label htmlFor="password" className="text-sm font-semibold text-foreground">
                   Senha
                 </Label>
@@ -345,6 +345,15 @@ const Login = () => {
                 {tab === "signup" && !errors.password && (
                   <p className="text-xs text-muted-foreground">Use pelo menos 6 caracteres.</p>
                 )}
+                {/* Fica na linha do rótulo, mas vem depois do campo na ordem do teclado */}
+                {tab === "login" && (
+                  <Link
+                    to="/esqueci-senha"
+                    className="absolute right-0 top-1.5 !-m-2.5 p-2.5 text-sm leading-none font-medium text-primary underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                )}
               </div>
 
               {tab === "signup" && (
@@ -361,13 +370,23 @@ const Login = () => {
                     />
                     <span>
                       Aceito os{" "}
-                      <a href="#" className="font-medium text-primary">
+                      <Link
+                        to="/termos"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         Termos
-                      </a>{" "}
+                      </Link>{" "}
                       e a{" "}
-                      <a href="#" className="font-medium text-primary">
+                      <Link
+                        to="/privacidade"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
                         Política de Privacidade
-                      </a>
+                      </Link>
                       .
                     </span>
                   </label>

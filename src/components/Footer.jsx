@@ -18,6 +18,9 @@ const communityLinks = [
 
 const supportLinks = [
   { label: "Central de Ajuda", to: "/#faq" },
+  { label: "Termos de Uso", to: "/termos" },
+  { label: "Política de Privacidade", to: "/privacidade" },
+  { label: "Aviso de Cookies", to: "/cookies" },
 ];
 
 const Footer = () => {
