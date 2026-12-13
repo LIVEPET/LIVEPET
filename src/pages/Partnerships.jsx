@@ -206,7 +206,7 @@ export default function Partnerships() {
         </section>
 
         {/* Barra de busca */}
-        <section className="sticky top-16 z-30 border-y border-border/60 bg-background/85 backdrop-blur-lg lg:top-20">
+        <section className="sticky top-[var(--header-h)] z-30 border-y border-border/60 bg-background/85 backdrop-blur-lg transition-[top] duration-300">
           <div className="container py-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative w-full sm:max-w-md">
