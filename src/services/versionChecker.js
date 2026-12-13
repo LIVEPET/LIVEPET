@@ -1,33 +1,30 @@
 /**
  * LIVEPET - Gerenciador de Versão e Atualizações em Produção (Render)
- * Detecta novos deploys (front-end e back-end), limpa caches obsoletos,
- * encerra sessões antigas para evitar bugs e força o download da versão mais recente.
+ * Detecta novos deploys (front-end e back-end), limpa caches obsoletos
+ * e força o download da versão mais recente, sem tirar a pessoa da conta.
  */
-
-import { clearStoredAuth } from "./api";
 
 const KEY_FRONTEND_BUILD = "livepet_frontend_build_id";
 const KEY_BACKEND_DEPLOY = "livepet_backend_deploy_id";
 const KEY_LAST_UPDATE_TIME = "livepet_last_forced_reload_at";
 
 /**
- * Executa a limpeza completa de cache e encerramento de sessão,
+ * Executa a limpeza de cache e recarrega a página no mesmo endereço,
  * forçando o navegador a baixar os arquivos mais recentes do Render.
+ * A pessoa continua na conta: o login não é apagado aqui. Se o servidor
+ * deixar de aceitar a sessão, a própria chamada à API encerra o acesso.
  */
-export async function performHardUpdateAndLogout(reason = "nova_versao") {
+export async function performHardUpdate(reason = "nova_versao", { navigate } = {}) {
   console.warn(`[LivePet VersionChecker] Atualização detectada (${reason}). Limpando caches e forçando reload...`);
 
-  // 1. Desloga o usuário e remove tokens/dados antigos de autenticação
-  clearStoredAuth();
-
-  // 2. Limpa dados de sessão e caches temporários que possam gerar inconsistências
+  // 1. Limpa dados temporários da aba que possam gerar inconsistências
   try {
     sessionStorage.clear();
   } catch (e) {
     console.error(e);
   }
 
-  // 3. Limpa CacheStorage (Service Worker e HTTP Caches do navegador)
+  // 2. Limpa CacheStorage (Service Worker e HTTP Caches do navegador)
   if (typeof window !== "undefined" && "caches" in window) {
     try {
       const cacheNames = await window.caches.keys();
@@ -37,7 +34,7 @@ export async function performHardUpdateAndLogout(reason = "nova_versao") {
     }
   }
 
-  // 4. Desregistra Service Workers se houver
+  // 3. Desregistra Service Workers se houver
   if (typeof window !== "undefined" && "serviceWorker" in navigator) {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();
@@ -49,11 +46,13 @@ export async function performHardUpdateAndLogout(reason = "nova_versao") {
     }
   }
 
-  // 5. Registra o timestamp para evitar loop de reload
+  // 4. Registra o horário da última recarga forçada
   localStorage.setItem(KEY_LAST_UPDATE_TIME, String(Date.now()));
 
-  // 6. Força o navegador a buscar a versão mais recente contornando qualquer cache
-  window.location.replace(buildReloadUrl(window.location, Date.now()));
+  // 5. Força o navegador a buscar a versão mais recente contornando qualquer cache
+  const url = buildReloadUrl(window.location, Date.now());
+  if (navigate) navigate(url);
+  else window.location.replace(url);
 }
 
 /**
@@ -89,7 +88,7 @@ export function checkFrontendBuild() {
   // Se o build atual for diferente do armazenado, houve deploy no Render!
   if (storedBuild !== currentBuild) {
     localStorage.setItem(KEY_FRONTEND_BUILD, currentBuild);
-    performHardUpdateAndLogout("frontend_deploy");
+    performHardUpdate("frontend_deploy");
     return true;
   }
 
@@ -97,7 +96,7 @@ export function checkFrontendBuild() {
 }
 
 /**
- * Compara o deploy ID do backend recebido via cabeçalho HTTP ou endpoint de health
+ * Compara o deploy ID do backend recebido via cabeçalho HTTP ou pelo endpoint /version
  */
 export function handleBackendDeployId(deployId) {
   if (!deployId || typeof window === "undefined") return;
@@ -111,7 +110,7 @@ export function handleBackendDeployId(deployId) {
 
   if (storedDeploy !== deployId) {
     localStorage.setItem(KEY_BACKEND_DEPLOY, deployId);
-    performHardUpdateAndLogout("backend_deploy");
+    performHardUpdate("backend_deploy");
   }
 }
 
@@ -123,9 +122,10 @@ export async function checkBackendDeploy(apiUrl) {
 
   try {
     const baseUrl = apiUrl || (import.meta.env.DEV ? "http://localhost:8000" : "https://livepet.onrender.com");
-    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/health?t=${Date.now()}`, {
+    // /version responde sem consultar o banco. Sem cabeçalhos extras, para o
+    // navegador não precisar pedir permissão antes (preflight).
+    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/version?t=${Date.now()}`, {
       cache: "no-store",
-      headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
     });
 
     if (res.ok) {
@@ -171,5 +171,5 @@ export default {
   checkFrontend: checkFrontendBuild,
   handleBackendDeployId,
   checkBackendDeploy,
-  performHardUpdateAndLogout,
+  performHardUpdate,
 };
