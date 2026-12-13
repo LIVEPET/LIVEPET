@@ -7,8 +7,10 @@
 - Licença: Pexels License (https://www.pexels.com/license/)
 - Não colocar nomes, depoimentos ou frases ao lado dos rostos: a licença não permite sugerir que as pessoas recomendam o produto.
 
-`hero-tutora-pets.webp`
+`hero-tutora-golden.webp`
 
-- Imagem gerada por inteligência artificial (Canva). A pessoa e os animais não existem.
-- Não apresentar como cliente, depoimento ou caso real.
-- Conferir os termos do Canva para uso comercial de imagens de IA.
+- Foto real: https://www.pexels.com/photo/happy-woman-with-dog-near-trees-and-fence-7210441/
+- Autora ou autor: Blue Bird (no Pexels)
+- Licença: Pexels License (https://www.pexels.com/license/)
+- Recorte quadrado de 1200 px.
+- Não apresentar a pessoa como cliente, depoimento ou alguém que recomenda o produto.
