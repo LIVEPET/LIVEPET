@@ -49,7 +49,7 @@ Só pessoas com 18 anos ou mais.
 
 - **Qualquer pessoa com o link ou o QR code do pet**, mesmo sem conta, vê os dados do pet (como peso e microchip), as vacinas, os alertas de saúde (inclusive **alergias e cuidados**), o **seu nome e telefone**, o **telefone de emergência** do pet e os **contatos de emergência** cadastrados.
 - **Outros tutores com conta** veem no MatchPet o nome, a espécie, a raça e a foto do seu pet, e a sua cidade.
-- Na **busca por código do pedigree**, outros usuários veem dados do pet, o seu nome, a sua cidade e o nome do canil. Com o código, é possível abrir a página pública do pet.
+- Na **busca por código do pedigree**, quem digita o código do pet vê o nome, a espécie, a raça, o porte, o sexo e a foto dele, além do seu nome, da sua cidade e do nome do canil. Quem tem o código completo (o do QR code) também abre a página pública do pet.
 - **Clínicas com conta** podem consultar o cadastro dos pets (nome, espécie, raça, porte, sexo, nascimento, cor, peso, foto e microchip). O histórico de saúde só aparece para a clínica cujo vínculo você aprovar.
 - **Qualquer visitante** vê os anúncios de adoção, com o seu nome, telefone e cidade.
 
@@ -68,6 +68,7 @@ Só pessoas com 18 anos ou mais.
 - Depois de 30 dias, o site pede que você confirme o anúncio. Sem resposta em 24 horas, ele é apagado.
 - A adoção é combinada diretamente entre as pessoas. O LivePet não participa da entrega.
 - Antes de adotar, peça a carteira de vacinação e marque o encontro em local seguro.
+- Quem anuncia e quem adota devem cumprir as regras do seu estado e município. Alguns lugares exigem, por exemplo, contrato ou termo de responsabilidade, castração, vacinação ou idade mínima, e proíbem cobrar taxa de adoção.
 
 ## 8. Clínicas veterinárias
 
@@ -79,7 +80,7 @@ Só pessoas com 18 anos ou mais.
 ## 9. O que não é permitido
 
 - Anunciar venda de animais ou publicar anúncio enganoso.
-- Usar o site para combinar cruzamento que ponha em risco a saúde da mãe ou dos filhotes.
+- Usar o site para combinar, anunciar ou oferecer cruzamento de animais.
 - Publicar cenas de maus-tratos, conteúdo ilegal ou ofensivo, imagem íntima sem autorização ou dados de outra pessoa sem permissão.
 - Se passar por outra pessoa, clínica ou profissional.
 - Coletar em massa dados de outros usuários ou usá-los para outro fim.

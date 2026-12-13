@@ -62,7 +62,7 @@ Não escreva em campos livres informações delicadas sobre pessoas, como dados 
 **Outros usuários com conta:**
 
 - no MatchPet: nome, espécie, raça e foto do seu pet, e a sua cidade;
-- na busca por código do pedigree: nome, espécie, raça, porte, sexo, foto e código do pet, além do seu nome, cidade e nome do canil. Com o código, é possível abrir a página pública, que mostra os telefones e as alergias.
+- na busca por código do pedigree, quem digita o código do pet vê: nome, espécie, raça, porte, sexo e foto, além do seu nome, cidade e nome do canil. Quem tem o código completo (o do QR code) também abre a página pública, que mostra os telefones e as alergias.
 
 **Clínicas com conta:**
 
