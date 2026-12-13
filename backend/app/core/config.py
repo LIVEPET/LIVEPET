@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 dia
 
+    # Entrada com Google: fica desligada enquanto este valor estiver vazio
+    GOOGLE_CLIENT_ID: str = ""
+
     # Origens permitidas para CORS (restritas às origens do frontend)
     BACKEND_CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",
