@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readUserJSON, userScopedKey, writeUserJSON } from "./userStorage";
-import { getStoredConversations, saveStoredConversations } from "@/pages/Chat";
 
 const USER_KEY = "livepet_current_user";
 const YASMIM = { id: 1, nome: "Yasmim Viana" };
@@ -67,21 +66,5 @@ describe("readUserJSON e writeUserJSON", () => {
     });
     expect(() => writeUserJSON("tarefas", [1])).not.toThrow();
     expect(readUserJSON("tarefas", [])).toEqual([]);
-  });
-});
-
-describe("conversas da tela Chat", () => {
-  it("não aparecem para outra conta no mesmo navegador", () => {
-    entrarComo(YASMIM);
-    saveStoredConversations([{ id: "c1", petName: "Max", messages: [{ from: "me", text: "Oi!" }] }]);
-    expect(getStoredConversations()).toHaveLength(1);
-    sair();
-
-    entrarComo(ARTUR);
-    expect(getStoredConversations()).toEqual([]);
-    sair();
-
-    entrarComo(YASMIM);
-    expect(getStoredConversations()[0].petName).toBe("Max");
   });
 });

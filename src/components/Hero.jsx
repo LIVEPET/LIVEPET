@@ -28,8 +28,7 @@ const Hero = ({ stats, loading, error }) => {
               Tudo o que você precisa:
             </span>{" "}
             árvore genealógica, Cartão Animal com QR Code, carteira de
-            vacinas, árvore genealógica, match e adoção responsável, além da
-            rede de cuidados do seu pet.
+            vacinas, adoção responsável e a rede de cuidados do seu pet.
           </p>
 
           {/* CTA group — destaque máximo */}

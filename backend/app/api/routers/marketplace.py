@@ -2,7 +2,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
-from sqlalchemy import or_, desc
+from sqlalchemy import and_, or_, desc
 
 from app.api.deps import get_current_user, oauth2_scheme
 from app.core.database import get_db
@@ -39,6 +39,14 @@ def get_optional_current_user(
         return None
 
 
+def adoption_only():
+    """Filtro dos anúncios que o site exibe: adoção, sem preço."""
+    return and_(
+        MarketplaceListing.tipo == "adocao",
+        or_(MarketplaceListing.preco.is_(None), MarketplaceListing.preco == 0),
+    )
+
+
 def process_listing_lifecycle(db: Session):
     """
     Executa verificação das regras de ciclo de vida do marketplace:
@@ -50,7 +58,7 @@ def process_listing_lifecycle(db: Session):
 
     # 1. Verifica anúncios ativos com mais de 30 dias
     active_listings = db.query(MarketplaceListing).filter(
-        MarketplaceListing.status == "active"
+        MarketplaceListing.status == "active", adoption_only()
     ).all()
 
     for listing in active_listings:
@@ -64,7 +72,7 @@ def process_listing_lifecycle(db: Session):
 
     # 2. Verifica pendentes de confirmação que passaram 24h sem resposta -> deleta do banco
     pending_listings = db.query(MarketplaceListing).filter(
-        MarketplaceListing.status == "pending_confirmation"
+        MarketplaceListing.status == "pending_confirmation", adoption_only()
     ).all()
 
     for listing in pending_listings:
@@ -146,6 +154,12 @@ def list_listings(
         MarketplaceListing.status.in_(["active", "pending_confirmation"])
     )
 
+    # Venda desligada: anúncios de venda já gravados continuam no banco e só o autor os vê
+    visible = adoption_only()
+    if current_user:
+        visible = or_(visible, MarketplaceListing.user_id == current_user.id)
+    query = query.filter(visible)
+
     if especie and especie != "Todas":
         query = query.filter(MarketplaceListing.especie.ilike(f"%{especie}%"))
 
@@ -205,6 +219,12 @@ def create_listing(
     Cria e persiste um novo anúncio de filhote no PostgreSQL/SQLite.
     Vínculo automático com o ID do usuário autenticado.
     """
+    if (listing_in.tipo or "adocao") != "adocao" or (listing_in.preco or 0) > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No momento a vitrine aceita somente anúncios de adoção, sem preço.",
+        )
+
     listing = MarketplaceListing(
         user_id=current_user.id,
         pet_id=listing_in.pet_id,
@@ -215,8 +235,8 @@ def create_listing(
         idade_meses=listing_in.idade_meses if listing_in.idade_meses is not None else 2,
         quantidade=listing_in.quantidade if listing_in.quantidade is not None else 1,
         cidade=listing_in.cidade.strip() if listing_in.cidade else (current_user.cidade or "Brasil"),
-        tipo=listing_in.tipo or ("venda" if (listing_in.preco or 0) > 0 else "adocao"),
-        preco=float(listing_in.preco or 0.0),
+        tipo="adocao",
+        preco=0.0,
         pedigree=bool(listing_in.pedigree),
         pedigree_registro=listing_in.pedigree_registro.strip() if listing_in.pedigree_registro else None,
         descricao=listing_in.descricao.strip() if listing_in.descricao else None,
@@ -316,71 +336,3 @@ def confirm_listing(
             "deleted_id": listing_id,
         }
 
-
-@router.post(
-    "/listings/{listing_id}/simulate-30-days",
-    summary="Ambiente de Testes: simular que o anúncio completou 30 dias e aguarda confirmação",
-)
-def simulate_30_days(
-    listing_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """
-    Endpoint utilitário de demonstração e teste: retroage a data de criação em 30 dias
-    e dispara a confirmação de 24 horas no chat.
-    """
-    listing = db.query(MarketplaceListing).filter(MarketplaceListing.id == listing_id).first()
-    if not listing:
-        raise HTTPException(status_code=404, detail="Anúncio não encontrado.")
-
-    if listing.user_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Não autorizado.")
-
-    now = datetime.now(timezone.utc)
-    listing.criado_em = now - timedelta(days=31)
-    listing.status = "pending_confirmation"
-    listing.confirmacao_enviada_em = now
-    db.commit()
-    db.refresh(listing)
-
-    return {
-        "message": "Simulação de 30 dias ativada com sucesso. A confirmação está pendente com prazo de 24h.",
-        "listing": map_listing_response(listing, current_user),
-    }
-
-
-@router.post(
-    "/listings/{listing_id}/simulate-expire-24h",
-    summary="Ambiente de Testes: simular expiração de 24h sem resposta (exclui do banco)",
-)
-def simulate_expire_24h(
-    listing_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    """
-    Endpoint utilitário de demonstração e teste: retroage a confirmação em 25 horas
-    e executa a rotina de exclusão automática do banco.
-    """
-    listing = db.query(MarketplaceListing).filter(MarketplaceListing.id == listing_id).first()
-    if not listing:
-        raise HTTPException(status_code=404, detail="Anúncio não encontrado.")
-
-    if listing.user_id != current_user.id:
-        raise HTTPException(status_code=403, detail="Não autorizado.")
-
-    now = datetime.now(timezone.utc)
-    listing.confirmacao_enviada_em = now - timedelta(hours=25)
-    listing.status = "pending_confirmation"
-    db.commit()
-
-    # Executa a limpeza
-    process_listing_lifecycle(db)
-
-    # Verifica se foi deletado
-    check = db.query(MarketplaceListing).filter(MarketplaceListing.id == listing_id).first()
-    return {
-        "message": "Simulação de 24h concluída.",
-        "deleted": check is None,
-    }

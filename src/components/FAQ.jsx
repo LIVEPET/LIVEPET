@@ -9,7 +9,7 @@ const faqs = [
   { q: "Como cadastro meu pet?", 
     a: "Basta acessar a área de cadastro no painel principal, preencher o nome, espécie, raça e data de nascimento do seu pet para criar o perfil dele na plataforma rapidamente." },
   { q: "Quem pode ver os dados do meu pet?", 
-    a: "Quem tem o link ou o QR Code do seu pet vê seu nome, telefone e avisos de saúde." }, 
+    a: "Quem tem o link ou o QR Code do pet vê os dados dele (como foto, raça, microchip, vacinas e avisos de saúde), os contatos de emergência e o seu nome e telefone. No MatchPet, outros tutores veem só nome, espécie, raça, foto e cidade. Anúncios de adoção mostram o nome e o telefone de quem publicou." }, 
   { q: "Como funciona o agendamento de consultas?", 
     a: "Hoje o agendamento é feito direto com a clínica, por telefone ou WhatsApp." }, 
   { q: "Consigo acompanhar o histórico médico do pet?", 

@@ -62,6 +62,7 @@ class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     telefone: Optional[str] = Field(None, max_length=20)
     senha: Optional[str] = Field(None, min_length=6, max_length=100)
+    senha_atual: Optional[str] = Field(None, max_length=100)
     foto_url: Optional[str] = None
     cidade: Optional[str] = Field(None, max_length=100)
     estado: Optional[str] = Field(None, max_length=50)

@@ -462,7 +462,9 @@ describe("<Profile />", () => {
     await user.type(confirmacao, "livepet1");
     await user.click(botao);
 
-    await waitFor(() => expect(authService.updateMe).toHaveBeenCalledWith({ senha: "livepet1" }));
+    await waitFor(() =>
+      expect(authService.updateMe).toHaveBeenCalledWith({ senha: "livepet1", senha_atual: "antiga1" })
+    );
     expect(authService.verifyPassword).toHaveBeenCalledWith({ email: TUTOR.email, senha: "antiga1" });
     expect(toast.success).toHaveBeenCalledWith("Senha alterada com sucesso!");
     expect(senhaAtual).toHaveValue("");

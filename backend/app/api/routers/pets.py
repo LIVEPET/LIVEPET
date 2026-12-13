@@ -153,24 +153,11 @@ def list_explore_pets(
         res.append(
             PetExploreResponse(
                 id=p.id,
-                user_id=p.user_id,
                 nome=p.nome,
                 especie=p.especie,
                 raca=p.raca,
-                porte=p.porte,
-                sexo=p.sexo,
-                data_nascimento=p.data_nascimento,
-                cor=p.cor,
-                peso=p.peso,
                 foto_url=p.foto_url,
-                token_publico=p.token_publico,
-                tutor_id=tutor.id if tutor else 0,
-                tutor_nome=tutor.nome if tutor else "Tutor LivePet",
                 tutor_cidade=cidade_desc,
-                tutor_telefone=tutor.telefone if tutor else None,
-                vaccines=p.vaccines or [],
-                medical_records=p.medical_records or [],
-                lineage=p.lineage,
             )
         )
     return res

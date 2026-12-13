@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   ShoppingBag,
   Search,
@@ -13,7 +13,6 @@ import {
   Award,
   Sparkles,
   PawPrint,
-  MessageCircle,
   Upload,
   X,
   Check,
@@ -49,21 +48,12 @@ import {
 } from "@/components/ui/dialog";
 import { petsService, authService, marketplaceService } from "@/services/api";
 import { BLANK_PET_IMAGE, getPetPhoto } from "@/lib/petPlaceholder";
-import { startOrOpenConversation, getStoredConversations } from "./Chat";
 
-const formatBRL = (n) => {
-  const num = Number(n);
-  if (!num || num === 0) return "Adoção Responsável";
-  return num.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 0,
-  });
-};
+// A vitrine só exibe adoção. Anúncios de venda antigos aparecem apenas para o autor.
+const isSaleListing = (p) => p.tipo !== "adocao" || Number(p.preco) > 0;
 
 const PuppiesMarketplace = () => {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const fileInputRef = useRef(null);
 
   const [currentUser, setCurrentUser] = useState(null);
@@ -76,28 +66,7 @@ const PuppiesMarketplace = () => {
   const [query, setQuery] = useState("");
   const [selectedSpecies, setSelectedSpecies] = useState("Todas");
   const [pedigreeOnly, setPedigreeOnly] = useState(false);
-  const [adTipoFilter, setAdTipoFilter] = useState(() => searchParams.get("tipo") || "todos"); // "todos", "venda", "adocao"
-  const [sortBy, setSortBy] = useState("recent");
   const [announceOpen, setAnnounceOpen] = useState(false);
-
-  // Sincroniza filtro quando a URL mudar (ex: vindo do link de Adoção no rodapé)
-  useEffect(() => {
-    const urlTipo = searchParams.get("tipo");
-    if (urlTipo && ["todos", "venda", "adocao"].includes(urlTipo)) {
-      setAdTipoFilter(urlTipo);
-    }
-  }, [searchParams]);
-
-  const handleAdTipoChange = (val) => {
-    setAdTipoFilter(val);
-    const updatedParams = new URLSearchParams(searchParams);
-    if (val === "todos") {
-      updatedParams.delete("tipo");
-    } else {
-      updatedParams.set("tipo", val);
-    }
-    setSearchParams(updatedParams);
-  };
   const [previewPuppy, setPreviewPuppy] = useState(null);
 
   // Form de Anúncio
@@ -109,24 +78,16 @@ const PuppiesMarketplace = () => {
   const [formAge, setFormAge] = useState("2");
   const [formCount, setFormCount] = useState("1");
   const [formCity, setFormCity] = useState("");
-  const [formAdTipo, setFormAdTipo] = useState("venda"); // "venda" | "adocao"
-  const [formPrice, setFormPrice] = useState("");
   const [formPedigree, setFormPedigree] = useState(false);
   const [formPedigreeReg, setFormPedigreeReg] = useState("");
   const [formDesc, setFormDesc] = useState("");
   const [formImg, setFormImg] = useState("");
   const [formPhone, setFormPhone] = useState("");
 
-  // Contagem de conversas ativas para o mini badge de chat
-  const [chatCount, setChatCount] = useState(0);
-
   useEffect(() => {
     const user = authService.getCurrentUser();
     setCurrentUser(user);
     if (user?.telefone) setFormPhone(user.telefone);
-
-    const convs = getStoredConversations();
-    setChatCount(convs.length);
 
     petsService
       .getSpecies()
@@ -174,7 +135,6 @@ const PuppiesMarketplace = () => {
       const data = await marketplaceService.list({
         q: query,
         especie: selectedSpecies,
-        tipo: adTipoFilter,
         pedigree: pedigreeOnly,
       });
       if (Array.isArray(data)) {
@@ -193,7 +153,7 @@ const PuppiesMarketplace = () => {
 
   useEffect(() => {
     loadMarketplaceListings();
-  }, [selectedSpecies, pedigreeOnly, adTipoFilter]);
+  }, [selectedSpecies, pedigreeOnly]);
 
   // Lista ordenada
   const filteredAndSortedListings = useMemo(() => {
@@ -210,14 +170,10 @@ const PuppiesMarketplace = () => {
       );
     }
 
-    if (sortBy === "price-asc") list.sort((a, b) => (a.preco || 0) - (b.preco || 0));
-    if (sortBy === "price-desc") list.sort((a, b) => (b.preco || 0) - (a.preco || 0));
-    if (sortBy === "recent") {
-      list.sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime());
-    }
+    list.sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime());
 
     return list;
-  }, [listings, query, sortBy]);
+  }, [listings, query]);
 
   // Ao selecionar um pet que o tutor já possui cadastrado, auto-preenche todos os dados!
   const handleSelectMyPet = (petId) => {
@@ -293,12 +249,11 @@ const PuppiesMarketplace = () => {
       return;
     }
 
-    if (!formTitle.trim() || !formBreed.trim() || !formCity.trim()) {
-      toast.error("Preencha o título, a raça e a cidade do anúncio.");
+    if (!formTitle.trim() || !formBreed.trim() || !formCity.trim() || !formPhone.trim()) {
+      toast.error("Preencha o título, a raça, a cidade e o telefone do anúncio.");
       return;
     }
 
-    const priceNum = formAdTipo === "adocao" ? 0 : Number(formPrice) || 0;
     const photoToUse = formImg || null;
 
     try {
@@ -311,11 +266,11 @@ const PuppiesMarketplace = () => {
         idade_meses: Number(formAge) || 2,
         quantidade: Number(formCount) || 1,
         cidade: formCity.trim(),
-        tipo: formAdTipo,
-        preco: priceNum,
+        tipo: "adocao",
+        preco: 0,
         pedigree: formPedigree,
         pedigree_registro: formPedigree ? formPedigreeReg.trim() || null : null,
-        telefone_contato: formPhone.trim() || currentUser?.telefone || null,
+        telefone_contato: formPhone.trim(),
         descricao: formDesc.trim() || null,
         foto_url: photoToUse,
         pet_id: selectedMyPetId !== "manual" ? Number(selectedMyPetId) : null,
@@ -333,7 +288,6 @@ const PuppiesMarketplace = () => {
       setFormTitle("");
       setFormBreed("");
       setFormCity("");
-      setFormPrice("");
       setFormDesc("");
       setFormImg("");
       setFormPedigree(false);
@@ -343,37 +297,6 @@ const PuppiesMarketplace = () => {
     } finally {
       setPublishing(false);
     }
-  };
-
-  // Iniciar Chat Direto com o Dono do Pet
-  const handleStartChat = (puppy) => {
-    if (!currentUser) {
-      toast("Faça login para conversar com o tutor.");
-      navigate("/login?redirect=/vitrine-pet");
-      return;
-    }
-
-    // Se o usuário é o próprio anunciante
-    if (puppy.user_id === currentUser.id || puppy.is_owner) {
-      toast.info("Este é o seu próprio anúncio.");
-      return;
-    }
-
-    const conversationId = `chat-puppy-${puppy.id}`;
-    const initialGreeting = `Olá ${puppy.tutor_nome}! Vi seu anúncio de "${puppy.titulo}" no LivePet e gostaria de mais informações.`;
-
-    startOrOpenConversation({
-      id: conversationId,
-      title: puppy.titulo,
-      petName: puppy.titulo.replace(/^Filhote\s*/i, ""),
-      petPhoto: puppy.foto_url,
-      sellerName: puppy.tutor_nome,
-      sellerPhone: puppy.tutor_telefone,
-      source: "filhotes",
-      initialMessage: initialGreeting,
-    });
-
-    navigate(`/chat?id=${conversationId}`);
   };
 
   // Excluir anúncio próprio
@@ -390,27 +313,16 @@ const PuppiesMarketplace = () => {
     }
   };
 
-  // Simular passagem de 30 dias para teste do ciclo de vida
-  const handleSimulate30Days = async (listingId) => {
-    try {
-      await marketplaceService.simulate30Days(listingId);
-      toast.success("Simulação de 30 dias ativada! Uma confirmação foi enviada para o seu Chat.");
-      await loadMarketplaceListings();
-      navigate("/chat");
-    } catch (err) {
-      toast.error(err.message || "Erro ao simular 30 dias.");
-    }
-  };
+  // Confirmação de 30 dias: renovar ou encerrar o anúncio
+  const handleConfirmListing = async (listingId, acao) => {
+    if (acao === "encerrar" && !confirm("Encerrar e excluir este anúncio?")) return;
 
-  // Simular expiração de 24h sem resposta para teste da exclusão automática
-  const handleSimulateExpire24h = async (listingId) => {
     try {
-      await marketplaceService.simulateExpire24h(listingId);
-      toast.info("Simulação de 24h executada! O anúncio sem resposta foi excluído automaticamente do catálogo.");
-      if (previewPuppy?.id === listingId) setPreviewPuppy(null);
+      await marketplaceService.confirm(listingId, acao);
+      toast.success(acao === "renovar" ? "Anúncio renovado por mais 30 dias!" : "Anúncio encerrado.");
       await loadMarketplaceListings();
     } catch (err) {
-      toast.error(err.message || "Erro ao simular expiração.");
+      toast.error(err.message || "Não foi possível responder à confirmação.");
     }
   };
 
@@ -428,39 +340,22 @@ const PuppiesMarketplace = () => {
             </span>
 
             <div className="flex items-center gap-2">
-              {/* Mini Botão de Chat Direto */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => navigate("/chat")}
-                className="rounded-full gap-1.5 border-primary-foreground/30 bg-background/10 text-primary-foreground hover:bg-background/20 backdrop-blur font-semibold"
-                title="Acessar minhas conversas e mensagens"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>Mensagens</span>
-                {chatCount > 0 && (
-                  <Badge className="ml-1 h-5 rounded-full bg-warm px-1.5 text-[10px] text-foreground font-bold">
-                    {chatCount}
-                  </Badge>
-                )}
-              </Button>
-
               <Button
                 onClick={() => setAnnounceOpen(true)}
                 className="rounded-full bg-warm text-foreground shadow-soft hover:bg-warm/90 font-semibold"
               >
-                <Plus className="mr-1.5 h-4 w-4" /> Anunciar Pet / Ninhada
+                <Plus className="mr-1.5 h-4 w-4" /> Anunciar para adoção
               </Button>
             </div>
           </div>
 
           <h1 className="mt-4 max-w-3xl font-display text-3xl font-bold leading-[1.08] sm:text-4xl md:text-5xl">
-            Pets, filhotes e ninhadas anunciados na{" "}
+            Pets para adoção anunciados pela{" "}
             <span className="italic text-warm">comunidade</span>.
           </h1>
           <p className="mt-3 max-w-2xl text-base text-primary-foreground/75">
-            Encontre um novo companheiro ou anuncie com responsabilidade. Os anúncios são publicados por
-            tutores. O LivePet não verifica anunciantes, saúde nem pedigree.
+            Encontre um novo companheiro ou anuncie para adoção com responsabilidade. Os anúncios são
+            publicados por tutores. O LivePet não verifica anunciantes, saúde nem pedigree.
           </p>
         </div>
       </section>
@@ -495,18 +390,6 @@ const PuppiesMarketplace = () => {
               </SelectContent>
             </Select>
 
-            {/* Tipo: Todos / Venda / Adoção */}
-            <Select value={adTipoFilter} onValueChange={handleAdTipoChange}>
-              <SelectTrigger className="w-[140px] rounded-full h-11">
-                <SelectValue placeholder="Modalidade" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os tipos</SelectItem>
-                <SelectItem value="adocao">💚 Adoção Gratuita</SelectItem>
-                <SelectItem value="venda">Venda / Reserva</SelectItem>
-              </SelectContent>
-            </Select>
-
             {/* Pedigree Toggle */}
             <Button
               variant={pedigreeOnly ? "default" : "outline"}
@@ -517,18 +400,6 @@ const PuppiesMarketplace = () => {
               <Award className="h-4 w-4" />
               Pedigree
             </Button>
-
-            {/* Ordenação */}
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[140px] rounded-full h-11 text-xs">
-                <SelectValue placeholder="Ordenar" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="recent">Mais Recentes</SelectItem>
-                <SelectItem value="price-asc">Menor Preço</SelectItem>
-                <SelectItem value="price-desc">Maior Preço</SelectItem>
-              </SelectContent>
-            </Select>
 
             <Button
               variant="outline"
@@ -564,16 +435,15 @@ const PuppiesMarketplace = () => {
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
               <ShoppingBag className="h-8 w-8" />
             </div>
-            <h3 className="text-lg font-bold text-foreground">Nenhum filhote anunciado no momento</h3>
+            <h3 className="text-lg font-bold text-foreground">Nenhum anúncio de adoção no momento</h3>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Aqui aparecem os anúncios publicados por tutores e criadores.
-              Seja o primeiro a anunciar um filhote ou ninhada da sua criação!
+              Aqui aparecem os anúncios de adoção publicados por tutores.
             </p>
             <Button
               onClick={() => setAnnounceOpen(true)}
               className="mt-6 rounded-full gradient-primary text-primary-foreground font-semibold"
             >
-              <Plus className="mr-1.5 h-4 w-4" /> Anunciar Filhote Agora
+              <Plus className="mr-1.5 h-4 w-4" /> Anunciar para adoção
             </Button>
           </div>
         ) : (
@@ -599,13 +469,13 @@ const PuppiesMarketplace = () => {
 
                     {/* Badges superiores */}
                     <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                      {p.tipo === "adocao" || p.preco === 0 ? (
-                        <Badge className="rounded-full bg-emerald-500/90 text-white font-semibold backdrop-blur text-[10px]">
-                          💚 Adoção Responsável
+                      {isSaleListing(p) ? (
+                        <Badge className="rounded-full bg-foreground/80 text-primary-foreground font-semibold backdrop-blur text-[10px]">
+                          Oculto: venda desligada
                         </Badge>
                       ) : (
-                        <Badge className="rounded-full bg-foreground/80 text-primary-foreground font-semibold backdrop-blur text-[10px]">
-                          Venda / Reserva
+                        <Badge className="rounded-full bg-emerald-500/90 text-white font-semibold backdrop-blur text-[10px]">
+                          💚 Adoção Responsável
                         </Badge>
                       )}
 
@@ -614,11 +484,6 @@ const PuppiesMarketplace = () => {
                           <Award className="h-3 w-3" /> Pedigree
                         </Badge>
                       )}
-                    </div>
-
-                    {/* Preço em Destaque */}
-                    <div className="absolute bottom-3 right-3 rounded-full bg-background/90 px-3 py-1 text-xs font-bold text-foreground shadow-sm backdrop-blur">
-                      {formatBRL(p.preco)}
                     </div>
 
                     {/* Badge do Dono do anúncio */}
@@ -661,20 +526,29 @@ const PuppiesMarketplace = () => {
                     </div>
 
                     {/* Alerta de Confirmação Pendente (30 dias) */}
-                    {isPendingConfirm && isOwner && (
-                      <div className="mt-2 rounded-xl bg-amber-500/10 border border-amber-500/30 p-2 text-[10px] text-amber-700 dark:text-amber-300 flex items-center justify-between">
-                        <span className="flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600" />
-                          Confirmação de 30 dias pendente no Chat!
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => navigate("/chat")}
-                          className="h-6 px-1.5 text-[10px] text-amber-800 underline font-bold"
-                        >
-                          Responder
-                        </Button>
+                    {isPendingConfirm && isOwner && !isSaleListing(p) && (
+                      <div className="mt-2 rounded-xl bg-amber-500/10 border border-amber-500/30 p-2 text-[11px] text-amber-700 dark:text-amber-300 space-y-1.5">
+                        <p className="flex items-start gap-1">
+                          <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 mt-0.5" />
+                          Confirmação de 30 dias pendente. Sem resposta em 24h, o anúncio é removido.
+                        </p>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={() => handleConfirmListing(p.id, "renovar")}
+                            className="h-7 rounded-full px-3 text-[11px]"
+                          >
+                            Renovar
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleConfirmListing(p.id, "encerrar")}
+                            className="h-7 rounded-full px-3 text-[11px]"
+                          >
+                            Encerrar
+                          </Button>
+                        </div>
                       </div>
                     )}
 
@@ -689,20 +563,7 @@ const PuppiesMarketplace = () => {
                         Detalhes
                       </Button>
 
-                      {/* Botão de Chat Direto com o Dono */}
-                      {!isOwner && (
-                        <Button
-                          onClick={() => handleStartChat(p)}
-                          size="sm"
-                          className="rounded-full gradient-primary text-primary-foreground text-xs font-semibold px-3"
-                          title="Abrir chat 1-a-1 com o anunciante"
-                        >
-                          <MessageCircle className="mr-1 h-3.5 w-3.5" />
-                          Chat
-                        </Button>
-                      )}
-
-                      {/* Ações do Dono: Excluir e Testes de 30 dias */}
+                      {/* Ação do dono: excluir */}
                       {isOwner && (
                         <Button
                           variant="ghost"
@@ -715,31 +576,6 @@ const PuppiesMarketplace = () => {
                         </Button>
                       )}
                     </div>
-
-                    {/* Área de Testes / Demonstração do Dono */}
-                    {isOwner && (
-                      <div className="mt-2.5 border-t border-dashed border-border pt-2 flex items-center justify-between gap-1 text-[10px]">
-                        <span className="text-muted-foreground">Testes de ciclo:</span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleSimulate30Days(p.id)}
-                            className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-foreground hover:bg-primary-soft hover:text-primary transition-smooth"
-                            title="Simula 30 dias decorridos e dispara confirmação via chat com 24h de prazo"
-                          >
-                            Simular 30d
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSimulateExpire24h(p.id)}
-                            className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-rose-600 hover:bg-rose-50 transition-smooth"
-                            title="Simula 24h sem resposta e executa a exclusão automática do catálogo"
-                          >
-                            Simular 24h
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 </Card>
               );
@@ -760,7 +596,7 @@ const PuppiesMarketplace = () => {
               />
               <div className="absolute top-4 left-4 flex gap-2">
                 <Badge className="rounded-full bg-foreground/90 text-primary-foreground backdrop-blur">
-                  {formatBRL(previewPuppy.preco)}
+                  {isSaleListing(previewPuppy) ? "Oculto: venda desligada" : "Adoção Responsável"}
                 </Badge>
                 {previewPuppy.pedigree && (
                   <Badge className="rounded-full bg-warm text-foreground font-bold backdrop-blur">
@@ -857,7 +693,7 @@ const PuppiesMarketplace = () => {
               </Button>
 
               <div className="flex items-center gap-2">
-                {currentUser && (previewPuppy.user_id === currentUser.id || previewPuppy.is_owner) ? (
+                {currentUser && (previewPuppy.user_id === currentUser.id || previewPuppy.is_owner) && (
                   <Button
                     variant="destructive"
                     size="sm"
@@ -865,17 +701,6 @@ const PuppiesMarketplace = () => {
                     className="rounded-full text-xs gap-1.5"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Excluir Anúncio
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={() => {
-                      const p = previewPuppy;
-                      setPreviewPuppy(null);
-                      handleStartChat(p);
-                    }}
-                    className="rounded-full gradient-primary text-primary-foreground font-semibold text-xs gap-1.5"
-                  >
-                    <MessageCircle className="h-4 w-4" /> Conversar com o Dono
                   </Button>
                 )}
               </div>
@@ -890,7 +715,7 @@ const PuppiesMarketplace = () => {
           <DialogHeader>
             <DialogTitle className="text-xl font-bold flex items-center gap-2">
               <ShoppingBag className="h-5 w-5 text-primary" />
-              Anunciar Filhote ou Ninhada
+              Anunciar para Adoção
             </DialogTitle>
             <DialogDescription className="text-xs">
               Publique seu anúncio no catálogo para que tutores interessados possam encontrar e entrar em contato.
@@ -923,38 +748,6 @@ const PuppiesMarketplace = () => {
                 </p>
               </div>
             )}
-
-            {/* Modalidade: Venda ou Adoção */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setFormAdTipo("venda")}
-                className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-smooth ${
-                  formAdTipo === "venda"
-                    ? "border-primary bg-primary-soft text-primary font-bold shadow-xs"
-                    : "border-border hover:bg-muted/50 text-muted-foreground"
-                }`}
-              >
-                <span className="text-xs">Comercial / Reserva</span>
-                <span className="text-[10px] font-normal mt-0.5">Definir preço em R$</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setFormAdTipo("adocao");
-                  setFormPrice("0");
-                }}
-                className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-smooth ${
-                  formAdTipo === "adocao"
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-700 font-bold shadow-xs dark:bg-emerald-950/40 dark:text-emerald-400"
-                    : "border-border hover:bg-muted/50 text-muted-foreground"
-                }`}
-              >
-                <span className="text-xs">Adoção Responsável</span>
-                <span className="text-[10px] font-normal mt-0.5">Sem cobrança (Gratuito)</span>
-              </button>
-            </div>
 
             {/* Título do Anúncio */}
             <div className="space-y-1">
@@ -1092,33 +885,8 @@ const PuppiesMarketplace = () => {
               </div>
             </div>
 
-            {/* Preço (se venda) e Cidade */}
-            <div className="grid grid-cols-2 gap-3">
-              {formAdTipo === "venda" ? (
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Preço (R$) *</Label>
-                  <Input
-                    type="number"
-                    min="1"
-                    step="10"
-                    value={formPrice}
-                    onChange={(e) => setFormPrice(e.target.value)}
-                    placeholder="Ex: 1500"
-                    required
-                    className="rounded-xl h-10 text-xs font-semibold"
-                  />
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold">Modalidade</Label>
-                  <Input
-                    value="Adoção Gratuita"
-                    disabled
-                    className="rounded-xl h-10 text-xs bg-muted text-emerald-600 font-bold"
-                  />
-                </div>
-              )}
-
+            {/* Cidade */}
+            <div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold">Cidade / UF *</Label>
                 <Input
@@ -1133,13 +901,15 @@ const PuppiesMarketplace = () => {
 
             {/* Telefone de Contato */}
             <div className="space-y-1">
-              <Label className="text-xs font-semibold">WhatsApp / Telefone de Contato</Label>
+              <Label className="text-xs font-semibold">WhatsApp / Telefone de Contato *</Label>
               <Input
                 value={formPhone}
                 onChange={(e) => setFormPhone(e.target.value)}
                 placeholder="(00) 00000-0000"
+                required
                 className="rounded-xl h-10 text-xs"
               />
+              <p className="text-[10px] text-muted-foreground">Esse telefone fica visível no anúncio.</p>
             </div>
 
             {/* Pedigree Switch */}
@@ -1184,7 +954,7 @@ const PuppiesMarketplace = () => {
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <Clock className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
               <span>
-                <strong>Ciclo de 30 dias:</strong> Após 30 dias, é preciso renovar o anúncio na tela de Chat. Sem resposta em 24h, ele é removido. O LivePet não envia aviso fora do site.
+                <strong>Ciclo de 30 dias:</strong> Após 30 dias, é preciso renovar o anúncio aqui na vitrine. Sem resposta em 24h, ele é removido. O LivePet não envia aviso fora do site.
               </span>
             </div>
 

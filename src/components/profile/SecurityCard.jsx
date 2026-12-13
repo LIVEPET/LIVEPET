@@ -29,7 +29,7 @@ const SecurityCard = ({ email }) => {
         form.setError("senhaAtual", { type: "manual", message: "Senha atual incorreta" });
         return;
       }
-      await authService.updateMe({ senha });
+      await authService.updateMe({ senha, senha_atual: senhaAtual });
       form.reset(VAZIO);
       setMostrar(false);
       toast.success("Senha alterada com sucesso!");

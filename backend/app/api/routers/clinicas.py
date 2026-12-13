@@ -8,6 +8,7 @@ from app.core.security import (
     create_access_token,
     get_client_ip,
     get_password_hash,
+    login_account_limiter,
     login_rate_limiter,
     register_rate_limiter,
     verify_password,
@@ -197,6 +198,13 @@ def login_clinic(
             detail="Muitas tentativas de login consecutivas. Por favor, aguarde um minuto.",
         )
 
+    account_key = f"clinica:{login_data.email.lower()}"
+    if not login_account_limiter.is_allowed(account_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas para esta conta. Por favor, aguarde alguns minutos.",
+        )
+
     clinic = db.query(Clinic).filter(Clinic.email == login_data.email.lower()).first()
     if not clinic or not verify_password(login_data.senha, clinic.senha_hash):
         raise HTTPException(
@@ -205,6 +213,7 @@ def login_clinic(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    login_account_limiter.reset(account_key)
     token = create_access_token(subject=clinic.id, role="clinic")
     return {
         "access_token": token,

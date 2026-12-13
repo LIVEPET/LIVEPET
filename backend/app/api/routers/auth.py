@@ -6,7 +6,9 @@ from app.core.security import (
     create_access_token,
     get_client_ip,
     get_password_hash,
+    login_account_limiter,
     login_rate_limiter,
+    password_change_limiter,
     register_rate_limiter,
     verify_password,
 )
@@ -77,6 +79,13 @@ def login(request: Request, login_data: LoginRequest, db: Session = Depends(get_
             detail="Muitas tentativas de login consecutivas. Por favor, aguarde um minuto.",
         )
 
+    account_key = f"tutor:{login_data.email.lower()}"
+    if not login_account_limiter.is_allowed(account_key):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas para esta conta. Por favor, aguarde alguns minutos.",
+        )
+
     user = db.query(User).filter(User.email == login_data.email.lower()).first()
     if not user or not verify_password(login_data.senha, user.senha_hash):
         raise HTTPException(
@@ -85,6 +94,7 @@ def login(request: Request, login_data: LoginRequest, db: Session = Depends(get_
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    login_account_limiter.reset(account_key)
     token = create_access_token(subject=user.id)
     return {
         "access_token": token,
@@ -115,8 +125,22 @@ def update_me(
 ):
     """
     Atualiza informações do perfil do tutor autenticado (nome, telefone, foto, cidade, estado, canil, bio).
-    Se uma nova senha for fornecida, ela é re-hasheada de forma segura.
+    Para trocar a senha é preciso informar a senha atual (senha_atual).
     """
+    if user_in.senha is not None:
+        limit_key = f"senha:{current_user.id}"
+        if not password_change_limiter.is_allowed(limit_key):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Muitas tentativas de troca de senha. Por favor, aguarde alguns minutos.",
+            )
+        if not user_in.senha_atual or not verify_password(user_in.senha_atual, current_user.senha_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Senha atual incorreta.",
+            )
+        password_change_limiter.reset(limit_key)
+
     if user_in.nome is not None:
         current_user.nome = user_in.nome
     if user_in.telefone is not None:
@@ -131,7 +155,7 @@ def update_me(
         current_user.nome_canil = user_in.nome_canil
     if user_in.bio is not None:
         current_user.bio = user_in.bio
-    if user_in.senha is not None and len(user_in.senha) >= 6:
+    if user_in.senha is not None:
         current_user.senha_hash = get_password_hash(user_in.senha)
 
     db.add(current_user)
