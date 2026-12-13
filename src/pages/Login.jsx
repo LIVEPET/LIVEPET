@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
   Eye,
@@ -59,7 +59,11 @@ const credSchema = z.object({
 const Login = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
-  const [tab, setTab] = useState("login");
+  // "Criar conta" na barra do topo abre direto o cadastro (/login?tab=signup).
+  const { search } = useLocation();
+  const [tab, setTab] = useState(() =>
+    new URLSearchParams(search).get("tab") === "signup" ? "signup" : "login",
+  );
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

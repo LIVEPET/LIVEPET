@@ -345,3 +345,30 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Altura da barra do topo, que encolhe ao rolar. */
+:root { --header-h: 4rem; }
+:root[data-header-compact] { --header-h: 3.5rem; }
+
+@media (min-width: 1024px) {
+  :root { --header-h: 5rem; }
+  :root[data-header-compact] { --header-h: 4rem; }
+}
+
+/* Em tela baixa o topo não fica preso, então nada precisa descontar a altura dele. */
+@media (max-height: 500px) {
+  :root,
+  :root[data-header-compact] { --header-h: 0px; }
+}
+
+@media (max-width: 1023px) {
+  /* Some com a barra de baixo enquanto o teclado do celular está aberto. */
+  body:has(main :is(input:not([type="checkbox"]):not([type="radio"]), textarea):focus) .bottom-nav {
+    display: none;
+  }
+
+  /* Avisos aparecem acima da barra de baixo. */
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+  }
+}

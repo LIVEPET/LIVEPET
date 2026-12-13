@@ -9,6 +9,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SIGNUP_PATH } from "@/lib/navigation";
 import { authService } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,19 +72,20 @@ const UserMenu = () => {
 
   if (!email) {
     return (
-      <div className="hidden items-center gap-2 sm:flex">
+      <div className="flex items-center gap-2">
+        {/* No celular e tablet, "Entrar" fica na barra de baixo. */}
         <Button
           asChild
           variant="outline"
-          className="rounded-full border-primary/30 text-primary hover:bg-primary-soft hover:text-primary"
+          className="hidden h-11 rounded-full border-primary/30 text-primary hover:bg-primary-soft hover:text-primary lg:inline-flex"
         >
           <Link to="/login">Entrar</Link>
         </Button>
         <Button
           asChild
-          className="rounded-full gradient-primary text-primary-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow"
+          className="h-11 rounded-full gradient-primary text-primary-foreground shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow"
         >
-          <Link to="/login">Criar conta</Link>
+          <Link to={SIGNUP_PATH}>Criar conta</Link>
         </Button>
       </div>
     );
@@ -93,16 +95,16 @@ const UserMenu = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          aria-label="Abrir menu da conta"
-          className="group flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-3 transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-soft"
+          aria-label={`${displayName}, menu da conta`}
+          className="group flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full border border-border bg-card p-1 sm:pr-3 transition-smooth hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-soft"
         >
-          <Avatar className="h-8 w-8">
+          <Avatar aria-hidden="true" className="h-8 w-8">
             <AvatarImage src={currentUser?.foto_url} alt={displayName} />
             <AvatarFallback className="bg-primary-soft text-xs font-bold text-primary">
               {initialsFrom(displayName)}
             </AvatarFallback>
           </Avatar>
-          <span className="hidden max-w-[140px] truncate text-sm font-medium text-foreground sm:block">
+          <span className="hidden max-w-[140px] truncate text-sm font-medium text-foreground sm:block lg:hidden xl:block">
             {displayName}
           </span>
         </button>
@@ -133,7 +135,7 @@ const UserMenu = () => {
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/historico-medico" className="cursor-pointer gap-2">
-            <Stethoscope className="h-4 w-4" /> Histórico Veterinário
+            <Stethoscope className="h-4 w-4" /> Histórico veterinário
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
