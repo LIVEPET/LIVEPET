@@ -1,6 +1,6 @@
 import re
-from datetime import datetime
-from typing import Optional
+from datetime import date, datetime
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -85,6 +85,7 @@ class UserResponse(UserBase):
     """Schema de resposta do usuário (sem expor senha_hash)."""
     id: int
     criado_em: datetime
+    tem_senha: bool = Field(True, description="Falso quando a conta só entra pelo Google")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -100,3 +101,22 @@ class LoginRequest(BaseModel):
     """Schema para login via JSON."""
     email: EmailStr
     senha: str = Field(..., min_length=1)
+
+
+class GoogleLoginRequest(BaseModel):
+    """Entrada com Google. A tela reenvia o mesmo token com os dados que faltarem."""
+    credential: str = Field(..., min_length=20, max_length=4096, description="Token entregue pelo botão do Google")
+    data_nascimento: Optional[date] = Field(None, description="Só para criar conta nova")
+    aceite_termos: bool = False
+    aceite_privacidade: bool = False
+    senha: Optional[str] = Field(None, min_length=1, max_length=100, description="Senha do LivePet, só para ligar uma conta que já existe")
+
+
+class GoogleLoginResponse(BaseModel):
+    """ok: entrou. cadastro: falta idade e aceites. ligar: falta a senha do LivePet."""
+    status: Literal["ok", "cadastro", "ligar"]
+    access_token: Optional[str] = None
+    token_type: Optional[str] = None
+    user: Optional[UserResponse] = None
+    email: Optional[str] = None
+    nome: Optional[str] = None
