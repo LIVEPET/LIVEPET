@@ -41,7 +41,7 @@ describe("<Login />", () => {
     renderizar();
 
     expect(screen.getByPlaceholderText("voce@email.com")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("••••••••")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Digite sua senha")).toBeInTheDocument();
   });
 
   it("avisa que a senha é curta em vez de quebrar na validação", async () => {
@@ -50,7 +50,7 @@ describe("<Login />", () => {
     fireEvent.change(screen.getByPlaceholderText("voce@email.com"), {
       target: { value: "tutor@livepet.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "123" } });
+    fireEvent.change(screen.getByPlaceholderText("Digite sua senha"), { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: /Entrar na minha conta/i }));
 
     await waitFor(() =>

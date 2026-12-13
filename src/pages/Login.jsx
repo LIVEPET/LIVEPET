@@ -29,6 +29,25 @@ import { authService } from "@/services/api";
 // não funciona.
 const GOOGLE_LOGIN_ENABLED = import.meta.env.VITE_GOOGLE_LOGIN === "true";
 
+const BENEFITS = [
+  { icon: Stethoscope, title: "Prontuário", text: "Histórico de saúde sempre à mão" },
+  { icon: Syringe, title: "Vacinas", text: "As vacinas do pet, bem organizadas" },
+  { icon: Network, title: "Pedigree", text: "A origem do seu pet registrada" },
+];
+
+const inputClass =
+  "h-12 rounded-xl border-input bg-background/70 pl-11 text-base transition-[border-color,box-shadow,background-color] duration-200 hover:border-primary/40 focus-visible:border-primary focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive md:text-base";
+
+const iconClass =
+  "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors peer-focus-visible:text-primary";
+
+const FieldError = ({ id, message }) =>
+  message ? (
+    <p id={id} className="text-sm font-medium text-destructive">
+      {message}
+    </p>
+  ) : null;
+
 const credSchema = z.object({
   email: z.string().trim().email("E-mail inválido").max(255),
   password: z
@@ -45,6 +64,23 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const [errors, setErrors] = useState({});
+
+  const clearError = (field) =>
+    setErrors((current) => ({ ...current, [field]: undefined }));
+
+  const changeTab = (next) => {
+    setTab(next);
+    setErrors({});
+  };
+
+  // O erro aparece embaixo do campo e também no aviso flutuante.
+  const fail = (field, message) => {
+    setErrors({ [field]: message });
+    toast.error(message);
+  };
 
   useEffect(() => {
     if (authService.isAuthenticated()) {
@@ -55,15 +91,21 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (tab === "signup" && (!name || name.trim().length < 2)) {
-      toast.error("Nome deve ter ao menos 2 caracteres.");
+      fail("name", "Nome deve ter ao menos 2 caracteres.");
       return;
     }
     const parsed = credSchema.safeParse({ email, password });
     if (!parsed.success) {
       // zod 4: `error.errors` foi removido e virou `error.issues`.
-      toast.error(parsed.error.issues[0].message);
+      const [issue] = parsed.error.issues;
+      fail(issue.path[0], issue.message);
       return;
     }
+    if (tab === "signup" && !acceptedTerms) {
+      fail("terms", "Aceite os Termos para criar sua conta.");
+      return;
+    }
+    setErrors({});
     setLoading(true);
     try {
       if (tab === "signup") {
@@ -99,87 +141,87 @@ const Login = () => {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-secondary via-background to-primary-soft">
-      <div className="pointer-events-none absolute inset-0 gradient-mesh opacity-70" />
-      <div className="blob h-[520px] w-[520px] -left-40 -top-32 bg-primary/30 animate-blob" />
-      <div
-        className="blob h-[460px] w-[460px] -right-32 bottom-0 bg-accent-warm/25 animate-blob"
-        style={{ animationDelay: "2s" }}
-      />
-
-      <header className="relative z-10 flex items-center justify-between px-6 py-4 sm:px-10 lg:py-6">
-        <Logo />
-        <Link
-          to="/"
-          className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border/60 bg-card/80 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur transition-[color,background-color,border-color,transform] duration-200 ease-out hover:border-primary/40 hover:bg-card hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
-        >
-          <ArrowLeft
-            aria-hidden="true"
-            className="h-4 w-4 transition-transform duration-200 ease-out motion-safe:group-hover:-translate-x-0.5"
-          />
-          Voltar ao site
-        </Link>
-      </header>
-
-      <main className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-5 px-6 pb-12 pt-0 lg:grid-cols-[1.05fr_1fr] lg:items-stretch lg:gap-12 lg:px-10 lg:pb-10">
-        {/* Foto: faixa no celular, painel alto no computador */}
-        <section className="relative lg:h-full lg:min-h-[660px] lg:overflow-hidden lg:rounded-[2rem] lg:bg-primary lg:shadow-card">
+    <div className="relative min-h-screen bg-background pt-[4.75rem] lg:pt-0 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
+      {/* Computador: painel verde com a foto, na altura toda da janela */}
+      <section className="relative mx-4 overflow-hidden rounded-3xl bg-primary shadow-card sm:mx-auto sm:max-w-[440px] lg:sticky lg:top-3 lg:mx-0 lg:ml-3 lg:mt-3 lg:flex lg:h-[calc(100vh-1.5rem)] lg:min-h-[560px] lg:max-w-none lg:flex-col lg:rounded-[1.75rem]">
+        <div className="relative h-40 sm:h-52 lg:h-auto lg:min-h-0 lg:flex-1">
           <picture>
             <source media="(min-width: 1024px)" srcSet={loginDesktop} />
             <img
               src={loginMobile}
               alt="Casal sorrindo na grama com o cachorro no colo"
-              className="aspect-[9/5] w-full rounded-[1.75rem] object-cover shadow-card lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:rounded-none lg:object-top lg:shadow-none"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_40%] lg:object-[50%_20%]"
             />
           </picture>
-          <div className="pt-4 text-center text-foreground lg:absolute lg:inset-x-0 lg:bottom-0 lg:p-9 lg:text-left lg:text-white">
-            <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl lg:text-[2.5rem] lg:leading-[1.1]">
-              Mais carinho. <span className="lg:block">Menos planilhas.</span>
-            </h1>
-            <p className="mt-3 hidden max-w-sm text-base text-white/90 lg:block">
-              Prontuário, vacinas e pedigree do seu pet em um só lugar.
-            </p>
-            <ul className="mt-5 hidden flex-wrap gap-2 lg:flex">
-              {[
-                { icon: Stethoscope, title: "Prontuário" },
-                { icon: Syringe, title: "Vacinas" },
-                { icon: Network, title: "Pedigree" },
-              ].map(({ icon: Icon, title }) => (
-                <li
-                  key={title}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-primary"
-                >
-                  <Icon className="h-4 w-4" />
-                  {title}
-                </li>
-              ))}
-            </ul>
+          <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/55 to-transparent lg:bg-gradient-to-t lg:via-transparent lg:via-20% lg:to-transparent" />
+        </div>
+
+        <div className="absolute inset-y-0 left-0 flex max-w-[75%] flex-col justify-center p-5 text-primary-foreground lg:static lg:max-w-none lg:px-10 lg:pb-8 lg:pt-1 xl:px-12">
+          <h1 className="font-display text-lg font-bold leading-tight sm:text-2xl lg:text-[2.25rem] lg:leading-[1.1] xl:text-[2.75rem] [@media(max-height:760px)]:lg:text-[2rem]">
+            Mais{" "}
+            <span className="relative whitespace-nowrap">
+              carinho.
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 120 12"
+                preserveAspectRatio="none"
+                className="absolute -bottom-1 left-0 h-2 w-full text-yellow lg:h-3"
+              >
+                <path d="M2 9C28 3 74 2 118 6" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+              </svg>
+            </span>{" "}
+            <span className="block">Menos planilhas.</span>
+          </h1>
+          <p className="mt-3 hidden text-base text-white/85 lg:block [@media(max-height:760px)]:mt-2 [@media(max-height:760px)]:text-sm">
+            A saúde e a história do seu pet, juntas em um só lugar.
+          </p>
+          <ul className="mt-5 hidden grid-cols-3 gap-3 lg:grid [@media(max-height:760px)]:mt-4 [@media(max-height:760px)]:gap-2 [@media(min-height:820px)]:mt-7">
+            {BENEFITS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="rounded-2xl border border-white/15 bg-white/10 p-3.5 [@media(max-height:760px)]:flex [@media(max-height:760px)]:items-center [@media(max-height:760px)]:gap-2 [@media(max-height:760px)]:p-2">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-primary [@media(max-height:760px)]:h-8 [@media(max-height:760px)]:w-8 [@media(max-height:760px)]:shrink-0">
+                  <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
+                </span>
+                <p className="mt-2.5 text-sm font-semibold [@media(max-height:760px)]:mt-0">{title}</p>
+                <p className="mt-0.5 text-xs leading-snug text-white/80 [@media(max-height:760px)]:sr-only">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Logo sobre a foto, só no computador */}
+        <div className="absolute left-8 top-7 hidden rounded-2xl bg-white/95 px-4 py-2 shadow-card lg:block xl:left-10">
+          <Logo />
+        </div>
+      </section>
+
+      <main className="flex flex-col lg:relative px-4 pb-8 pt-4 sm:px-8 lg:min-h-screen lg:pb-4">
+        {/* Enfeites discretos, sem atrapalhar a leitura */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block">
+          <div className="absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full bg-primary-soft blur-3xl" />
+          <PawPrint className="absolute bottom-10 right-8 h-24 w-24 -rotate-12 text-primary/[0.06]" />
+          <PawPrint className="absolute bottom-40 right-32 h-12 w-12 rotate-12 text-primary/[0.06]" />
+        </div>
+
+        <header className="absolute inset-x-0 top-3 z-10 flex items-center justify-between px-4 sm:px-8 lg:static lg:justify-end lg:px-0">
+          <div className="lg:hidden">
+            <Logo />
           </div>
-        </section>
+          <Link
+            to="/"
+            className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-medium text-muted-foreground transition-[color,border-color,transform] duration-200 ease-out hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+          >
+            <ArrowLeft
+              aria-hidden="true"
+              className="h-4 w-4 transition-transform duration-200 ease-out motion-safe:group-hover:-translate-x-0.5"
+            />
+            Voltar ao site
+          </Link>
+        </header>
 
-        <section className="relative">
-          <div className="absolute -inset-1 rounded-[2.25rem] gradient-primary opacity-30 blur-2xl" />
-          <div className="relative rounded-[2rem] border border-border/60 bg-card/95 p-7 shadow-glow backdrop-blur-xl sm:p-9">
-            <div className="mb-5 grid grid-cols-2 gap-2">
-              {/* Escolha atual: borda e fundo verdes. A outra fica neutra. */}
-              <div
-                aria-current="page"
-                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-primary bg-primary-soft px-3 py-2 text-sm font-semibold text-primary"
-              >
-                <PawPrint aria-hidden="true" className="h-4 w-4" />
-                Sou tutor
-              </div>
-              <Link
-                to="/clinica/entrar"
-                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 py-2 text-sm font-semibold text-muted-foreground transition-[color,background-color,border-color,transform] duration-200 ease-out hover:border-foreground/25 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
-              >
-                <Stethoscope aria-hidden="true" className="h-4 w-4" />
-                Sou clínica
-              </Link>
-            </div>
-
+        <div className="relative flex flex-1 items-center justify-center lg:py-3">
+          <div className="w-full max-w-[440px] motion-safe:animate-fade-up sm:rounded-[1.75rem] sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-card [@media(max-height:760px)]:sm:py-6">
             {/* Abas: a pílula branca desliza até a aba escolhida */}
-            <div className="relative mb-7 grid grid-cols-2 rounded-2xl bg-muted p-1">
+            <div className="relative grid grid-cols-2 rounded-2xl bg-muted p-1">
               <span
                 aria-hidden="true"
                 className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-card shadow-sm ring-1 ring-black/5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
@@ -192,133 +234,152 @@ const Login = () => {
                   key={id}
                   type="button"
                   aria-pressed={tab === id}
-                  onClick={() => setTab(id)}
-                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-sm font-semibold transition-[color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  onClick={() => changeTab(id)}
+                  className={`relative min-h-[44px] rounded-xl px-4 text-sm font-semibold transition-[color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {label}
                 </button>
               ))}
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-soft">
-                <PawPrint className="h-5 w-5" />
-              </span>
-              <div>
-                <h2 className="font-display text-2xl font-bold leading-tight text-foreground">
-                  {tab === "login" ? "Bem-vindo de volta!" : "Vamos começar?"}
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  {tab === "login"
-                    ? "Que bom te ver de novo por aqui."
-                    : "É grátis."}
-                </p>
-              </div>
+            <div className="mt-5">
+              <h2 className="font-display text-2xl font-bold leading-tight text-foreground sm:text-[1.75rem]">
+                {tab === "login" ? "Bem-vindo de volta!" : "Vamos começar?"}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {tab === "login"
+                  ? "Entre e continue cuidando com carinho."
+                  : "É grátis. Crie sua conta e comece a cuidar."}
+              </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
+            <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
               {tab === "signup" && (
                 <div className="space-y-1.5">
-                  <Label
-                    htmlFor="name"
-                    className="text-sm font-semibold text-foreground"
-                  >
+                  <Label htmlFor="name" className="text-sm font-semibold text-foreground">
                     Nome completo
                   </Label>
                   <div className="relative">
-                    <User className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="name"
                       type="text"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        clearError("name");
+                      }}
                       placeholder="Seu nome"
-                      className="h-12 rounded-2xl border-border bg-background pl-11 text-base"
+                      autoComplete="name"
+                      aria-invalid={Boolean(errors.name)}
+                      aria-describedby={errors.name ? "name-error" : undefined}
+                      className={`peer ${inputClass}`}
                     />
+                    <User aria-hidden="true" className={iconClass} />
                   </div>
+                  <FieldError id="name-error" message={errors.name} />
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <Label
-                  htmlFor="email"
-                  className="text-sm font-semibold text-foreground"
-                >
+                <Label htmlFor="email" className="text-sm font-semibold text-foreground">
                   E-mail
                 </Label>
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="email"
                     type="email"
+                    inputMode="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      clearError("email");
+                    }}
                     placeholder="voce@email.com"
                     autoComplete="email"
-                    className="h-12 rounded-2xl border-border bg-background pl-11 text-base"
+                    aria-invalid={Boolean(errors.email)}
+                    aria-describedby={errors.email ? "email-error" : undefined}
+                    className={`peer ${inputClass}`}
                   />
+                  <Mail aria-hidden="true" className={iconClass} />
                 </div>
+                <FieldError id="email-error" message={errors.email} />
               </div>
 
               <div className="space-y-1.5">
-                <Label
-                  htmlFor="password"
-                  className="text-sm font-semibold text-foreground"
-                >
+                <Label htmlFor="password" className="text-sm font-semibold text-foreground">
                   Senha
                 </Label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    autoComplete={
-                      tab === "login" ? "current-password" : "new-password"
-                    }
-                    className="h-12 rounded-2xl border-border bg-background pl-11 pr-11 text-base"
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      clearError("password");
+                    }}
+                    onKeyUp={(e) => setCapsLock(Boolean(e.getModifierState?.("CapsLock")))}
+                    onBlur={() => setCapsLock(false)}
+                    placeholder={tab === "login" ? "Digite sua senha" : "Crie uma senha"}
+                    autoComplete={tab === "login" ? "current-password" : "new-password"}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "password-error" : undefined}
+                    className={`peer pr-12 ${inputClass}`}
                   />
+                  <Lock aria-hidden="true" className={iconClass} />
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
                     className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={
-                      showPassword ? "Ocultar senha" : "Mostrar senha"
-                    }
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                <FieldError id="password-error" message={errors.password} />
+                {capsLock && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    A tecla Caps Lock está ligada.
+                  </p>
+                )}
+                {tab === "signup" && !errors.password && (
+                  <p className="text-xs text-muted-foreground">Use pelo menos 6 caracteres.</p>
+                )}
               </div>
 
               {tab === "signup" && (
-                <label className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <Checkbox id="terms" className="mt-0.5" required />
-                  <span>
-                    Aceito os{" "}
-                    <a href="#" className="font-medium text-primary">
-                      Termos
-                    </a>{" "}
-                    e a{" "}
-                    <a href="#" className="font-medium text-primary">
-                      Política de Privacidade
-                    </a>
-                    .
-                  </span>
-                </label>
+                <div className="space-y-1.5">
+                  <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <Checkbox
+                      id="terms"
+                      className="mt-0.5"
+                      checked={acceptedTerms}
+                      onCheckedChange={(checked) => {
+                        setAcceptedTerms(checked === true);
+                        clearError("terms");
+                      }}
+                    />
+                    <span>
+                      Aceito os{" "}
+                      <a href="#" className="font-medium text-primary">
+                        Termos
+                      </a>{" "}
+                      e a{" "}
+                      <a href="#" className="font-medium text-primary">
+                        Política de Privacidade
+                      </a>
+                      .
+                    </span>
+                  </label>
+                  <FieldError id="terms-error" message={errors.terms} />
+                </div>
               )}
 
               <Button
                 type="submit"
                 disabled={loading}
                 aria-busy={loading}
-                className="mt-2 h-12 gap-2 rounded-2xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
+                className="mt-1 h-[3.25rem] gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
               >
                 {loading ? (
                   <>
@@ -373,33 +434,17 @@ const Login = () => {
               )}
             </form>
 
-            <p className="mt-6 text-center text-sm text-muted-foreground">
-              {tab === "login" ? (
-                <>
-                  Ainda não tem conta?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setTab("signup")}
-                    className="inline-flex min-h-[44px] items-center rounded-md px-1 font-semibold text-primary underline-offset-4 transition-colors duration-200 hover:text-[hsl(152_76%_18%)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Criar conta grátis
-                  </button>
-                </>
-              ) : (
-                <>
-                  Já tem conta?{" "}
-                  <button
-                    type="button"
-                    onClick={() => setTab("login")}
-                    className="inline-flex min-h-[44px] items-center rounded-md px-1 font-semibold text-primary underline-offset-4 transition-colors duration-200 hover:text-[hsl(152_76%_18%)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Entrar
-                  </button>
-                </>
-              )}
-            </p>
+            <Link
+              to="/clinica/entrar"
+              className="mt-5 flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm text-muted-foreground transition-[background-color,border-color,transform] duration-200 ease-out hover:border-foreground/25 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
+            >
+              <Stethoscope aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                É uma clínica? <span className="font-semibold text-primary">Acesse aqui</span>
+              </span>
+            </Link>
           </div>
-        </section>
+        </div>
       </main>
     </div>
   );
