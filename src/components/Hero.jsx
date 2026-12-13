@@ -2,7 +2,9 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Sparkles, Heart, PawPrint } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import heroPets from "@/assets/hero-tutora-pets.webp";
+import RotatingTip from "@/components/RotatingTip";
+import { PET_TIPS } from "@/lib/petTips";
+import heroPets from "@/assets/hero-tutora-golden.webp";
 
 const Hero = ({ stats, loading, error }) => {
   return (
@@ -14,10 +16,7 @@ const Hero = ({ stats, loading, error }) => {
       {/* No celular: título, foto e botão. No computador: texto à esquerda e foto à direita. */}
       <div className="container relative grid gap-5 py-6 sm:gap-7 sm:py-10 lg:grid-cols-[1.1fr_1fr] lg:grid-rows-[auto_auto] lg:items-center lg:gap-x-12 lg:py-12 [@media(max-height:760px)]:lg:py-8">
         <div className="flex flex-col gap-4 animate-fade-up sm:gap-6 lg:col-start-1 lg:row-start-1 lg:self-end">
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/20 bg-card/80 px-4 py-2 text-xs font-semibold text-primary backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-warm" />
-            Para o seu pet e quem cuida
-          </span>
+          <RotatingTip tips={PET_TIPS} />
 
           <h1 className="font-display text-4xl font-bold leading-[1.02] text-foreground text-balance sm:text-5xl lg:text-6xl [@media(max-height:760px)]:lg:text-5xl">
             Todo pet tem uma história.{" "}
@@ -50,9 +49,9 @@ const Hero = ({ stats, loading, error }) => {
             </div>
             <a
               href="#features"
-              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+              className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
             >
-              Ver o que dá pra fazer →
+              Ver o que dá pra fazer <span aria-hidden="true">→</span>
             </a>
           </div>
 
@@ -72,7 +71,7 @@ const Hero = ({ stats, loading, error }) => {
           </div>
         </div>
 
-        {/* Foto principal: tutora e pets */}
+        {/* Foto principal: tutora e cachorro (foto real, ver src/assets/CREDITOS.md) */}
         <div
           className="relative mx-auto w-full max-w-md animate-fade-up sm:max-w-lg lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:max-w-[min(32rem,calc(100svh-10.5rem))]"
           style={{ animationDelay: "120ms" }}
@@ -104,7 +103,7 @@ const Hero = ({ stats, loading, error }) => {
             <div className="relative h-full w-full overflow-hidden rounded-3xl shadow-glow lg:rounded-[2.5rem] ring-4 ring-card/70">
               <img
                 src={heroPets}
-                alt="Tutora sorrindo no sofá com um buldogue francês e um gato siamês"
+                alt="Tutora sorrindo de olhos fechados abraçada a um golden retriever no jardim"
                 width={1200}
                 height={1200}
                 className="h-full w-full object-cover object-[50%_40%] sm:object-center"
