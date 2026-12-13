@@ -7,19 +7,19 @@ import {
 
 const faqs = [
   { q: "Como cadastro meu pet?", 
-    a: "Basta acessar a área de cadastro no painel principal, preencher o nome, espécie, raça e idade do seu pet para criar o perfil dele na plataforma rapidamente." },
+    a: "Basta acessar a área de cadastro no painel principal, preencher o nome, espécie, raça e data de nascimento do seu pet para criar o perfil dele na plataforma rapidamente." },
   { q: "Quem pode ver os dados do meu pet?", 
-    a: "Os dados do seu pet são privados e vinculados à sua conta. Apenas você e os profissionais autorizados na clínica possuem acesso às informações cadastradas." }, 
+    a: "Quem tem o link ou o QR Code do seu pet vê seu nome, telefone e avisos de saúde." }, 
   { q: "Como funciona o agendamento de consultas?", 
-    a: "Você pode escolher o profissional disponível, selecionar o melhor dia e horário na agenda e confirmar a consulta diretamente pelo painel do usuário." }, 
+    a: "Hoje o agendamento é feito direto com a clínica, por telefone ou WhatsApp." }, 
   { q: "Consigo acompanhar o histórico médico do pet?", 
-    a: "Sim, todas as consultas, exames realizados, vacinas aplicadas e receitas ficam registrados na linha do tempo do perfil do seu pet." }, 
+    a: "Sim. O que for registrado, como consultas, exames e vacinas, aparece no histórico do pet." }, 
   { q: "O sistema envia lembretes de vacinação?", 
-    a: "Sim, a plataforma gera notificações automáticas para alertar sobre as próximas doses de vacinas e retornos de consultas cadastrados." }
+    a: "Ainda não. A carteira mostra a data do próximo reforço." }
 ];
 const FAQ = () => {
   return (
-    <section className="container relative py-16">
+    <section id="faq" className="container relative py-16">
       <div className="mx-auto mb-10 max-w-2xl text-center">
         <h2 className="font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
           Dúvidas <span className="italic text-primary">comuns</span>

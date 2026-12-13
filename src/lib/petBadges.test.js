@@ -21,7 +21,7 @@ describe("hasLineage", () => {
 
 describe("lineageStatusLabel", () => {
   it("traduz o status real da linhagem", () => {
-    expect(lineageStatusLabel({ lineage: { status_verificacao: "aprovado" } })).toBe("Verificado");
+    expect(lineageStatusLabel({ lineage: { status_verificacao: "aprovado" } })).toBe("Vínculo aprovado");
     expect(lineageStatusLabel({ lineage: { status_verificacao: "pendente" } })).toBe("Em análise");
     expect(lineageStatusLabel({ lineage: { status_verificacao: "declaratorio" } })).toBe(
       "Declarado pelo tutor",

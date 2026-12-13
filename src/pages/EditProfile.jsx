@@ -305,7 +305,7 @@ const EditProfile = () => {
                       <FormItem className="space-y-1">
                         <FormLabel className="flex items-center gap-2 font-display text-xs font-bold uppercase tracking-wider text-foreground">
                           <Building2 className="h-4 w-4 text-warm" />
-                          Canil ou Criador Registrado (Opcional)
+                          Canil ou criador informado (opcional)
                         </FormLabel>
                         <p className="text-xs text-muted-foreground">
                           Para uso doméstico comum, deixe em branco.

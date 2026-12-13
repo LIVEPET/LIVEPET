@@ -26,7 +26,7 @@ const AboutTab = ({ currentUser, onEdit }) => (
 
       <div className="grid gap-4 sm:grid-cols-2 text-sm">
         <InfoItem label="Nome Completo" value={currentUser?.nome} />
-        <InfoItem label="E-mail Oficial" value={currentUser?.email} />
+        <InfoItem label="E-mail" value={currentUser?.email} />
         <InfoItem label="Telefone / WhatsApp de Resgate" value={currentUser?.telefone} />
         <InfoItem
           label="Cidade / Região"
@@ -38,7 +38,7 @@ const AboutTab = ({ currentUser, onEdit }) => (
         <div className="rounded-2xl border border-warm/30 bg-warm/10 p-4">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-warm" />
-            <h4 className="font-display text-sm font-bold text-foreground">Canil ou Gatil Registrado</h4>
+            <h4 className="font-display text-sm font-bold text-foreground">Canil ou gatil informado</h4>
           </div>
           <p className="mt-1 font-semibold text-warm">{currentUser.nome_canil}</p>
         </div>

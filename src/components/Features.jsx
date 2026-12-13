@@ -5,13 +5,13 @@ const features = [
     icon: ShieldCheck,
     title: "Saúde",
     description:
-      "Vacinas, consultas e exames em dia com lembretes automáticos.",
+      "Vacinas, consultas e exames registrados em um só lugar.",
     accent: "primary",
   },
   {
     icon: Bell,
-    title: "Lembretes",
-    description: "Alertas inteligentes para doses, vermífugos e retornos.",
+    title: "Vacinas",
+    description: "Veja quais vacinas estão atrasadas ao abrir a carteira.",
     accent: "warm",
   },
   {
@@ -22,14 +22,14 @@ const features = [
   },
   {
     icon: Calendar,
-    title: "Agenda",
-    description: "Marque consultas direto com clínicas parceiras.",
+    title: "Clínicas",
+    description: "Encontre clínicas cadastradas e fale pelo WhatsApp.",
     accent: "primary",
   },
   {
     icon: Home,
     title: "Adoção",
-    description: "Encontre um novo lar com segurança e transparência.",
+    description: "Veja anúncios de adoção publicados por tutores.",
     accent: "warm",
   },
 ];

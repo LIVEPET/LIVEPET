@@ -130,8 +130,8 @@ export default function Partnerships() {
         realId: c.id,
         name: clinicName,
         city: c.endereco ? c.endereco.split("-")[1]?.trim() || c.endereco : "Brasil",
-        address: c.endereco || "Atendimento sob agendamento",
-        crmv: c.crmv || "CRMV Regular",
+        address: c.endereco || "Endereço não informado",
+        crmv: c.crmv || "CRMV não informado",
         cnpj: c.cnpj,
         phone: c.telefone || c.whatsapp || "",
         whatsapp: c.whatsapp || c.telefone || "",
@@ -141,7 +141,7 @@ export default function Partnerships() {
         initials,
         description:
           c.sobre ||
-          "Clínica veterinária parceira credenciada na plataforma LivePet para consultas, exames e cuidados clínicos.",
+          "Clínica cadastrada no LivePet.",
         services,
         hours,
         team,
@@ -185,23 +185,21 @@ export default function Partnerships() {
           <div className="container relative">
             <div className="mx-auto max-w-3xl text-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-4 py-1 text-xs font-bold uppercase tracking-[0.25em] text-primary">
-                <Stethoscope className="h-3.5 w-3.5" /> Rede Credenciada Oficial
+                <Stethoscope className="h-3.5 w-3.5" /> Clínicas no LivePet
               </span>
               <h1 className="mt-4 font-display text-3xl font-bold leading-tight text-foreground sm:text-4xl lg:text-5xl">
                 Clínicas Veterinárias{" "}
-                <span className="italic text-primary">Parceiras</span>
+                <span className="italic text-primary">Cadastradas</span>
               </h1>
               <p className="mt-3 text-muted-foreground text-base sm:text-lg">
-                Consulte todas as clínicas veterinárias cadastradas no banco de dados do LivePet. Chame diretamente no WhatsApp e agende consultas com profissionais com CRMV verificado.
+                Clínicas cadastradas no LivePet. Os dados, inclusive o CRMV, são informados pela própria clínica e não são conferidos por nós. Consulte o CRMV do seu estado.
               </p>
 
               {/* Stats dinâmicos do banco de dados */}
               <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card/70 p-2 shadow-card backdrop-blur sm:gap-1">
-                <Stat value={mappedClinics.length} label="clínicas cadastradas no banco" />
+                <Stat value={mappedClinics.length} label="clínicas cadastradas" />
                 <div className="hidden h-8 w-px bg-border sm:block" />
                 <Stat value={clinicsWithWhatsApp} label="com atendimento WhatsApp" />
-                <div className="hidden h-8 w-px bg-border sm:block" />
-                <Stat value="100%" label="dados em tempo real" />
               </div>
             </div>
           </div>
@@ -250,21 +248,16 @@ export default function Partnerships() {
 
         {/* Informações de facilidade */}
         <section className="container pt-8">
-          <div className="grid gap-3 rounded-3xl border border-border/60 bg-muted/30 p-4 sm:grid-cols-3 sm:p-5">
+          <div className="grid gap-3 rounded-3xl border border-border/60 bg-muted/30 p-4 sm:grid-cols-2 sm:p-5">
             <Step
               n={1}
-              title="Clínicas verificadas"
-              desc="Profissionais e hospitais veterinários com CRMV ativo homologados no sistema."
+              title="Clínicas cadastradas"
+              desc="Veja contato e endereço."
             />
             <Step
               n={2}
-              title="Contato ágil no WhatsApp"
-              desc="Converse diretamente com a equipe técnica da clínica com apenas um clique."
-            />
-            <Step
-              n={3}
-              title="Prontuário 100% integrado"
-              desc="Consultas e vacinas sincronizadas no histórico do animal tutorado no LivePet."
+              title="Contato pelo WhatsApp"
+              desc="Fale direto com a clínica."
             />
           </div>
         </section>
@@ -275,7 +268,7 @@ export default function Partnerships() {
             {loadingClinics && (
               <div className="mb-6 flex items-center justify-center gap-2 rounded-2xl border border-primary/20 bg-primary-soft/30 p-3 text-xs text-primary animate-pulse">
                 <Sparkles className="h-4 w-4" />
-                <span>Carregando clínicas diretamente do banco de dados Neon...</span>
+                <span>Carregando clínicas...</span>
               </div>
             )}
 
@@ -336,12 +329,6 @@ export default function Partnerships() {
                             <h3 className="font-display text-xl font-bold text-foreground">
                               {clinic.name}
                             </h3>
-                            <span
-                              title="Clínica parceira cadastrada e verificada no LivePet"
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
-                            >
-                              <Check className="h-3 w-3" strokeWidth={3} /> Verificada
-                            </span>
                           </div>
 
                           <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -437,21 +424,16 @@ export default function Partnerships() {
 
         {/* Reassurance */}
         <section className="border-t border-border/60 bg-muted/30 py-12">
-          <div className="container grid gap-6 md:grid-cols-3">
+          <div className="container grid gap-6 md:grid-cols-2">
             <Reassure
               icon={ShieldCheck}
-              title="Atendimento Direto & Seguro"
-              desc="Sem intermediários nem taxas extras. Você conversa e agenda diretamente com o profissional veterinário."
+              title="Contato direto"
+              desc="Você fala com a clínica por telefone ou WhatsApp."
             />
             <Reassure
               icon={BadgePercent}
-              title="Vínculo com Prontuário"
-              desc="Ao ser atendido por clínicas parceiras, todas as vacinas e prescrições sincronizam no histórico do seu animal."
-            />
-            <Reassure
-              icon={Building2}
-              title="CRMV Homologado"
-              desc="Apenas clínicas com registro profissional e dados reais persistidos no banco de dados Neon."
+              title="Histórico do pet"
+              desc="Registre vacinas e consultas no histórico do seu animal."
             />
           </div>
         </section>

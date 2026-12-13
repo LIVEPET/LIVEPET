@@ -18,7 +18,7 @@ const PetsGridTab = ({ pets, error, onRetry }) => (
           Nenhum pet cadastrado ainda
         </h3>
         <p className="mt-1 text-sm text-muted-foreground max-w-sm mx-auto">
-          Cadastre seus animais de estimação para gerenciar vacinas, cartão virtual e pedigree oficial.
+          Cadastre seus animais de estimação para gerenciar vacinas, cartão virtual e árvore genealógica.
         </p>
         <Button asChild className="mt-6 rounded-full gradient-primary text-primary-foreground shadow-soft">
           <Link to="/pets/novo">

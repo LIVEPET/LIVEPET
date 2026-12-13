@@ -186,7 +186,7 @@ const Testimonials = () => {
         {!loading && !error && testimonials.length === 0 && (
           <EmptyState
             title="Nenhum depoimento ainda"
-            description="Ainda não temos depoimentos. Cadastre seu pet e conte como foi."
+            description="Ainda não temos depoimentos."
             compact
             className="mx-auto max-w-2xl"
           />

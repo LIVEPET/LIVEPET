@@ -315,7 +315,7 @@ const MatchPet = () => {
                 ? customTemp
                 : p.temperamento
                 ? [p.temperamento]
-                : ["Dócil", "Sociável"];
+                : [];
 
             return {
               id: `db-${p.id}`,
@@ -330,35 +330,31 @@ const MatchPet = () => {
                 ? formatAge(p.data_nascimento)
                 : p.idade
                 ? `${p.idade} anos`
-                : "Registrado",
+                : "Idade não informada",
               ageYears: p.idade ? Number(p.idade) : 2,
-              distanceKm: 0,
               city: p.tutor_cidade || p.cidade || "Brasil",
               pedigree: Boolean(p.lineage),
-              availableForBreeding: true,
               img: photo,
               gallery: [photo],
               tutor: {
                 id: p.tutor_id || p.user_id,
                 name: p.tutor_nome || "Tutor LivePet",
                 phone: p.tutor_telefone || "",
-                online: true,
-                lastSeen: "agora",
               },
               temperament,
               medical:
                 p.medical_records?.[0]?.descricao ||
-                "Acompanhamento preventivo em dia.",
+                "Sem registros",
               vaccines: (p.vaccines || []).map((v) => ({
                 name: v.nome,
-                date: v.data_aplicacao || "Em dia",
+                date: v.data_aplicacao || "Sem data",
               })),
               genetics: p.lineage?.registro
-                ? `Registro Oficial ${p.lineage.registro}`
+                ? `Registro informado ${p.lineage.registro}`
                 : "Cadastrado no LivePet",
               certifications: p.lineage
-                ? ["Pedigree LivePet", "Microchip Ativo"]
-                : ["Perfil Registrado no LivePet"],
+                ? ["Linhagem informada"]
+                : ["Perfil cadastrado no LivePet"],
               rating: null,
               reviews: [],
             };
@@ -386,29 +382,23 @@ const MatchPet = () => {
   const [breed, setBreed] = useState("Todas");
   const [sex, setSex] = useState("Todos");
   const [speciesF, setSpeciesF] = useState("Todas");
-  const [maxDistance, setMaxDistance] = useState(50);
   const [ageRange, setAgeRange] = useState([0, 10]);
   const [pedigreeOnly, setPedigreeOnly] = useState(false);
-  const [breedingOnly, setBreedingOnly] = useState(false);
   const [query, setQuery] = useState("");
 
   const activeFilterCount =
     (breed !== "Todas" ? 1 : 0) +
     (sex !== "Todos" ? 1 : 0) +
     (speciesF !== "Todas" ? 1 : 0) +
-    (maxDistance !== 50 ? 1 : 0) +
     (ageRange[0] !== 0 || ageRange[1] !== 10 ? 1 : 0) +
-    (pedigreeOnly ? 1 : 0) +
-    (breedingOnly ? 1 : 0);
+    (pedigreeOnly ? 1 : 0);
 
   const clearFilters = () => {
     setBreed("Todas");
     setSex("Todos");
     setSpeciesF("Todas");
-    setMaxDistance(50);
     setAgeRange([0, 10]);
     setPedigreeOnly(false);
-    setBreedingOnly(false);
   };
 
   // -------- Deck de Descoberta (com exclusão de pets já swipados) --------
@@ -432,10 +422,8 @@ const MatchPet = () => {
       if (breed !== "Todas" && p.breed !== breed) return false;
       if (sex !== "Todos" && p.sex !== sex) return false;
       if (speciesF !== "Todas" && p.species !== speciesF) return false;
-      if (p.distanceKm > maxDistance) return false;
       if (p.ageYears < ageRange[0] || p.ageYears > ageRange[1]) return false;
       if (pedigreeOnly && !p.pedigree) return false;
-      if (breedingOnly && !p.availableForBreeding) return false;
       if (query) {
         const q = query.toLowerCase();
         if (
@@ -455,10 +443,8 @@ const MatchPet = () => {
     breed,
     sex,
     speciesF,
-    maxDistance,
     ageRange,
     pedigreeOnly,
-    breedingOnly,
     query,
   ]);
 
@@ -1196,9 +1182,6 @@ const MatchPet = () => {
                                 {initials(p.tutor.name)}
                               </AvatarFallback>
                             </Avatar>
-                            {p.tutor.online && (
-                              <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card bg-emerald-500" />
-                            )}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
@@ -1206,7 +1189,7 @@ const MatchPet = () => {
                                 {p.tutor.name}
                               </p>
                               <span className="text-[11px] text-muted-foreground">
-                                {lastMsg ? lastMsg.time : p.tutor.lastSeen}
+                                {lastMsg?.time}
                               </span>
                             </div>
                             <p className="truncate text-xs text-muted-foreground">
@@ -1396,25 +1379,6 @@ const MatchPet = () => {
             <div>
               <div className="flex items-center justify-between">
                 <Label className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Distância
-                </Label>
-                <span className="text-sm font-semibold">
-                  Até {maxDistance} km
-                </span>
-              </div>
-              <Slider
-                value={[maxDistance]}
-                onValueChange={(v) => setMaxDistance(v[0])}
-                min={1}
-                max={100}
-                step={1}
-                className="mt-3"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs uppercase tracking-wider text-muted-foreground">
                   Idade
                 </Label>
                 <span className="text-sm font-semibold">
@@ -1440,16 +1404,6 @@ const MatchPet = () => {
                   id="ped"
                   checked={pedigreeOnly}
                   onCheckedChange={setPedigreeOnly}
-                />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="brd" className="text-sm">
-                  Disponível para cruzamento
-                </Label>
-                <Switch
-                  id="brd"
-                  checked={breedingOnly}
-                  onCheckedChange={setBreedingOnly}
                 />
               </div>
             </div>
@@ -1525,10 +1479,6 @@ const MatchPet = () => {
                     </div>
                   </>
                 )}
-                <Badge className="absolute right-3 top-3 rounded-full bg-primary/90 text-primary-foreground">
-                  <Sparkles className="mr-1 h-3.5 w-3.5" />
-                  Perfil Verificado
-                </Badge>
                 <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                   <div className="flex items-end justify-between">
                     <div>
@@ -1639,8 +1589,8 @@ const MatchPet = () => {
                       </span>
                       <span className="font-semibold text-foreground">
                         {profilePet.pedigree
-                          ? "Oficial Registrado"
-                          : "Sem registro oficial"}
+                          ? "Linhagem informada"
+                          : "Sem registro"}
                       </span>
                     </div>
                     <div className="rounded-xl border bg-background/80 p-2.5">
@@ -1650,7 +1600,7 @@ const MatchPet = () => {
                       <span className="font-semibold text-foreground">
                         {profilePet.vaccines.length > 0
                           ? `${profilePet.vaccines.length} registradas`
-                          : "Acompanhamento em dia"}
+                          : "Sem registros"}
                       </span>
                     </div>
                     <div className="rounded-xl border bg-background/80 p-2.5">
@@ -1688,7 +1638,7 @@ const MatchPet = () => {
                     title="Localização"
                   >
                     <p className="text-sm text-muted-foreground">
-                      {profilePet.city} · Tutor parceiro LivePet
+                      {profilePet.city}
                     </p>
                   </InfoLine>
 
@@ -1704,11 +1654,6 @@ const MatchPet = () => {
                   >
                     <p className="text-sm font-semibold">
                       {profilePet.tutor.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {profilePet.tutor.online
-                        ? "🟢 Ativo no LivePet"
-                        : "Membro da Comunidade"}
                     </p>
                   </InfoLine>
 
@@ -1752,9 +1697,6 @@ const MatchPet = () => {
                       {initials(chatPet.tutor.name)}
                     </AvatarFallback>
                   </Avatar>
-                  {chatPet.tutor.online && (
-                    <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-card bg-emerald-500" />
-                  )}
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-semibold">{chatPet.tutor.name}</p>
@@ -1969,7 +1911,7 @@ const SwipeCard = ({ pet, swipeDir, onOpenProfile }) => {
           {pet.pedigree ? (
             <Badge className="rounded-full border border-white/30 bg-white/20 text-white backdrop-blur shadow-sm">
               <ShieldCheck className="mr-1 h-3.5 w-3.5 text-emerald-400" />
-              Pedigree verificado
+              Linhagem informada
             </Badge>
           ) : (
             <Badge className="rounded-full border border-white/30 bg-white/20 text-white backdrop-blur shadow-sm">
@@ -2038,10 +1980,7 @@ const SwipeCard = ({ pet, swipeDir, onOpenProfile }) => {
               <Stethoscope className="h-3.5 w-3.5 text-emerald-400" />
               {pet.vaccines.length > 0
                 ? `${pet.vaccines.length} vacinas registradas`
-                : "Acompanhamento preventivo"}
-            </span>
-            <span className="font-semibold text-accent-warm">
-              {pet.availableForBreeding ? "Disponível para match" : "Socialização"}
+                : "Sem vacinas registradas"}
             </span>
           </div>
         </div>

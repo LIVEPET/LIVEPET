@@ -12,7 +12,7 @@ export const hasLineage = (pet) => Boolean(pet?.lineage);
 
 /** Rótulo do status da linhagem, vindo do back-end (nunca inventado). */
 const LINEAGE_STATUS_LABEL = {
-  aprovado: "Verificado",
+  aprovado: "Vínculo aprovado",
   pendente: "Em análise",
   declaratorio: "Declarado pelo tutor",
 };

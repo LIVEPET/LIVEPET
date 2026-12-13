@@ -9,7 +9,6 @@ import {
 } from "@/components/ui/sheet";
 import { Menu, Plus } from "lucide-react";
 import Logo from "./Logo";
-import NotificationBell from "./NotificationBell";
 import UserMenu from "./UserMenu";
 import { authService } from "@/services/api";
 
@@ -119,7 +118,6 @@ const Header = () => {
                   Adicionar pet
                 </Link>
               </Button>
-              <NotificationBell />
             </>
           )}
           <UserMenu />

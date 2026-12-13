@@ -1476,7 +1476,7 @@ const PetCard = () => {
                       )
                     : "—"
                 }
-                sub="agendamento"
+                sub="data prevista"
               />
             </div>
 
