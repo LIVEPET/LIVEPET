@@ -18,8 +18,7 @@ vi.mock("@/services/api", async (importOriginal) => {
 });
 
 // Isola os componentes que não fazem parte do escopo da Issue #200.
-vi.mock("@/components/Features", () => ({ default: () => null }));
-vi.mock("@/components/HowItWorks", () => ({ default: () => null }));
+vi.mock("@/components/QuickTasks", () => ({ default: () => null }));
 vi.mock("@/components/Testimonials", () => ({ default: () => null }));
 vi.mock("@/components/FAQ", () => ({ default: () => null }));
 vi.mock("@/components/CTABanner", () => ({ default: () => null }));

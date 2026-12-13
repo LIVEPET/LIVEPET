@@ -11,14 +11,14 @@ const CTABanner = () => {
             Cuide melhor do seu pet hoje.
           </h3>
           <p className="max-w-md text-sm text-primary-foreground/80">
-            Sem cartão. Cadastre seus pets de graça.
+            É de graça. Basta nome, e-mail e senha.
           </p>
           <Button
             asChild
             size="lg"
             className="group mt-2 rounded-full bg-warm px-6 py-5 text-base font-bold text-warm-foreground shadow-warm transition-bounce hover:scale-105 hover:bg-warm"
           >
-            <Link to="/login">
+            <Link to="/login?tab=signup">
               Criar conta grátis
               <ArrowRight className="ml-2 h-5 w-5 transition-smooth group-hover:translate-x-1" />
             </Link>

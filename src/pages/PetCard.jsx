@@ -198,7 +198,7 @@ const PetCard = () => {
   // 2. Se for acesso regular (sem token), exige autenticação
   useEffect(() => {
     if (!token && !getStoredUser()) {
-      navigate("/login", { replace: true });
+      navigate("/login", { replace: true, state: { from: { pathname: "/cartao" } } });
     }
   }, [token, navigate]);
 

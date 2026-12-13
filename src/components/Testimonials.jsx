@@ -132,7 +132,7 @@ const Testimonials = () => {
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <h2 className="font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
             Histórias de quem confia na{" "}
-            <span className="italic text-primary">LivePet</span>
+            <span className="text-primary">LivePet</span>
           </h2>
         </div>
 

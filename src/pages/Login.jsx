@@ -60,7 +60,10 @@ const Login = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   // "Criar conta" na barra do topo abre direto o cadastro (/login?tab=signup).
-  const { search } = useLocation();
+  const { search, state } = useLocation();
+  // Quem veio de uma página protegida volta para ela depois de entrar.
+  const from = state?.from;
+  const destino = from ? `${from.pathname}${from.search || ""}` : "/perfil";
   const [tab, setTab] = useState(() =>
     new URLSearchParams(search).get("tab") === "signup" ? "signup" : "login",
   );
@@ -88,9 +91,9 @@ const Login = () => {
 
   useEffect(() => {
     if (authService.isAuthenticated()) {
-      navigate("/perfil");
+      navigate(destino, { replace: true });
     }
-  }, [navigate]);
+  }, [navigate, destino]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -121,14 +124,14 @@ const Login = () => {
         toast.success("Conta criada com sucesso!", {
           description: "Sua conta foi criada e sua sessão já está iniciada.",
         });
-        navigate("/perfil");
+        navigate(destino, { replace: true });
       } else {
         await authService.login({
           email,
           senha: password,
         });
         toast.success("Bem-vindo de volta!");
-        navigate("/perfil");
+        navigate(destino, { replace: true });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro";
