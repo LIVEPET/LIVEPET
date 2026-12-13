@@ -2,9 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Check,
   Eye,
   EyeOff,
   Mail,
@@ -114,11 +111,11 @@ const Login = () => {
         <Logo />
         <Link
           to="/"
-          className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border/60 bg-card/80 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur transition-smooth hover:border-primary/40 hover:bg-card hover:text-primary hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]"
+          className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border/60 bg-card/80 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur transition-[color,background-color,border-color,transform] duration-200 ease-out hover:border-primary/40 hover:bg-card hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
         >
           <ArrowLeft
             aria-hidden="true"
-            className="h-4 w-4 transition-transform duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-focus-visible:-translate-x-1"
+            className="h-4 w-4 transition-transform duration-200 ease-out motion-safe:group-hover:-translate-x-0.5"
           />
           Voltar ao site
         </Link>
@@ -164,33 +161,28 @@ const Login = () => {
           <div className="absolute -inset-1 rounded-[2.25rem] gradient-primary opacity-30 blur-2xl" />
           <div className="relative rounded-[2rem] border border-border/60 bg-card/95 p-7 shadow-glow backdrop-blur-xl sm:p-9">
             <div className="mb-5 grid grid-cols-2 gap-2">
-              {/* Escolha atual: borda cheia e marca de seleção */}
+              {/* Escolha atual: borda e fundo verdes. A outra fica neutra. */}
               <div
                 aria-current="page"
-                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-primary bg-primary-soft px-3 py-2 text-sm font-semibold text-primary"
+                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-primary bg-primary-soft px-3 py-2 text-sm font-semibold text-primary"
               >
                 <PawPrint aria-hidden="true" className="h-4 w-4" />
                 Sou tutor
-                <Check aria-hidden="true" className="hidden h-3.5 w-3.5 sm:block" strokeWidth={3} />
               </div>
               <Link
                 to="/clinica/entrar"
-                className="group flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:transition-[color,border-color,transform] motion-safe:active:scale-[0.97]"
+                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-border bg-card px-3 py-2 text-sm font-semibold text-muted-foreground transition-[color,background-color,border-color,transform] duration-200 ease-out hover:border-foreground/25 hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98]"
               >
                 <Stethoscope aria-hidden="true" className="h-4 w-4" />
                 Sou clínica
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="hidden h-3.5 w-3.5 transition-transform duration-200 sm:block motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
-                />
               </Link>
             </div>
 
             {/* Abas: a pílula branca desliza até a aba escolhida */}
-            <div className="relative mb-7 grid grid-cols-2 rounded-full bg-muted p-1">
+            <div className="relative mb-7 grid grid-cols-2 rounded-2xl bg-muted p-1">
               <span
                 aria-hidden="true"
-                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-card shadow-soft motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-card shadow-sm ring-1 ring-black/5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
               />
               {[
                 { id: "login", label: "Entrar" },
@@ -201,7 +193,7 @@ const Login = () => {
                   type="button"
                   aria-pressed={tab === id}
                   onClick={() => setTab(id)}
-                  className={`relative min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`relative min-h-[44px] rounded-xl px-4 py-2 text-sm font-semibold transition-[color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {label}
                 </button>
@@ -326,24 +318,17 @@ const Login = () => {
                 type="submit"
                 disabled={loading}
                 aria-busy={loading}
-                className="group mt-2 h-12 gap-2.5 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground shadow-[0_12px_24px_-12px_hsl(152_70%_18%/0.65)] transition-[background-color,box-shadow,transform] duration-200 ease-out hover:bg-[hsl(152_76%_19%)] hover:shadow-[0_18px_32px_-14px_hsl(152_70%_18%/0.75)] active:bg-[hsl(152_76%_17%)] active:shadow-soft focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_19%)] disabled:opacity-100 [@media(hover:hover)]:motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
+                className="mt-2 h-12 gap-2 rounded-2xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
               >
                 {loading ? (
                   <>
-                    <Loader2 aria-hidden="true" className="animate-spin" />
+                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin opacity-80 motion-reduce:hidden" />
                     {tab === "login" ? "Entrando..." : "Criando sua conta..."}
                   </>
+                ) : tab === "login" ? (
+                  "Entrar na minha conta"
                 ) : (
-                  <>
-                    {tab === "login" ? "Entrar na minha conta" : "Criar conta grátis"}
-                    {/* Seta num círculo: acende e anda para a frente no hover, no foco e no toque */}
-                    <span
-                      aria-hidden="true"
-                      className="-mr-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 transition-colors duration-200 group-hover:bg-white group-hover:text-primary group-focus-visible:bg-white group-focus-visible:text-primary group-active:bg-white group-active:text-primary"
-                    >
-                      <ArrowRight className="transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5 motion-safe:group-active:translate-x-1" />
-                    </span>
-                  </>
+                  "Criar conta grátis"
                 )}
               </Button>
 
@@ -395,13 +380,9 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setTab("signup")}
-                    className="group inline-flex min-h-[44px] items-center gap-1 rounded-md px-1 font-semibold text-primary underline decoration-primary/30 decoration-2 underline-offset-4 transition-colors duration-200 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] items-center rounded-md px-1 font-semibold text-primary underline-offset-4 transition-colors duration-200 hover:text-[hsl(152_76%_18%)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Criar conta grátis
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5"
-                    />
                   </button>
                 </>
               ) : (
@@ -410,13 +391,9 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setTab("login")}
-                    className="group inline-flex min-h-[44px] items-center gap-1 rounded-md px-1 font-semibold text-primary underline decoration-primary/30 decoration-2 underline-offset-4 transition-colors duration-200 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-[44px] items-center rounded-md px-1 font-semibold text-primary underline-offset-4 transition-colors duration-200 hover:text-[hsl(152_76%_18%)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Entrar
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5"
-                    />
                   </button>
                 </>
               )}
