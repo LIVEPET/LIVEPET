@@ -18,6 +18,8 @@ from app.schemas.marketplace_listing import (
 
 router = APIRouter(prefix="/marketplace", tags=["Marketplace Filhotes"])
 
+DOG_NAMES = ("Cão", "Cachorro")
+
 
 def get_optional_current_user(
     db: Session = Depends(get_db),
@@ -161,7 +163,9 @@ def list_listings(
     query = query.filter(visible)
 
     if especie and especie != "Todas":
-        query = query.filter(MarketplaceListing.especie.ilike(f"%{especie}%"))
+        # "Cão" e "Cachorro" são a mesma espécie nos cadastros
+        names = DOG_NAMES if especie in DOG_NAMES else (especie,)
+        query = query.filter(or_(*[MarketplaceListing.especie.ilike(f"%{n}%") for n in names]))
 
     if tipo and tipo in ["venda", "adocao"]:
         query = query.filter(MarketplaceListing.tipo == tipo)

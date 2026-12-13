@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -89,6 +90,16 @@ def build_request_response(req: LineageRequest) -> LineageRequestResponse:
     )
 
 
+def _find_pet_by_code(db: Session, code: str) -> Optional[Pet]:
+    """Aceita o token completo ou o código de 8 caracteres do pedigree (CBKC-XXXXXXXX)."""
+    clean = code.strip()
+    if clean.upper().startswith("CBKC-"):
+        clean = clean[5:]
+    if re.fullmatch(r"[0-9a-fA-F]{8}", clean):
+        return db.query(Pet).filter(Pet.token_publico.ilike(f"{clean}%")).first()
+    return db.query(Pet).filter(Pet.token_publico == clean).first()
+
+
 @router.get(
     "/search-by-token/{token}",
     response_model=PetSummary,
@@ -103,19 +114,7 @@ def search_pet_by_token(
     Localiza um pet pelo token público oficial (ex: CBKC-XXXXXXXX ou token UUID)
     e retorna seus dados básicos com nome do tutor para confirmação visual.
     """
-    token_clean = token.strip()
-    if token_clean.upper().startswith("CBKC-"):
-        token_clean = token_clean[5:]
-
-    # Busca por token_publico exato ou prefixo
-    pet = (
-        db.query(Pet)
-        .filter(
-            (Pet.token_publico.ilike(f"{token_clean}%"))
-            | (Pet.token_publico == token_clean)
-        )
-        .first()
-    )
+    pet = _find_pet_by_code(db, token)
 
     if not pet:
         raise HTTPException(
@@ -171,17 +170,7 @@ def create_lineage_request(
     # 2. Localiza o pet ascendente (por token ou por id)
     ascendente = None
     if req_in.ascendente_token:
-        t_clean = req_in.ascendente_token.strip()
-        if t_clean.upper().startswith("CBKC-"):
-            t_clean = t_clean[5:]
-        ascendente = (
-            db.query(Pet)
-            .filter(
-                (Pet.token_publico.ilike(f"{t_clean}%"))
-                | (Pet.token_publico == t_clean)
-            )
-            .first()
-        )
+        ascendente = _find_pet_by_code(db, req_in.ascendente_token)
     elif req_in.ascendente_pet_id:
         ascendente = db.query(Pet).filter(Pet.id == req_in.ascendente_pet_id).first()
 
@@ -288,8 +277,7 @@ def approve_lineage_request(
             detail="Solicitação não encontrada.",
         )
 
-    # Permite aprovação pelo dono do ascendente ou pelo próprio tutor em testes
-    if req.solicitado_user_id != current_user.id and req.solicitante_user_id != current_user.id:
+    if req.solicitado_user_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Apenas o tutor dono do pet ascendente pode autorizar este vínculo.",
@@ -381,9 +369,23 @@ def update_pet_lineage(
         db.add(lineage)
 
     # Atualiza campos manuais
-    data = lineage_in.model_dump(exclude_unset=True, exclude={"pet_id"})
+    # O vínculo com outro pet e o status só mudam por um pedido aprovado
+    data = lineage_in.model_dump(
+        exclude_unset=True,
+        exclude={"pet_id", "status_verificacao", "pai_pet_id", "mae_pet_id"},
+    )
+    # Se o nome ou o registro de um lado vinculado mudar, o vínculo desse lado cai
+    for side in ("pai", "mae"):
+        changed = any(
+            field in data and (data[field] or "").strip() != (getattr(lineage, field) or "").strip()
+            for field in (f"{side}_nome", f"{side}_registro")
+        )
+        if changed:
+            setattr(lineage, f"{side}_pet_id", None)
     for field, value in data.items():
         setattr(lineage, field, value)
+    if not lineage.pai_pet_id and not lineage.mae_pet_id:
+        lineage.status_verificacao = "declaratorio"
 
     db.commit()
     db.refresh(lineage)

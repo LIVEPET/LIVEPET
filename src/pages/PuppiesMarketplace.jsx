@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/dialog";
 import { petsService, authService, marketplaceService } from "@/services/api";
 import { BLANK_PET_IMAGE, getPetPhoto } from "@/lib/petPlaceholder";
+import { toWhatsappNumber } from "@/lib/phone";
 
 // A vitrine só exibe adoção. Anúncios de venda antigos aparecem apenas para o autor.
 const isSaleListing = (p) => p.tipo !== "adocao" || Number(p.preco) > 0;
@@ -674,7 +675,7 @@ const PuppiesMarketplace = () => {
 
                   {previewPuppy.tutor_telefone && (
                     <a
-                      href={`https://wa.me/${previewPuppy.tutor_telefone.replace(/\D/g, "")}`}
+                      href={`https://wa.me/${toWhatsappNumber(previewPuppy.tutor_telefone)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"

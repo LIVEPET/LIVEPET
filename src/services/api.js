@@ -498,6 +498,15 @@ export const petsService = {
   },
 
   /**
+   * Remove um registro do prontuário do pet
+   */
+  async deleteMedicalRecord(petId, recordId) {
+    return apiFetch(`/api/v1/pets/${petId}/medical-records/${recordId}`, {
+      method: "DELETE",
+    });
+  },
+
+  /**
    * Consulta pública de emergência via token do QR Code (sem necessidade de login)
    */
   async getPublicEmergency(token) {

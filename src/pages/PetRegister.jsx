@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/select";
 import { authService, petsService } from "@/services/api";
 import { compressImage } from "@/lib/image";
+import { loadPetExtras, savePetExtras } from "@/lib/petExtras";
 
 export const petSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome do pet").max(60),
@@ -116,6 +117,8 @@ const PetRegister = () => {
     allergies: "",
   });
   const [errors, setErrors] = useState({});
+  // O que já está gravado, para trocar só o que mudou
+  const savedExtras = useRef(undefined);
   const [speciesOptions, setSpeciesOptions] = useState(SPECIES);
 
   // Carrega dados do pet quando estiver em modo edição
@@ -127,6 +130,8 @@ const PetRegister = () => {
       .get(editId)
       .then((pet) => {
         if (!isMounted || !pet) return;
+        const extras = loadPetExtras(pet);
+        savedExtras.current = extras;
         setForm((prev) => ({
           ...prev,
           name: pet.nome || "",
@@ -137,7 +142,8 @@ const PetRegister = () => {
           size: pet.porte || "Médio",
           gender: pet.sexo || "Macho",
           weight: pet.peso ? String(pet.peso) : "",
-          tutorPhone: prev.tutorPhone,
+          tutorPhone: extras.phone ? formatPhone(extras.phone) : prev.tutorPhone,
+          allergies: extras.allergies,
         }));
         if (pet.foto_url) {
           setPhotoPreview(pet.foto_url);
@@ -298,14 +304,25 @@ const PetRegister = () => {
         microchip: parsed.data.microchip?.trim() || null,
       };
 
-      if (isEditing) {
-        await petsService.update(editId, payload);
+      const saved = isEditing
+        ? await petsService.update(editId, payload)
+        : await petsService.create(payload);
+      const failed = await savePetExtras(
+        isEditing ? editId : saved?.id,
+        { phone: parsed.data.tutorPhone, allergies: parsed.data.allergies || "" },
+        savedExtras.current,
+      );
+
+      if (failed.length) {
+        toast.warning(`${parsed.data.name} foi salvo, mas faltou gravar: ${failed.join(" e ")}.`, {
+          description: "Abra a edição do pet e salve de novo.",
+        });
+      } else if (isEditing) {
         toast.success(`${parsed.data.name} foi atualizado(a) com sucesso!`, {
           description: "Dados do pet salvos com sucesso!",
           icon: <CheckCircle2 className="h-4 w-4" />,
         });
       } else {
-        await petsService.create(payload);
         toast.success(`${parsed.data.name} foi cadastrado(a) com sucesso!`, {
           description: "Pet adicionado com sucesso ao seu perfil!",
           icon: <CheckCircle2 className="h-4 w-4" />,
@@ -540,6 +557,7 @@ const PetRegister = () => {
                     inputMode="tel"
                     maxLength={15}
                   />
+                  <p className="text-xs text-muted-foreground">Aparece para quem escanear o QR Code do pet.</p>
                 </Field>
               </div>
             </Card>
@@ -560,6 +578,7 @@ const PetRegister = () => {
                     rows={4}
                     maxLength={500}
                   />
+                  <p className="text-xs text-muted-foreground">Aparece para quem escanear o QR Code do pet.</p>
                 </Field>
               </div>
             </Card>
