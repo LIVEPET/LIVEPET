@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
   Eye,
   EyeOff,
   Mail,
   Lock,
   PawPrint,
-  Shield,
   Stethoscope,
-  Bell,
-  Sparkles,
+  Network,
+  Syringe,
   User,
   Loader2,
 } from "lucide-react";
@@ -21,6 +23,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { z } from "zod";
 import Logo from "@/components/Logo";
+import loginDesktop from "@/assets/login-tutores-desktop.webp";
+import loginMobile from "@/assets/login-tutores-mobile.webp";
 import { authService } from "@/services/api";
 
 // O login com Google ainda não existe na API. O botão só aparece quando
@@ -106,100 +110,102 @@ const Login = () => {
         style={{ animationDelay: "2s" }}
       />
 
-      <header className="relative z-10 flex items-center justify-between px-6 py-6 sm:px-10">
+      <header className="relative z-10 flex items-center justify-between px-6 py-4 sm:px-10 lg:py-6">
         <Logo />
         <Link
           to="/"
-          className="group inline-flex items-center gap-2 rounded-full border border-border/60 bg-card/80 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur transition-smooth hover:border-primary/40 hover:bg-card hover:text-primary hover:shadow-soft"
+          className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border/60 bg-card/80 px-4 py-2 text-sm font-medium text-muted-foreground backdrop-blur transition-smooth hover:border-primary/40 hover:bg-card hover:text-primary hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.97]"
         >
-          <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1" />
+          <ArrowLeft
+            aria-hidden="true"
+            className="h-4 w-4 transition-transform duration-300 motion-safe:group-hover:-translate-x-1 motion-safe:group-focus-visible:-translate-x-1"
+          />
           Voltar ao site
         </Link>
       </header>
 
-      <main className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 px-6 pb-20 pt-2 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:px-10">
-        <section className="hidden flex-col gap-8 lg:flex">
-          <div>
-            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-primary/20 bg-primary-soft px-4 py-2 text-xs font-semibold text-primary shadow-soft">
-              <Sparkles className="h-3.5 w-3.5" />A vida do seu pet, organizada
-              de verdade
-            </span>
-            <h1 className="mt-6 font-display text-5xl font-bold leading-[1.05] text-foreground">
-              Mais carinho.{" "}
-              <span className="italic text-primary">Menos planilhas.</span>
+      <main className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-5 px-6 pb-12 pt-0 lg:grid-cols-[1.05fr_1fr] lg:items-stretch lg:gap-12 lg:px-10 lg:pb-10">
+        {/* Foto: faixa no celular, painel alto no computador */}
+        <section className="relative lg:h-full lg:min-h-[660px] lg:overflow-hidden lg:rounded-[2rem] lg:bg-primary lg:shadow-card">
+          <picture>
+            <source media="(min-width: 1024px)" srcSet={loginDesktop} />
+            <img
+              src={loginMobile}
+              alt="Casal sorrindo na grama com o cachorro no colo"
+              className="aspect-[9/5] w-full rounded-[1.75rem] object-cover shadow-card lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:rounded-none lg:object-top lg:shadow-none"
+            />
+          </picture>
+          <div className="pt-4 text-center text-foreground lg:absolute lg:inset-x-0 lg:bottom-0 lg:p-9 lg:text-left lg:text-white">
+            <h1 className="font-display text-xl font-bold leading-tight sm:text-2xl lg:text-[2.5rem] lg:leading-[1.1]">
+              Mais carinho. <span className="lg:block">Menos planilhas.</span>
             </h1>
-            <p className="mt-5 max-w-md text-base text-muted-foreground">
-              Prontuário, vacinas e pedigree em um app feito com —
-              e para — quem ama animais.
+            <p className="mt-3 hidden max-w-sm text-base text-white/90 lg:block">
+              Prontuário, vacinas e pedigree do seu pet em um só lugar.
             </p>
+            <ul className="mt-5 hidden flex-wrap gap-2 lg:flex">
+              {[
+                { icon: Stethoscope, title: "Prontuário" },
+                { icon: Syringe, title: "Vacinas" },
+                { icon: Network, title: "Pedigree" },
+              ].map(({ icon: Icon, title }) => (
+                <li
+                  key={title}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-primary"
+                >
+                  <Icon className="h-4 w-4" />
+                  {title}
+                </li>
+              ))}
+            </ul>
           </div>
-
-          <ul className="grid gap-4">
-            {[
-              {
-                icon: Stethoscope,
-                title: "Prontuário digital",
-                desc: "Histórico completo sempre na mão.",
-              },
-              {
-                icon: Bell,
-                title: "Datas de vacina à vista",
-                desc: "Veja o próximo reforço de cada vacina na carteira do seu pet.",
-              },
-              {
-                icon: Shield,
-                title: "Árvore genealógica",
-                desc: "Registre a linhagem informada por você.",
-              },
-            ].map(({ icon: Icon, title, desc }) => (
-              <li
-                key={title}
-                className="group flex items-start gap-4 rounded-2xl border border-border/60 bg-card/80 p-4 backdrop-blur shadow-soft"
-              >
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-primary text-primary-foreground shadow-soft">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="font-semibold text-foreground">{title}</p>
-                  <p className="text-sm text-muted-foreground">{desc}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
 
         <section className="relative">
           <div className="absolute -inset-1 rounded-[2.25rem] gradient-primary opacity-30 blur-2xl" />
           <div className="relative rounded-[2rem] border border-border/60 bg-card/95 p-7 shadow-glow backdrop-blur-xl sm:p-9">
             <div className="mb-5 grid grid-cols-2 gap-2">
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-primary/40 bg-primary-soft px-4 py-2.5 text-sm font-semibold text-primary">
-                <PawPrint className="h-4 w-4" />
+              {/* Escolha atual: borda cheia e marca de seleção */}
+              <div
+                aria-current="page"
+                className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-primary bg-primary-soft px-3 py-2 text-sm font-semibold text-primary"
+              >
+                <PawPrint aria-hidden="true" className="h-4 w-4" />
                 Sou tutor
+                <Check aria-hidden="true" className="hidden h-3.5 w-3.5 sm:block" strokeWidth={3} />
               </div>
               <Link
                 to="/clinica/entrar"
-                className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-muted/40 px-4 py-2.5 text-sm font-medium text-muted-foreground transition-smooth hover:border-primary/40 hover:text-primary"
+                className="group flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-border bg-card px-3 py-2 text-sm font-medium text-muted-foreground transition-colors duration-200 hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:transition-[color,border-color,transform] motion-safe:active:scale-[0.97]"
               >
-                <Stethoscope className="h-4 w-4" />
+                <Stethoscope aria-hidden="true" className="h-4 w-4" />
                 Sou clínica
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="hidden h-3.5 w-3.5 transition-transform duration-200 sm:block motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
+                />
               </Link>
             </div>
 
-            <div className="mb-7 inline-flex w-full rounded-full bg-muted p-1">
-              <button
-                type="button"
-                onClick={() => setTab("login")}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-smooth ${tab === "login" ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                Entrar
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("signup")}
-                className={`flex-1 rounded-full px-4 py-2.5 text-sm font-semibold transition-smooth ${tab === "signup" ? "bg-card text-foreground shadow-soft" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                Criar conta
-              </button>
+            {/* Abas: a pílula branca desliza até a aba escolhida */}
+            <div className="relative mb-7 grid grid-cols-2 rounded-full bg-muted p-1">
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-card shadow-soft motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+              />
+              {[
+                { id: "login", label: "Entrar" },
+                { id: "signup", label: "Criar conta" },
+              ].map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={tab === id}
+                  onClick={() => setTab(id)}
+                  className={`relative min-h-[44px] rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="flex items-center gap-3">
@@ -285,7 +291,7 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                    className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={
                       showPassword ? "Ocultar senha" : "Mostrar senha"
                     }
@@ -319,14 +325,25 @@ const Login = () => {
               <Button
                 type="submit"
                 disabled={loading}
-                className="mt-2 h-12 rounded-full gradient-primary text-base font-semibold text-primary-foreground shadow-soft hover:shadow-glow"
+                aria-busy={loading}
+                className="group mt-2 h-12 gap-2.5 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground shadow-[0_12px_24px_-12px_hsl(152_70%_18%/0.65)] transition-[background-color,box-shadow,transform] duration-200 ease-out hover:bg-[hsl(152_76%_19%)] hover:shadow-[0_18px_32px_-14px_hsl(152_70%_18%/0.75)] active:bg-[hsl(152_76%_17%)] active:shadow-soft focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_19%)] disabled:opacity-100 [@media(hover:hover)]:motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
               >
                 {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : tab === "login" ? (
-                  "Entrar na minha conta"
+                  <>
+                    <Loader2 aria-hidden="true" className="animate-spin" />
+                    {tab === "login" ? "Entrando..." : "Criando sua conta..."}
+                  </>
                 ) : (
-                  "Criar conta grátis"
+                  <>
+                    {tab === "login" ? "Entrar na minha conta" : "Criar conta grátis"}
+                    {/* Seta num círculo: acende e anda para a frente no hover, no foco e no toque */}
+                    <span
+                      aria-hidden="true"
+                      className="-mr-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 transition-colors duration-200 group-hover:bg-white group-hover:text-primary group-focus-visible:bg-white group-focus-visible:text-primary group-active:bg-white group-active:text-primary"
+                    >
+                      <ArrowRight className="transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5 motion-safe:group-active:translate-x-1" />
+                    </span>
+                  </>
                 )}
               </Button>
 
@@ -378,9 +395,13 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setTab("signup")}
-                    className="font-semibold text-primary"
+                    className="group inline-flex min-h-[44px] items-center gap-1 rounded-md px-1 font-semibold text-primary underline decoration-primary/30 decoration-2 underline-offset-4 transition-colors duration-200 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Criar conta grátis
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5"
+                    />
                   </button>
                 </>
               ) : (
@@ -389,9 +410,13 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setTab("login")}
-                    className="font-semibold text-primary"
+                    className="group inline-flex min-h-[44px] items-center gap-1 rounded-md px-1 font-semibold text-primary underline decoration-primary/30 decoration-2 underline-offset-4 transition-colors duration-200 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Entrar
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 transition-transform duration-200 motion-safe:group-hover:translate-x-0.5"
+                    />
                   </button>
                 </>
               )}
