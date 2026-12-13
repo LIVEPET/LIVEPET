@@ -19,8 +19,8 @@ const faqs = [
 ];
 const FAQ = () => {
   return (
-    <section id="faq" className="container relative py-16">
-      <div className="mx-auto mb-10 max-w-2xl text-center">
+    <section id="faq" className="container relative py-8 sm:py-12 lg:py-16">
+      <div className="mx-auto mb-6 max-w-2xl text-center sm:mb-10">
         <h2 className="font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
           Dúvidas <span className="italic text-primary">comuns</span>
         </h2>

@@ -54,23 +54,23 @@ const accentStyles = {
 
 const Features = () => {
   return (
-    <section id="features" className="container relative py-16">
-      <div className="mx-auto mb-10 max-w-2xl text-center">
+    <section id="features" className="container relative py-8 sm:py-12 lg:py-16">
+      <div className="mx-auto mb-6 max-w-2xl text-center sm:mb-10">
         <h2 className="font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
           Tudo num <span className="italic text-primary">só lugar</span>
         </h2>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-5">
         {features.map((f) => {
           const a = accentStyles[f.accent];
           return (
             <div
               key={f.title}
-              className={`group relative flex flex-col items-center gap-3 rounded-2xl border border-border/60 bg-card p-5 text-center shadow-card transition-bounce hover:-translate-y-1 hover:shadow-soft ${a.ring}`}
+              className={`group relative flex items-start gap-3 rounded-2xl border border-border/60 bg-card p-4 text-left sm:flex-col sm:items-center sm:p-5 sm:text-center sm:last:col-span-2 lg:last:col-span-1 shadow-card transition-bounce hover:-translate-y-1 hover:shadow-soft ${a.ring}`}
             >
               <div
-                className={`flex h-11 w-11 items-center justify-center rounded-xl ${a.bg} transition-bounce group-hover:scale-110`}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${a.bg} transition-bounce group-hover:scale-110`}
               >
                 <f.icon className={`h-5 w-5 ${a.fg}`} strokeWidth={2.2} />
               </div>

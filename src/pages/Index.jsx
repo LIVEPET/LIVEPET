@@ -61,7 +61,7 @@ const Index = () => {
     <div className="bg-background [&>section]:scroll-mt-24">
       <Hero stats={stats} loading={loading} error={error} />
 
-      <div className="space-y-24 sm:space-y-28 lg:space-y-32">
+      <div className="space-y-2 sm:space-y-6 lg:space-y-12">
         <Stats stats={stats} loading={loading} error={error} />
         <Features />
         <HowItWorks />

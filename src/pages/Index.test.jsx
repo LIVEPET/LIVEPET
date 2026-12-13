@@ -84,7 +84,7 @@ describe("<Index /> - Issue #200", () => {
         expect(screen.getByText("3")).toBeInTheDocument();
         expect(screen.getAllByText("2")).toHaveLength(2);
         expect(screen.getByText("1")).toBeInTheDocument();
-        expect(screen.getByText("+2 tutores")).toBeInTheDocument();
+        expect(screen.getByText("+2 tutores já fazem parte")).toBeInTheDocument();
       },
       { timeout: 5000 },
     );
