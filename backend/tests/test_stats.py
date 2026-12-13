@@ -10,6 +10,7 @@ from app.api.deps import get_db
 from app.core.database import Base
 from app.main import app
 from app.models.clinic import Clinic
+from app.models.lineage import Lineage
 from app.models.pet import Pet
 from app.models.user import User
 from app.models.vaccine import Vaccine
@@ -79,6 +80,16 @@ def test_stats_returns_database_counts_without_authentication(client, db_session
     db_session.add(
         Clinic(nome="Clínica teste", email="clinica@example.com", senha_hash="hash")
     )
+    db_session.add_all(
+        [
+            Lineage(
+                pet_id=pets[0].id, pai_pet_id=pets[1].id, status_verificacao="aprovado"
+            ),
+            # Aprovada, mas o pai foi apagado: não conta.
+            Lineage(pet_id=pets[2].id, status_verificacao="aprovado"),
+            Lineage(pet_id=pets[1].id, status_verificacao="declaratorio"),
+        ]
+    )
     db_session.commit()
 
     response = client.get("/api/v1/stats")
@@ -89,6 +100,7 @@ def test_stats_returns_database_counts_without_authentication(client, db_session
         "pets": 3,
         "vacinas": 2,
         "clinicas": 1,
+        "pedigrees": 1,
     }
     assert all(type(value) is int for value in response.json().values())
 

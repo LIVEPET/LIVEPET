@@ -21,7 +21,9 @@ const Index = () => {
       try {
         const data = await statsService.get();
 
-        const fields = ["tutores", "pets", "vacinas", "clinicas"];
+        const fields = ["tutores", "pets"];
+        // "pedigrees" é opcional: a API antiga ainda não envia esse campo.
+        if (data?.pedigrees !== undefined) fields.push("pedigrees");
 
         const isValid =
           data &&
@@ -59,7 +61,7 @@ const Index = () => {
 
   return (
     <div className="bg-background [&>section]:scroll-mt-24">
-      <Hero stats={stats} loading={loading} error={error} />
+      <Hero />
 
       <div className="space-y-2 sm:space-y-6 lg:space-y-12">
         <Stats stats={stats} loading={loading} error={error} />

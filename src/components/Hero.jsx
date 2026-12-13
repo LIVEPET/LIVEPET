@@ -1,12 +1,11 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, Sparkles, Heart, PawPrint } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import RotatingTip from "@/components/RotatingTip";
 import { PET_TIPS } from "@/lib/petTips";
 import heroPets from "@/assets/hero-tutora-golden.webp";
 
-const Hero = ({ stats, loading, error }) => {
+const Hero = () => {
   return (
     <section className="relative overflow-hidden gradient-mesh">
       <div className="blob h-[420px] w-[420px] -left-20 top-10 bg-warm/40" />
@@ -53,21 +52,6 @@ const Hero = ({ stats, loading, error }) => {
             >
               Ver o que dá pra fazer <span aria-hidden="true">→</span>
             </a>
-          </div>
-
-          <div className="flex items-center justify-center gap-3 sm:justify-start">
-            <span
-              className="text-xs font-medium text-muted-foreground"
-              aria-live="polite"
-            >
-              {loading ? (
-                <Skeleton className="h-4 w-28" />
-              ) : error ? (
-                "— tutores"
-              ) : (
-                `+${stats.tutores} tutores já fazem parte`
-              )}
-            </span>
           </div>
         </div>
 

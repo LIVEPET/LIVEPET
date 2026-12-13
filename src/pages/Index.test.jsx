@@ -27,8 +27,7 @@ vi.mock("@/components/CTABanner", () => ({ default: () => null }));
 const dadosValidos = {
   tutores: 2,
   pets: 3,
-  vacinas: 2,
-  clinicas: 1,
+  pedigrees: 1,
 };
 
 const renderIndex = () =>
@@ -37,6 +36,12 @@ const renderIndex = () =>
       <Index />
     </MemoryRouter>,
   );
+
+const esperaSoRecursos = async () => {
+  expect(await screen.findByText("QR Code")).toBeInTheDocument();
+  expect(screen.queryByText("Pets cadastrados")).not.toBeInTheDocument();
+  expect(screen.queryByText("—")).not.toBeInTheDocument();
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,9 +87,10 @@ describe("<Index /> - Issue #200", () => {
     await waitFor(
       () => {
         expect(screen.getByText("3")).toBeInTheDocument();
-        expect(screen.getAllByText("2")).toHaveLength(2);
+        expect(screen.getByText("2")).toBeInTheDocument();
         expect(screen.getByText("1")).toBeInTheDocument();
-        expect(screen.getByText("+2 tutores já fazem parte")).toBeInTheDocument();
+        expect(screen.getByText("Linhagem informada")).toBeInTheDocument();
+        expect(screen.getByText(/não confere registros/)).toBeInTheDocument();
       },
       { timeout: 5000 },
     );
@@ -98,16 +104,12 @@ describe("<Index /> - Issue #200", () => {
     expect(screen.getAllByRole("status")).toHaveLength(4);
   });
 
-  it("exibe travessões quando o serviço falha", async () => {
+  it("mostra só os recursos quando o serviço falha", async () => {
     statsService.get.mockRejectedValue(new Error("Falha de conexão"));
 
     renderIndex();
 
-    expect(await screen.findByText("— tutores")).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getAllByText("—")).toHaveLength(4);
-    });
+    await esperaSoRecursos();
   });
 
   it("rejeita respostas com campos inválidos", async () => {
@@ -120,24 +122,25 @@ describe("<Index /> - Issue #200", () => {
 
     renderIndex();
 
-    expect(await screen.findByText("— tutores")).toBeInTheDocument();
+    await esperaSoRecursos();
 
     expect(statsService.get).toHaveBeenCalledTimes(1);
   });
 
   it("rejeita respostas com campos ausentes", async () => {
-    statsService.get.mockResolvedValue({
-      tutores: 2,
-      pets: 3,
-      vacinas: 2,
-    });
+    statsService.get.mockResolvedValue({ tutores: 2 });
 
     renderIndex();
 
-    expect(await screen.findByText("— tutores")).toBeInTheDocument();
+    await esperaSoRecursos();
+  });
 
-    await waitFor(() => {
-      expect(screen.getAllByText("—")).toHaveLength(4);
-    });
+  it("mostra o recurso de pedigree quando não há número para exibir", async () => {
+    statsService.get.mockResolvedValue({ tutores: 2, pets: 3 });
+
+    renderIndex();
+
+    expect(await screen.findByText("3 gerações")).toBeInTheDocument();
+    expect(screen.queryByText(/informada|não confere/)).not.toBeInTheDocument();
   });
 });
