@@ -3,8 +3,7 @@ import { statsService } from "@/services/api";
 
 import Hero from "@/components/Hero";
 import Stats from "@/components/Stats";
-import Features from "@/components/Features";
-import HowItWorks from "@/components/HowItWorks";
+import QuickTasks from "@/components/QuickTasks";
 import Testimonials from "@/components/Testimonials";
 import FAQ from "@/components/FAQ";
 import CTABanner from "@/components/CTABanner";
@@ -65,8 +64,7 @@ const Index = () => {
 
       <div className="space-y-2 sm:space-y-6 lg:space-y-12">
         <Stats stats={stats} loading={loading} error={error} />
-        <Features />
-        <HowItWorks />
+        <QuickTasks />
         <Testimonials />
         <FAQ />
         <CTABanner />

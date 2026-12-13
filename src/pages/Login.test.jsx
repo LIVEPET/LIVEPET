@@ -1,7 +1,8 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Login from "./Login";
+import { authService } from "@/services/api";
 
 // O aviso de senha curta sai por toast. Capturamos a mensagem para checar
 // que ela continua chegando ao tutor depois da subida para o zod 4 (#185),
@@ -42,6 +43,24 @@ describe("<Login />", () => {
 
     expect(screen.getByPlaceholderText("voce@email.com")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Digite sua senha")).toBeInTheDocument();
+  });
+
+  it("volta para a tarefa escolhida depois de entrar", () => {
+    vi.spyOn(authService, "isAuthenticated").mockReturnValue(true);
+
+    render(
+      <MemoryRouter
+        initialEntries={[{ pathname: "/login", state: { from: { pathname: "/pedigree" } } }]}
+      >
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/pedigree" element={<p>tela do pedigree</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("tela do pedigree")).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("avisa que a senha é curta em vez de quebrar na validação", async () => {
