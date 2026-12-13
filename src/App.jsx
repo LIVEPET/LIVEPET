@@ -24,6 +24,10 @@ import PetCard from "./pages/PetCard";
 import Profile from "./pages/Profile";
 import EditProfile from "./pages/EditProfile";
 import NotFound from "./pages/NotFound";
+import Termos from "./pages/Termos";
+import Privacidade from "./pages/Privacidade";
+import Cookies from "./pages/Cookies";
+import EsqueciSenha from "./pages/EsqueciSenha";
 
 import ClinicLogin from "./pages/Clinic/ClinicLogin";
 import ClinicLayout from "./pages/Clinic/ClinicLayout";
@@ -87,6 +91,10 @@ const App = () => (
             <Route path="/vitrine-pet" element={<PuppiesMarketplace />} />
             <Route path="/filhotes" element={<Navigate to="/vitrine-pet" replace />} />
             <Route path="/cartao" element={<PetCard />} />
+            <Route path="/termos" element={<Termos />} />
+            <Route path="/privacidade" element={<Privacidade />} />
+            <Route path="/cookies" element={<Cookies />} />
+            <Route path="/esqueci-senha" element={<EsqueciSenha />} />
 
             <Route element={<ProtectedRoute />}>
               <Route path="/pets" element={<Pets />} />
