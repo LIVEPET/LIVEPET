@@ -57,8 +57,8 @@ const HowItWorks = () => {
   const [active, setActive] = useState(0);
 
   return (
-    <section id="how" className="container relative py-24 sm:py-28">
-      <div className="mx-auto mb-12 max-w-2xl text-center">
+    <section id="how" className="container relative py-8 sm:py-14 lg:py-20">
+      <div className="mx-auto mb-6 max-w-2xl text-center sm:mb-12">
         <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-card/80 px-4 py-1.5 text-xs font-semibold text-primary">
           Tudo o que você precisa
         </span>
@@ -71,7 +71,7 @@ const HowItWorks = () => {
         </p>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {features.map((f, i) => {
           const Icon = f.icon;
           const isActive = active === i;
@@ -81,7 +81,7 @@ const HowItWorks = () => {
               onMouseEnter={() => setActive(i)}
               onFocus={() => setActive(i)}
               onClick={() => setActive(i)}
-              className={`group relative overflow-hidden rounded-2xl border bg-card p-5 text-left transition-bounce focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+              className={`group relative overflow-hidden rounded-2xl border bg-card p-4 text-left sm:p-5 transition-bounce focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                 isActive
                   ? "border-primary/40 shadow-glow -translate-y-1"
                   : "border-border/60 hover:-translate-y-1 hover:border-primary/30 hover:shadow-card"
@@ -128,7 +128,7 @@ const HowItWorks = () => {
                 </div>
               </div>
               <div
-                className={`mt-4 h-0.5 w-full origin-left rounded-full bg-gradient-to-r from-primary via-warm to-primary transition-bounce ${
+                className={`mt-3 h-0.5 w-full sm:mt-4 origin-left rounded-full bg-gradient-to-r from-primary via-warm to-primary transition-bounce ${
                   isActive
                     ? "scale-x-100 opacity-100"
                     : "scale-x-0 opacity-0 group-hover:scale-x-100 group-hover:opacity-100"

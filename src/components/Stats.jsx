@@ -129,16 +129,16 @@ const Stats = ({ stats, loading, error }) => {
   ];
 
   return (
-    <section className="container relative -mt-10 pb-12">
+    <section className="container relative pb-4 lg:-mt-6 lg:pb-8">
       <div
         ref={ref}
         aria-busy={loading}
-        className="relative overflow-hidden rounded-3xl border border-border/60 bg-card/90 p-6 shadow-card backdrop-blur-sm sm:p-8"
+        className="relative overflow-hidden rounded-3xl border border-border/60 bg-card/90 p-3 shadow-card backdrop-blur-sm sm:p-8"
       >
         <div className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-warm/20 blur-3xl" />
         <div className="pointer-events-none absolute -right-16 -bottom-16 h-48 w-48 rounded-full bg-primary/20 blur-3xl" />
 
-        <div className="relative grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
+        <div className="relative grid grid-cols-2 gap-1 sm:gap-6 lg:grid-cols-4">
           {loading
             ? statItems.map((stat, index) => (
                 <div

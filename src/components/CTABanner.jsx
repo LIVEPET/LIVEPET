@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 
 const CTABanner = () => {
   return (
-    <section className="container py-12">
-      <div className="relative overflow-hidden rounded-3xl gradient-primary px-8 py-10 shadow-glow md:px-16 md:py-14">
+    <section className="container py-8 sm:py-12">
+      <div className="relative overflow-hidden rounded-3xl gradient-primary px-6 py-8 shadow-glow sm:px-8 sm:py-10 md:px-16 md:py-14">
         <div className="relative z-10 flex flex-col items-start gap-4 md:items-center md:text-center">
           <h3 className="font-display text-2xl font-bold leading-tight text-primary-foreground text-balance md:text-3xl">
             Cuide melhor do seu pet hoje.

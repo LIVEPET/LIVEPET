@@ -127,7 +127,7 @@ const Testimonials = () => {
         : "basis-[85%] sm:basis-[60%] md:basis-[45%] lg:basis-[36%]";
 
   return (
-    <section className="relative overflow-hidden py-16">
+    <section className="relative overflow-hidden py-8 sm:py-12 lg:py-16">
       <div className="container relative">
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <h2 className="font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-4xl">
