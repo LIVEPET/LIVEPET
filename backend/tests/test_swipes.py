@@ -1,4 +1,5 @@
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -6,10 +7,15 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, get_db
 from app.core.security import create_access_token, get_password_hash
-from app.main import app
+from app.api.routers import matchpet
 from app.models.pet import Pet
 from app.models.pet_swipe import PetSwipe
 from app.models.user import User
+
+# O MatchPet ainda não faz parte da API publicada (a tela não existe);
+# os testes montam um app só com as rotas dele.
+app = FastAPI()
+app.include_router(matchpet.router, prefix="/api/v1")
 
 # Banco SQLite em memória, só para estes testes
 engine = create_engine(
