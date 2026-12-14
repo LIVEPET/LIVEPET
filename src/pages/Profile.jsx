@@ -1,19 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Tabs } from "@/components/ui/tabs";
 import { authService, petsService } from "@/services/api";
 import ProfileHeader from "@/components/profile/ProfileHeader";
-import PetStories from "@/components/profile/PetStories";
-import ProfileTabsNav from "@/components/profile/ProfileTabsNav";
-import PetsGridTab from "@/components/profile/PetsGridTab";
-import PedigreesTab from "@/components/profile/PedigreesTab";
-import AboutTab from "@/components/profile/AboutTab";
+import PhoneAlert from "@/components/profile/PhoneAlert";
+import MyPets from "@/components/profile/MyPets";
+import MyData from "@/components/profile/MyData";
+import AccountCard from "@/components/profile/AccountCard";
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
 import LoadErrorAlert from "@/components/profile/LoadErrorAlert";
 import PhotoPreviewDialog from "@/components/profile/PhotoPreviewDialog";
 import { preparePhoto } from "@/components/profile/profilePhoto";
-import { hasLineage } from "@/lib/petBadges";
 
 // Página /perfil: guarda o estado (tutor e pets) e repassa para os componentes por props.
 const Profile = () => {
@@ -23,7 +20,6 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [userError, setUserError] = useState(false);
   const [petsError, setPetsError] = useState(false);
-  const [activeTab, setActiveTab] = useState("pets");
   const [photoPreview, setPhotoPreview] = useState(null);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const fileInputRef = useRef(null);
@@ -57,9 +53,6 @@ const Profile = () => {
       isMountedRef.current = false;
     };
   }, [loadProfile]);
-
-  const totalVaccines = useMemo(() => pets.reduce((acc, pet) => acc + (pet.vaccines?.length || 0), 0), [pets]);
-  const totalPedigrees = useMemo(() => pets.filter(hasLineage).length, [pets]);
 
   // Redireciona para a página dedicada /perfil/editar
   const openEdit = (campo = null) => {
@@ -95,33 +88,39 @@ const Profile = () => {
   if (loading) return <ProfileSkeleton />;
   if (userError) {
     return (
-      <div className="container max-w-4xl py-16">
+      <div className="container max-w-5xl py-16">
         <LoadErrorAlert title="Não foi possível carregar seu perfil" onRetry={loadProfile} />
       </div>
     );
   }
 
+  const signOut = () => {
+    authService.logout();
+    toast.success("Sessão encerrada");
+    navigate("/login");
+  };
+
   return (
     <div className="min-h-screen bg-background pb-20">
-      <div className="container max-w-4xl pt-8 sm:pt-12">
-        <ProfileHeader
-          currentUser={currentUser}
-          petsCount={petsError ? null : pets.length}
-          totalVaccines={petsError ? null : totalVaccines}
-          totalPedigrees={petsError ? null : totalPedigrees}
-          fileInputRef={fileInputRef}
-          onPhotoChange={handlePhotoPick}
-          onEdit={() => openEdit()}
-          onCompletePhone={() => openEdit("telefone")}
-        />
-        <PetStories pets={pets} />
+      <ProfileHeader
+        currentUser={currentUser}
+        pets={pets}
+        fileInputRef={fileInputRef}
+        onPhotoChange={handlePhotoPick}
+        onEdit={() => openEdit()}
+      />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2">
-          <ProfileTabsNav petsCount={petsError ? null : pets.length} pedigreesCount={petsError ? null : totalPedigrees} />
-          <PetsGridTab pets={pets} error={petsError} onRetry={loadProfile} />
-          <PedigreesTab pets={pets} error={petsError} onRetry={loadProfile} />
-          <AboutTab currentUser={currentUser} onEdit={() => openEdit()} />
-        </Tabs>
+      <div className="container max-w-5xl space-y-6 px-4 sm:px-8">
+        <PhoneAlert user={currentUser} onAdd={() => openEdit("telefone")} />
+
+        {/* Computador: pets à esquerda, dados e conta à direita. Celular: uma coluna só. */}
+        <div className="grid items-start gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <MyPets pets={pets} error={petsError} onRetry={loadProfile} />
+          <div className="space-y-5">
+            <MyData user={currentUser} onComplete={openEdit} />
+            <AccountCard email={currentUser?.email ?? ""} onSignOut={signOut} />
+          </div>
+        </div>
       </div>
 
       <PhotoPreviewDialog
