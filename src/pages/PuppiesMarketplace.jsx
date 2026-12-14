@@ -947,7 +947,7 @@ const PuppiesMarketplace = () => {
                 value={formDesc}
                 maxLength={1000}
                 onChange={(e) => setFormDesc(e.target.value.slice(0, 1000))}
-                placeholder="Conte sobre o temperamento, vacinas tomadas, vermifugação, data para desmame e cuidados especiais…"
+                placeholder="Conte sobre o temperamento, data para desmame e cuidados especiais…"
                 rows={3}
                 className="rounded-xl text-xs"
               />

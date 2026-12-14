@@ -13,6 +13,8 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_db
 from app.core.database import Base
 from app.main import app
+from app.models.medical_record import MedicalRecord
+from app.models.vaccine import Vaccine
 
 # Configura banco de dados SQLite isolado em memória
 SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
@@ -90,118 +92,57 @@ class TestVaccinesAndRecords(unittest.TestCase):
         app.dependency_overrides.pop(get_db, None)
         Base.metadata.drop_all(bind=engine)
 
-    def test_vaccine_flow(self):
-        # 1. Tutor 1 cadastra vacina para Pipoca
-        resp_vac = self.client.post(
-            f"/pets/{self.pet1_id}/vaccines",
-            headers=self.headers1,
-            json={
-                "nome": "V5 Felina",
-                "data_aplicacao": "2026-03-01",
-                "proxima_dose": "2027-03-01",
-                "lote": "LOTE-9988",
-                "veterinario": "Dr. Fernando",
-            },
-        )
-        self.assertEqual(resp_vac.status_code, 201)
-        vac_data = resp_vac.json()
-        self.assertEqual(vac_data["nome"], "V5 Felina")
-        self.assertEqual(vac_data["pet_id"], self.pet1_id)
-        vac_id = vac_data["id"]
+    def _semear_como_clinica(self):
+        """Grava direto no banco, como faz a conclusão de um atendimento da clínica."""
+        db = TestingSessionLocal()
+        try:
+            vacina = Vaccine(pet_id=self.pet1_id, nome="V5 Felina", data_aplicacao=date(2026, 3, 1))
+            registro = MedicalRecord(
+                pet_id=self.pet1_id,
+                tipo="Consulta de Rotina",
+                descricao="Pet em ótimo estado geral.",
+                peso_registrado=4.25,
+            )
+            db.add_all([vacina, registro])
+            db.commit()
+            return vacina.id, registro.id
+        finally:
+            db.close()
 
-        # 2. Tutor 2 tenta cadastrar vacina no pet de Tutor 1 (403 Forbidden)
-        resp_unauth = self.client.post(
-            f"/pets/{self.pet1_id}/vaccines",
-            headers=self.headers2,
-            json={
-                "nome": "Antirrábica",
-                "data_aplicacao": "2026-03-01",
-            },
-        )
-        self.assertEqual(resp_unauth.status_code, 403)
+    def test_tutor_nao_registra_dado_veterinario(self):
+        tentativas = [
+            ("vaccines", {"nome": "V5 Felina", "data_aplicacao": "2026-03-01"}),
+            ("medical-records", {"tipo": "Alergia", "descricao": "Digitado pelo tutor"}),
+        ]
+        for caminho, corpo in tentativas:
+            resp = self.client.post(f"/pets/{self.pet1_id}/{caminho}", headers=self.headers1, json=corpo)
+            self.assertEqual(resp.status_code, 403, caminho)
+            self.assertIn("veterinário", resp.json()["detail"])
+            lista = self.client.get(f"/pets/{self.pet1_id}/{caminho}", headers=self.headers1)
+            self.assertEqual(lista.json(), [], caminho)
 
-        # 3. Tutor 1 lista as vacinas
-        resp_list = self.client.get(
-            f"/pets/{self.pet1_id}/vaccines",
-            headers=self.headers1,
-        )
-        self.assertEqual(resp_list.status_code, 200)
-        vac_list = resp_list.json()
-        self.assertEqual(len(vac_list), 1)
-        self.assertEqual(vac_list[0]["id"], vac_id)
+    def test_tutor_nao_apaga_registro_da_clinica(self):
+        vacina_id, registro_id = self._semear_como_clinica()
+        for caminho, item_id in (("vaccines", vacina_id), ("medical-records", registro_id)):
+            resp = self.client.delete(f"/pets/{self.pet1_id}/{caminho}/{item_id}", headers=self.headers1)
+            self.assertEqual(resp.status_code, 403, caminho)
+            lista = self.client.get(f"/pets/{self.pet1_id}/{caminho}", headers=self.headers1)
+            self.assertEqual([item["id"] for item in lista.json()], [item_id], caminho)
 
-        # 4. Tutor 2 tenta listar vacinas de Tutor 1 (403 Forbidden)
-        resp_list_unauth = self.client.get(
-            f"/pets/{self.pet1_id}/vaccines",
-            headers=self.headers2,
-        )
-        self.assertEqual(resp_list_unauth.status_code, 403)
+    def test_tutor_consulta_o_que_a_clinica_registrou(self):
+        self._semear_como_clinica()
+        detalhes = self.client.get(f"/pets/{self.pet1_id}", headers=self.headers1)
+        self.assertEqual(detalhes.status_code, 200)
+        self.assertEqual(detalhes.json()["vaccines"][0]["nome"], "V5 Felina")
+        self.assertEqual(detalhes.json()["medical_records"][0]["tipo"], "Consulta de Rotina")
 
-        # 5. Tutor 1 exclui a vacina
-        resp_del = self.client.delete(
-            f"/pets/{self.pet1_id}/vaccines/{vac_id}",
-            headers=self.headers1,
-        )
-        self.assertEqual(resp_del.status_code, 204)
-
-        # 6. Lista vazia após exclusão
-        resp_empty = self.client.get(
-            f"/pets/{self.pet1_id}/vaccines",
-            headers=self.headers1,
-        )
-        self.assertEqual(len(resp_empty.json()), 0)
-
-    def test_medical_records_flow(self):
-        # 1. Tutor 1 cadastra prontuário médico
-        resp_rec = self.client.post(
-            f"/pets/{self.pet1_id}/medical-records",
-            headers=self.headers1,
-            json={
-                "tipo": "Consulta de Rotina",
-                "descricao": "Pet em ótimo estado geral, vermifugação em dia.",
-                "peso_registrado": 4.25,
-            },
-        )
-        self.assertEqual(resp_rec.status_code, 201)
-        rec_data = resp_rec.json()
-        self.assertEqual(rec_data["tipo"], "Consulta de Rotina")
-        self.assertEqual(rec_data["peso_registrado"], 4.25)
-        rec_id = rec_data["id"]
-
-        # 2. Tutor 2 tenta cadastrar prontuário no pet de Tutor 1 (403)
-        resp_rec_unauth = self.client.post(
-            f"/pets/{self.pet1_id}/medical-records",
-            headers=self.headers2,
-            json={"tipo": "Cirurgia", "descricao": "Sem autorização"},
-        )
-        self.assertEqual(resp_rec_unauth.status_code, 403)
-
-        # 3. Tutor 1 lista o prontuário
-        resp_list = self.client.get(
-            f"/pets/{self.pet1_id}/medical-records",
-            headers=self.headers1,
-        )
-        self.assertEqual(resp_list.status_code, 200)
-        records = resp_list.json()
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records[0]["id"], rec_id)
-
-        # 4. Detalhes do pet /pets/{id} já trazem vaccines e medical_records
-        resp_pet_details = self.client.get(
-            f"/pets/{self.pet1_id}",
-            headers=self.headers1,
-        )
-        self.assertEqual(resp_pet_details.status_code, 200)
-        pet_full = resp_pet_details.json()
-        self.assertEqual(len(pet_full["medical_records"]), 1)
-        self.assertEqual(pet_full["medical_records"][0]["tipo"], "Consulta de Rotina")
-
-        # 5. Tutor 1 exclui o prontuário
-        resp_del = self.client.delete(
-            f"/pets/{self.pet1_id}/medical-records/{rec_id}",
-            headers=self.headers1,
-        )
-        self.assertEqual(resp_del.status_code, 204)
+    def test_outro_tutor_nao_le_e_visitante_nao_grava(self):
+        self._semear_como_clinica()
+        for caminho in ("vaccines", "medical-records"):
+            alheio = self.client.get(f"/pets/{self.pet1_id}/{caminho}", headers=self.headers2)
+            self.assertEqual(alheio.status_code, 403, caminho)
+            anonimo = self.client.post(f"/pets/{self.pet1_id}/{caminho}", json={})
+            self.assertEqual(anonimo.status_code, 401, caminho)
 
 
 if __name__ == "__main__":

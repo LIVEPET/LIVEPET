@@ -4,7 +4,7 @@ import { ArrowRight, Award, Heart, PawPrint, QrCode, Syringe } from "lucide-reac
 import { Button } from "@/components/ui/button";
 
 const benefits = [
-  { icon: Syringe, title: "Vacinas", text: "Datas e doses anotadas num só lugar." },
+  { icon: Syringe, title: "Vacinas", text: "Datas e doses registradas pela clínica." },
   { icon: QrCode, title: "QR Code", text: "Quem encontrar o bichinho fala com você." },
   { icon: Award, title: "Pedigree", text: "A linhagem organizada e fácil de achar." },
 ];

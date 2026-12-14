@@ -14,12 +14,10 @@ import PedigreeRoute from "./pages/PedigreeRoute";
 import Tasks from "./pages/Tasks";
 import NewTask from "./pages/NewTask";
 import Partnerships from "./pages/Partnerships";
-import NewMedicalRecord from "./pages/NewMedicalRecord";
 import PetRegister from "./pages/PetRegister";
 import MatchPet from "./pages/MatchPet";
 import PuppiesMarketplace from "./pages/PuppiesMarketplace";
 import PetHealth from "./pages/PetHealth";
-import NewVaccine from "./pages/NewVaccine";
 import PetCard from "./pages/PetCard";
 import Profile from "./pages/Profile";
 import EditProfile from "./pages/EditProfile";
@@ -96,10 +94,11 @@ const App = () => (
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/tasks/nova" element={<NewTask />} />
               <Route path="/historico-medico" element={<HistoryRedirect />} />
-              <Route path="/historico-medico/novo" element={<NewMedicalRecord />} />
+              {/* Só o veterinário registra: os endereços antigos de formulário levam à consulta. */}
+              <Route path="/historico-medico/novo" element={<HistoryRedirect />} />
               <Route path="/matchpet" element={<MatchPet />} />
               <Route path="/saude" element={<PetHealth />} />
-              <Route path="/saude/vacinas/nova" element={<NewVaccine />} />
+              <Route path="/saude/vacinas/nova" element={<HistoryRedirect />} />
               <Route path="/chat" element={<Navigate to="/vitrine-pet" replace />} />
               <Route path="/perfil" element={<Profile />} />
               <Route path="/perfil/editar" element={<EditProfile />} />
