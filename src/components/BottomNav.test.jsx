@@ -35,7 +35,9 @@ describe("BottomNav", () => {
   it("mostra os atalhos de quem está logado e abre o Mais", () => {
     signIn();
     show("/saude");
-    expect(screen.getByRole("link", { name: "Saúde" })).toHaveAttribute("aria-current", "page");
+    // A Saúde agora é aberta por dentro de Pets.
+    expect(screen.queryByRole("link", { name: "Saúde" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Pets" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Mais" }));
     const dialog = screen.getByRole("dialog", { name: "Mais opções" });
     expect(within(dialog).getByRole("link", { name: "Vitrine Pet" })).toHaveAttribute("href", "/vitrine-pet");
@@ -45,7 +47,7 @@ describe("BottomNav", () => {
 
   it("acende só o Mais quando a página está dentro dele", () => {
     signIn();
-    show("/historico-medico");
-    expect(screen.getByRole("link", { name: "Saúde" })).not.toHaveAttribute("aria-current");
+    show("/tasks");
+    expect(screen.getByRole("link", { name: "Pets" })).not.toHaveAttribute("aria-current");
   });
 });

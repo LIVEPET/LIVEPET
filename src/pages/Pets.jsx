@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner";
 import PetSelector from "@/components/pets/PetSelector";
 import PetPanel from "@/components/pets/PetPanel";
-import { getVaxStatus, parseDay, sortByUrgency } from "@/components/pets/vaccineStatus";
+import { getVaxStatus, latestPerVaccine, parseDay, sortByUrgency } from "@/components/pets/vaccineStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +58,12 @@ const formatDateBR = (iso) =>
   });
 
 const STATUS_STYLES = {
+  undated: {
+    label: "Sem reforço marcado",
+    chip: "bg-muted text-muted-foreground border-border",
+    icon: CalendarIcon,
+    ring: "ring-border",
+  },
   overdue: {
     label: "Atrasada",
     chip: "bg-destructive/15 text-destructive border-destructive/30",
@@ -324,7 +330,7 @@ const Pets = () => {
   const allAlerts = useMemo(() => {
     const items = [];
     pets.forEach((p) => {
-      p.vaccines.forEach((v) => {
+      latestPerVaccine(p.vaccines).forEach((v) => {
         const s = getVaxStatus(v);
         if (s.status === "overdue" || s.status === "due-soon") {
           items.push({ pet: p, vaccine: v, ...s });
@@ -648,7 +654,9 @@ const VaccineDialog = ({ pet, mode, onClose, onApplyVaccine }) => {
                           </p>
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                             <CalendarIcon className="h-3 w-3" />
-                            {status === "overdue"
+                            {status === "undated"
+                              ? "Sem data de reforço marcada"
+                              : status === "overdue"
                               ? `Venceu em ${formatDateBR(v.dueDate)} (${Math.abs(days)}d atrás)`
                               : `Vence em ${formatDateBR(v.dueDate)} (em ${days}d)`}
                           </p>
@@ -692,7 +700,7 @@ const VaccineDialog = ({ pet, mode, onClose, onApplyVaccine }) => {
                       </div>
                     )}
 
-                    {mode === "next" && status !== "ok" && (
+                    {mode === "next" && status !== "ok" && status !== "undated" && (
                       <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-dashed border-border/70 bg-secondary/30 px-3 py-2">
                         <p className="text-[11px] text-muted-foreground">
                           {v.lastDate
