@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { statsService } from "@/services/api";
+import { authService, statsService } from "@/services/api";
 
 import Hero from "@/components/Hero";
 import Stats from "@/components/Stats";
@@ -7,8 +7,12 @@ import QuickTasks from "@/components/QuickTasks";
 import Testimonials from "@/components/Testimonials";
 import FAQ from "@/components/FAQ";
 import CTABanner from "@/components/CTABanner";
+import MemberHome from "@/components/home/MemberHome";
 
-const Index = () => {
+const readSession = () =>
+  authService.isAuthenticated() ? (authService.getCurrentUser() ?? {}) : null;
+
+const VisitorHome = () => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -71,6 +75,18 @@ const Index = () => {
       </div>
     </div>
   );
+};
+
+// O Início muda conforme a pessoa: visitante conhece o site, quem entrou vê os próprios pets.
+const Index = () => {
+  const [user, setUser] = useState(readSession);
+
+  useEffect(
+    () => authService.onAuthStateChange(() => setUser(readSession())),
+    [],
+  );
+
+  return user ? <MemberHome key={user.id} user={user} /> : <VisitorHome />;
 };
 
 export default Index;
