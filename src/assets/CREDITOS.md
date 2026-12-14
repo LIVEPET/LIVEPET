@@ -34,3 +34,10 @@
 - Foto: https://www.pexels.com/photo/close-up-photo-of-a-dog-being-groomed-6816850/
 - Autora ou autor: Gustavo Fring (https://www.pexels.com/@gustavo-fring/)
 - Licença: Pexels License (https://www.pexels.com/license/)
+
+`pedigree-tutora-cao.webp`
+
+- Foto real: https://www.pexels.com/photo/woman-hugging-her-dog-5257630/
+- Autora ou autor: Samson Katt (no Pexels)
+- Licença: Pexels License (https://www.pexels.com/license/)
+- Recorte 4:3 de 960 px. Não apresentar a pessoa como cliente, depoimento ou alguém que recomenda o produto.
