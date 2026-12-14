@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 dia
 
+    # Envio de e-mail (ver backend/email/apps_script.gs)
+    EMAIL_WEBHOOK_URL: str = ""
+    EMAIL_WEBHOOK_TOKEN: str = ""
+
     # Origens permitidas para CORS (restritas às origens do frontend)
     BACKEND_CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

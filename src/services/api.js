@@ -283,6 +283,28 @@ export const authService = {
   },
 
   /**
+   * Pede o código de 6 dígitos para criar uma nova senha.
+   * @param {{ email: string }} data
+   */
+  async requestPasswordReset({ email }) {
+    return apiFetch("/api/v1/auth/forgot-password", {
+      method: "POST",
+      body: { email: email.trim().toLowerCase() },
+    });
+  },
+
+  /**
+   * Cria a nova senha com o código recebido por e-mail.
+   * @param {{ email: string, codigo: string, senha: string }} data
+   */
+  async resetPassword({ email, codigo, senha }) {
+    return apiFetch("/api/v1/auth/reset-password", {
+      method: "POST",
+      body: { email: email.trim().toLowerCase(), codigo, senha },
+    });
+  },
+
+  /**
    * Confere se a senha informada é a senha atual do tutor (#176).
    * Usa o login só para validar: não grava token nem mexe na sessão.
    * @param {{ email: string, senha: string }} credentials
