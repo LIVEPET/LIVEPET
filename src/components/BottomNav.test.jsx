@@ -19,12 +19,12 @@ const signIn = () => {
 describe("BottomNav", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("mostra Início, Vitrine Pet, Parcerias e Entrar para visitante", () => {
+  it("mostra Início, Pedigree, Parcerias e Entrar para visitante", () => {
     show("/parcerias");
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Início",
-      "Vitrine Pet",
+      "Pedigree",
       "Parcerias",
       "Entrar",
     ]);

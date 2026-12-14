@@ -9,7 +9,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Pets from "./pages/Pets";
-import Pedigree from "./pages/Pedigree";
+import PedigreeRoute from "./pages/PedigreeRoute";
 import Tasks from "./pages/Tasks";
 import NewTask from "./pages/NewTask";
 import Partnerships from "./pages/Partnerships";
@@ -87,12 +87,12 @@ const App = () => (
             <Route path="/vitrine-pet" element={<PuppiesMarketplace />} />
             <Route path="/filhotes" element={<Navigate to="/vitrine-pet" replace />} />
             <Route path="/cartao" element={<PetCard />} />
+            <Route path="/pedigree" element={<PedigreeRoute />} />
 
             <Route element={<ProtectedRoute />}>
               <Route path="/pets" element={<Pets />} />
               <Route path="/pets/novo" element={<PetRegister />} />
               <Route path="/pets/:id/editar" element={<PetRegister />} />
-              <Route path="/pedigree" element={<Pedigree />} />
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/tasks/nova" element={<NewTask />} />
               <Route path="/historico-medico" element={<MedicalHistory />} />

@@ -4,7 +4,7 @@ export const SIGNUP_PATH = "/login?tab=signup";
 
 export const publicNavItems = [
   { label: "Início", to: "/" },
-  { label: "Vitrine Pet", to: "/vitrine-pet" },
+  { label: "Pedigree", to: "/pedigree" },
   { label: "Parcerias", to: "/parcerias" },
 ];
 
