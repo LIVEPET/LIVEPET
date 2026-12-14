@@ -8,7 +8,7 @@ const MAX_FOTO_BYTES = MAX_FOTO_MB * 1024 * 1024;
  * Confere e comprime a foto escolhida, sem salvar nada.
  * Retorna a imagem pronta (data URL) para pré-visualizar, ou null com um aviso ao tutor.
  */
-export const preparePhoto = async (file) => {
+export const preparePhoto = async (file, lado = 500) => {
   if (!file) return null;
   if (!file.type?.startsWith("image/")) {
     toast.error("Esse arquivo não é uma imagem.", { description: "Escolha uma foto em JPG, PNG ou WEBP." });
@@ -21,7 +21,7 @@ export const preparePhoto = async (file) => {
   }
 
   try {
-    return (await compressImage(file, 500, 500, 0.8)) || null;
+    return (await compressImage(file, lado, lado, 0.8)) || null;
   } catch (err) {
     console.error("Erro ao preparar a foto:", err);
     toast.error("Não foi possível abrir essa imagem.");

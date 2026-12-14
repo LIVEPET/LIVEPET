@@ -40,5 +40,13 @@ class User(Base):
         lazy="selectin",
     )
 
+    # Álbum de fotos do tutor. Só é lido quando pedido (não entra no /me).
+    fotos = relationship(
+        "UserPhoto",
+        back_populates="tutor",
+        cascade="all, delete-orphan",
+        order_by="UserPhoto.id",
+    )
+
     def __repr__(self) -> str:
         return f"<User id={self.id} email='{self.email}'>"

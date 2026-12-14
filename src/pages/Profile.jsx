@@ -5,11 +5,13 @@ import { authService, petsService } from "@/services/api";
 import ProfileHeader from "@/components/profile/ProfileHeader";
 import PhoneAlert from "@/components/profile/PhoneAlert";
 import MyPets from "@/components/profile/MyPets";
+import ProfilePhotos from "@/components/profile/ProfilePhotos";
 import MyData from "@/components/profile/MyData";
 import AccountCard from "@/components/profile/AccountCard";
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
 import LoadErrorAlert from "@/components/profile/LoadErrorAlert";
 import PhotoPreviewDialog from "@/components/profile/PhotoPreviewDialog";
+import useAlbum from "@/components/profile/useAlbum";
 import { preparePhoto } from "@/components/profile/profilePhoto";
 
 // Página /perfil: guarda o estado (tutor e pets) e repassa para os componentes por props.
@@ -22,6 +24,7 @@ const Profile = () => {
   const [petsError, setPetsError] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [savingPhoto, setSavingPhoto] = useState(false);
+  const album = useAlbum();
   const fileInputRef = useRef(null);
   const isMountedRef = useRef(true);
 
@@ -108,9 +111,11 @@ const Profile = () => {
         fileInputRef={fileInputRef}
         onPhotoChange={handlePhotoPick}
         onEdit={() => openEdit()}
+        photoCount={album.status === "ok" ? album.photos.length : null}
       />
 
-      <div className="container max-w-5xl space-y-6 px-4 sm:px-8">
+      <div className="container mt-5 max-w-5xl space-y-6 px-4 sm:px-8">
+        <ProfilePhotos album={album} />
         <PhoneAlert user={currentUser} onAdd={() => openEdit("telefone")} />
 
         {/* Computador: pets à esquerda, dados e conta à direita. Celular: uma coluna só. */}

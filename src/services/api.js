@@ -390,6 +390,23 @@ export const authService = {
 };
 
 /**
+ * Álbum de fotos do tutor. As fotos não entram no /me nem ficam guardadas no navegador.
+ */
+export const photosService = {
+  async list() {
+    return apiFetch("/api/v1/auth/me/fotos");
+  },
+
+  async add(foto) {
+    return apiFetch("/api/v1/auth/me/fotos", { method: "POST", body: { foto } });
+  },
+
+  async remove(id) {
+    return apiFetch(`/api/v1/auth/me/fotos/${id}`, { method: "DELETE" });
+  },
+};
+
+/**
  * Serviço de Pets integrado ao FastAPI / PostgreSQL Neon
  */
 export const petsService = {

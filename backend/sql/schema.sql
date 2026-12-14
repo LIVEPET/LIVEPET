@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS public.tutores CASCADE;
 
 DROP TABLE IF EXISTS public.medical_records CASCADE;
 DROP TABLE IF EXISTS public.vaccines CASCADE;
+DROP TABLE IF EXISTS public.user_photos CASCADE;
 DROP TABLE IF EXISTS public.users CASCADE;
 
 -- 1. Tabela de Tutores / Usuários
@@ -25,6 +26,16 @@ CREATE TABLE public.users (
 );
 
 CREATE INDEX idx_users_email ON public.users(email);
+
+-- Álbum de fotos do tutor
+CREATE TABLE public.user_photos (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    foto TEXT NOT NULL,
+    criado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX ix_user_photos_user_id ON public.user_photos(user_id);
 
 -- 2. Tabela de Pets
 CREATE TABLE public.pets (
