@@ -6,7 +6,6 @@ import {
   Handshake,
   Heart,
   House,
-  ListChecks,
   LogIn,
   PawPrint,
   Plus,
@@ -20,7 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { isActivePath } from "@/lib/navigation";
+import { isActivePath, VITRINE_ATIVA } from "@/lib/navigation";
 import { authService } from "@/services/api";
 
 const visitorTabs = [
@@ -37,14 +36,13 @@ const memberTabs = [
 ];
 
 const moreItems = [
-  { label: "Vitrine Pet", to: "/vitrine-pet", icon: Store },
+  ...(VITRINE_ATIVA ? [{ label: "Vitrine Pet", to: "/vitrine-pet", icon: Store }] : []),
   { label: "Parcerias", to: "/parcerias", icon: Handshake },
-  { label: "Tarefas", to: "/tasks", icon: ListChecks },
   { label: "Meu perfil", to: "/perfil", icon: User },
 ];
 
 // Estas páginas acendem "Mais", e não "Pets".
-const morePaths = ["/vitrine-pet", "/filhotes", "/parcerias", "/perfil", "/tasks"];
+const morePaths = ["/vitrine-pet", "/filhotes", "/parcerias", "/perfil"];
 
 const tabClass = (active) =>
   `relative flex min-h-[64px] w-full flex-col items-center justify-center gap-1 px-0.5 text-xs max-[300px]:text-[11px] font-semibold outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:active:scale-95 [@media(max-height:500px)]:min-h-[48px] [@media(max-height:500px)]:gap-0 ${

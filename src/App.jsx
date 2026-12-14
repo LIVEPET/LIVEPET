@@ -12,6 +12,7 @@ import ProtectedClinicRoute from "./components/ProtectedClinicRoute";
 import PageBoundary from "./components/PageBoundary";
 import Index from "./pages/Index";
 import { authService } from "@/services/api";
+import { VITRINE_ATIVA } from "@/lib/navigation";
 import {
   Login, Pets, PetRegister, PedigreeRoute, Tasks, NewTask, Partnerships, MatchPet,
   PuppiesMarketplace, PetHealth, PetCard, Profile, EditProfile, NotFound,
@@ -65,7 +66,7 @@ const App = () => {
           <Route element={<Layout />}>
             <Route path="/" element={<Index />} />
             <Route path="/parcerias" element={<Partnerships />} />
-            <Route path="/vitrine-pet" element={<PuppiesMarketplace />} />
+            <Route path="/vitrine-pet" element={VITRINE_ATIVA ? <PuppiesMarketplace /> : <Navigate to="/" replace />} />
             <Route path="/filhotes" element={<Navigate to="/vitrine-pet" replace />} />
             <Route path="/cartao" element={<PetCard />} />
             <Route path="/pedigree" element={<PedigreeRoute />} />

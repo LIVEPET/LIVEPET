@@ -2,6 +2,10 @@
 
 export const SIGNUP_PATH = "/login?tab=signup";
 
+// Vitrine Pet congelada a pedido do dono: a tela, o código e os dados continuam
+// guardados. Para voltar, basta trocar para true.
+export const VITRINE_ATIVA = false;
+
 export const publicNavItems = [
   { label: "Início", to: "/" },
   { label: "Pedigree", to: "/pedigree" },
@@ -13,7 +17,7 @@ export const memberNavItems = [
   { label: "Pets", to: "/pets" },
   // Curtidas e mensagens ainda não existem, por isso o aviso.
   { label: "MatchPet", to: "/matchpet", soon: true },
-  { label: "Vitrine Pet", to: "/vitrine-pet" },
+  ...(VITRINE_ATIVA ? [{ label: "Vitrine Pet", to: "/vitrine-pet" }] : []),
   { label: "Parcerias", to: "/parcerias" },
 ];
 

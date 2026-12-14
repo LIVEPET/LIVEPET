@@ -1,17 +1,18 @@
 import { Link } from "react-router-dom";
 import { ArrowUp, ChevronRight, Heart, PawPrint } from "lucide-react";
 import Logo from "./Logo";
+import { VITRINE_ATIVA } from "@/lib/navigation";
 
 const productLinks = [
   { label: "Meus Pets", to: "/pets" },
-  { label: "Vitrine Pet", to: "/vitrine-pet" },
+  ...(VITRINE_ATIVA ? [{ label: "Vitrine Pet", to: "/vitrine-pet" }] : []),
   { label: "Pedigree", to: "/pedigree" },
   { label: "MatchPet", to: "/matchpet" },
   { label: "Cartão Pet", to: "/cartao" },
 ];
 
 const communityLinks = [
-  { label: "Adoção", to: "/vitrine-pet?tipo=adocao" },
+  ...(VITRINE_ATIVA ? [{ label: "Adoção", to: "/vitrine-pet?tipo=adocao" }] : []),
   { label: "Parcerias", to: "/parcerias" },
   { label: "Histórico Veterinário", to: "/historico-medico" },
 ];
