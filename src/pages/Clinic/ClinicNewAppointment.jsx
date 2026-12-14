@@ -93,7 +93,7 @@ const ClinicNewAppointment = () => {
       valor_servico: servicePrice,
       valor_total: servicePrice,
       status_pagamento: PAYMENT_STATUS.PENDING,
-      forma_pagamento: "PIX",
+      forma_pagamento: "",
       vet: form.vet || DEFAULT_VET,
       priority: form.priority || "Rotina",
       notes: form.notes.trim() || "",

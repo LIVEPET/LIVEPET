@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
-import { stubRadixForJsdom } from "@/test/clinicTestUtils";
+import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicSchedule from "./ClinicSchedule";
 import ClinicConsultation from "./ClinicConsultation";
 import { addDaysToIsoDate, buildWhatsAppUrl } from "./ClinicReturnAndWhatsapp";
@@ -100,6 +100,7 @@ describe("Issue #181 — Agendamento Rápido de Retorno Clínico e WhatsApp na A
       </MemoryRouter>,
     );
 
+    openAppointmentMenu("Bidu");
     const whatsappBtn = screen.getByTestId("btn-whatsapp-app-ret-1");
     fireEvent.click(whatsappBtn);
 

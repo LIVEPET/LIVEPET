@@ -17,6 +17,7 @@ import {
   uniqueNames,
   validateAppointmentForm,
 } from "./AppointmentForm";
+import { dateBR } from "@/lib/clinicFormat";
 
 /**
  * Página dedicada para edição de atendimento clínico (/clinica/agenda/editar/:id).
@@ -179,7 +180,7 @@ const ClinicEditAppointment = () => {
             Dados da consulta
           </CardTitle>
           <CardDescription>
-            Tutor: {appointment.tutor} · Horário atual: {appointment.date} às {appointment.time}
+            Tutor: {appointment.tutor} · Horário atual: {dateBR(appointment.date)} às {appointment.time}
           </CardDescription>
         </CardHeader>
         <CardContent>

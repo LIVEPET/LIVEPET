@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { phoneBR } from "@/lib/clinicFormat";
 
 export const ADMINISTRATION_ROUTES = [
   "Uso Oral",
@@ -115,7 +116,7 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv ? `CRMV: ${profile.crmv}` : "CRMV Institucional";
   const clinicAddress = profile?.address || "Endereço não informado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const vetName = appointment?.vet || "Equipe da clínica";
   const vetCrmv = resolveVetCrmv(vetName, profile);
 
@@ -164,7 +165,7 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
   const weightText = appointment?.peso ? `${appointment.peso} kg` : "Não aferido";
   doc.text(`Espécie / Raça: ${speciesBreed}`, 20, 56);
   doc.text(`Peso: ${weightText}`, 20, 62);
-  doc.text(`Telefone: ${appointment?.phone || "—"}`, 110, 56);
+  doc.text(`Telefone: ${phoneBR(appointment?.phone) || "—"}`, 110, 56);
   doc.text(`Veterinário(a): ${vetName}`, 110, 62);
 
   let y = 78;
@@ -497,7 +498,7 @@ export const PrescriptionSheetContent = ({
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
   const clinicAddress = profile?.address || "Endereço não cadastrado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const vetName = appointment.vet || "Equipe da clínica";
   const vetCrmv = resolveVetCrmv(vetName, profile);
   const groupedRoutes = groupPrescriptionByRoute(appointment.prescricao_itens);
@@ -596,7 +597,7 @@ export const PrescriptionSheetContent = ({
                 Tutor(a): <span className="text-sm font-bold">{appointment.tutor}</span>
               </p>
               <p className="text-slate-600">
-                <strong>Telefone:</strong> {appointment.phone || "—"}
+                <strong>Telefone:</strong> {phoneBR(appointment.phone) || "—"}
               </p>
               <p className="text-slate-600">
                 <strong>Veterinário(a):</strong> {vetName}

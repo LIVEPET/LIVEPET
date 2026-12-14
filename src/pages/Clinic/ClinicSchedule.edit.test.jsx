@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
-import { stubRadixForJsdom } from "@/test/clinicTestUtils";
+import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicNewAppointment from "./ClinicNewAppointment";
 import ClinicEditAppointment from "./ClinicEditAppointment";
 import ClinicSchedule from "./ClinicSchedule";
@@ -77,7 +77,8 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
   it("abre a página de edição com dados preenchidos, salva o novo horário e reflete na lista", async () => {
     renderSchedule();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar atendimento de Thor" }));
+    openAppointmentMenu("Thor");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Editar atendimento de Thor" }));
     expect(await screen.findByText("Editar atendimento: Thor")).toBeInTheDocument();
     expect(screen.getByLabelText("Pet")).toHaveValue("Thor");
     expect(screen.getByLabelText("Tutor")).toHaveValue("Ana");
@@ -95,7 +96,8 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
   it("não deixa salvar a edição com campo obrigatório vazio", async () => {
     renderSchedule();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar atendimento de Thor" }));
+    openAppointmentMenu("Thor");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Editar atendimento de Thor" }));
     expect(await screen.findByText("Editar atendimento: Thor")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Tutor"), { target: { value: "" } });
@@ -107,7 +109,8 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
   it("voltar da página de edição e clicar em 'Novo atendimento' abre a página com formulário vazio", async () => {
     renderSchedule();
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar atendimento de Thor" }));
+    openAppointmentMenu("Thor");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Editar atendimento de Thor" }));
     expect(await screen.findByText("Editar atendimento: Thor")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar para a agenda" }));
@@ -121,7 +124,8 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
   it("excluir pede confirmação inline e só remove depois do 'Excluir'", async () => {
     renderSchedule();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir atendimento de Thor" }));
+    openAppointmentMenu("Thor");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Thor" }));
     const confirm = await screen.findByRole("alertdialog");
     expect(within(confirm).getByText("Excluir este atendimento?")).toBeInTheDocument();
 
@@ -129,7 +133,8 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByText("Thor")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir atendimento de Thor" }));
+    openAppointmentMenu("Thor");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Thor" }));
     const confirm2 = await screen.findByRole("alertdialog");
     fireEvent.click(within(confirm2).getByRole("button", { name: "Excluir" }));
 

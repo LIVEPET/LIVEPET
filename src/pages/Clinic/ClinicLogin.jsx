@@ -112,9 +112,9 @@ const ClinicLogin = () => {
         </Link>
         <div className="space-y-8">
           <div>
-            <h1 className="font-display text-4xl font-bold leading-tight">
+            <p className="font-display text-4xl font-bold leading-tight">
               O painel feito para clínicas veterinárias
-            </h1>
+            </p>
             <p className="mt-3 max-w-md text-primary-foreground/80">
               Centralize atendimentos, prontuários e a comunicação com os tutores cadastrados no LivePet.
             </p>
@@ -143,9 +143,9 @@ const ClinicLogin = () => {
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary-soft text-primary">
                 <Stethoscope className="h-6 w-6" />
               </span>
-              <h2 className="font-display text-2xl font-bold">
+              <h1 className="font-display text-2xl font-bold">
                 {tab === "login" ? "Acesso da clínica" : "Cadastro de clínica parceira"}
-              </h2>
+              </h1>
               <p className="text-sm text-muted-foreground">
                 {tab === "login"
                   ? "Entre com o e-mail cadastrado da sua clínica parceira."
@@ -155,14 +155,15 @@ const ClinicLogin = () => {
 
             {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
             {/* Alternador de Abas */}
-            <div className="mb-6 inline-flex w-full rounded-full bg-muted p-1">
+            <div className="mb-6 grid w-full grid-cols-2 rounded-2xl bg-muted p-1">
               <button
                 type="button"
                 disabled={loading}
+                aria-pressed={tab === "login"}
                 onClick={() => { setError(""); setTab("login"); }}
-                className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-smooth ${
+                className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   tab === "login"
-                    ? "bg-card text-foreground shadow-soft"
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-black/5"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -171,10 +172,11 @@ const ClinicLogin = () => {
               <button
                 type="button"
                 disabled={loading}
+                aria-pressed={tab === "signup"}
                 onClick={() => { setError(""); setTab("signup"); }}
-                className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-smooth ${
+                className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold transition-smooth focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   tab === "signup"
-                    ? "bg-card text-foreground shadow-soft"
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-black/5"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -195,7 +197,7 @@ const ClinicLogin = () => {
                       placeholder="contato@suaclinica.com.br"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
@@ -210,14 +212,14 @@ const ClinicLogin = () => {
                       placeholder="••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-full gradient-primary text-primary-foreground shadow-soft"
+                  className="h-[3.25rem] w-full rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                   {loading ? (
                     <>
@@ -241,7 +243,7 @@ const ClinicLogin = () => {
                       placeholder="Ex: Clínica Veterinária Vida Animal"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
@@ -256,7 +258,7 @@ const ClinicLogin = () => {
                       placeholder="contato@suaclinica.com.br"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
@@ -270,7 +272,7 @@ const ClinicLogin = () => {
                       placeholder="Ex: CRMV-SP 12345"
                       value={crmv}
                       onChange={(e) => setCrmv(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
@@ -284,7 +286,7 @@ const ClinicLogin = () => {
                       placeholder="Ex: (11) 98765-4321"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                 </div>
@@ -299,7 +301,7 @@ const ClinicLogin = () => {
                       placeholder="Mínimo 6 chars (letras e números)"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="pl-10"
+                      className="h-12 pl-10 text-base"
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -309,7 +311,7 @@ const ClinicLogin = () => {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-full gradient-primary text-primary-foreground shadow-soft"
+                  className="h-[3.25rem] w-full rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
                 >
                   {loading ? (
                     <>
@@ -322,12 +324,12 @@ const ClinicLogin = () => {
               </form>
             )}
 
-            <div className="mt-6 space-y-3 text-center text-sm">
+            <div className="mt-5 space-y-1 text-center text-sm">
               {tab === "login" ? (
                 <button
                   type="button"
                   onClick={() => setTab("signup")}
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Quero cadastrar minha clínica
                 </button>
@@ -335,14 +337,14 @@ const ClinicLogin = () => {
                 <button
                   type="button"
                   onClick={() => setTab("login")}
-                  className="text-primary underline-offset-4 hover:underline"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   Já possui conta da clínica? Faça login
                 </button>
               )}
               <p className="text-muted-foreground">
                 É tutor?{" "}
-                <Link to="/login" className="text-primary underline-offset-4 hover:underline">
+                <Link to="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   Acesse a área do cliente
                 </Link>
               </p>

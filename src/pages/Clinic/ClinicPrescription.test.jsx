@@ -2,7 +2,7 @@ import { render, screen, within, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
-import { stubRadixForJsdom } from "@/test/clinicTestUtils";
+import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicSchedule from "./ClinicSchedule";
 import ClinicConsultation from "./ClinicConsultation";
 import ClinicPrescriptionPage from "./ClinicPrescriptionPage";
@@ -148,9 +148,12 @@ describe("ClinicPrescription — Construtor de Prescrição & Receituário Timbr
 
     renderSchedule();
 
-    // Antes de ter prescrição, o botão "Visualizar Receituário" não deve aparecer no card
+    // Antes de ter prescrição, "Visualizar receituário" não deve aparecer no menu do card
     const cardBefore = screen.getByTestId("appointment-card-app-rx-1");
-    expect(within(cardBefore).queryByRole("button", { name: /visualizar receituário/i })).toBeNull();
+    openAppointmentMenu("Apollo");
+    expect(screen.getByRole("menuitem", { name: "Recibo" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /visualizar receituário/i })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
     // Abre o modal de exame clínico
     fireEvent.click(within(cardBefore).getByRole("button", { name: /atender \/ concluir/i }));
@@ -182,11 +185,10 @@ describe("ClinicPrescription — Construtor de Prescrição & Receituário Timbr
     // Conclui o atendimento
     fireEvent.click(screen.getByRole("button", { name: /concluir e registrar no prontuário/i }));
 
-    // Agora o card do atendimento deve exibir o botão "Visualizar Receituário"
-    const cardAfter = screen.getByTestId("appointment-card-app-rx-1");
-    expect(
-      within(cardAfter).getByRole("button", { name: /visualizar receituário/i }),
-    ).toBeInTheDocument();
+    // Agora o menu do atendimento deve trazer "Visualizar receituário"
+    expect(screen.getByTestId("appointment-card-app-rx-1")).toBeInTheDocument();
+    openAppointmentMenu("Apollo");
+    expect(screen.getByRole("menuitem", { name: /visualizar receituário/i })).toBeInTheDocument();
   });
 
   it("exibe o preview do Receituário Veterinário Timbrado com cabeçalho, paciente, itens e assinatura, permitindo baixar PDF e imprimir", () => {
@@ -231,8 +233,9 @@ describe("ClinicPrescription — Construtor de Prescrição & Receituário Timbr
 
     renderSchedule();
 
-    const card = screen.getByTestId("appointment-card-app-rx-2");
-    fireEvent.click(within(card).getByRole("button", { name: /visualizar receituário/i }));
+    expect(screen.getByTestId("appointment-card-app-rx-2")).toBeInTheDocument();
+    openAppointmentMenu("Kiara");
+    fireEvent.click(screen.getByRole("menuitem", { name: /visualizar receituário/i }));
 
     const sheet = screen.getByTestId("prescription-sheet-preview");
 

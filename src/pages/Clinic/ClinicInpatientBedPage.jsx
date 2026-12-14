@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useClinic } from "@/contexts/ClinicContext";
 import { computeMedicationStats } from "./InpatientDischargeBulletin";
+import { phoneBR } from "@/lib/clinicFormat";
 
 /**
  * Página dedicada para visualização e gerenciamento do prontuário hospitalar do leito.
@@ -162,7 +163,7 @@ const ClinicInpatientBedPage = () => {
                 {occupant.petName}
               </h1>
               <p className="text-sm text-muted-foreground">
-                {occupant.species} · {occupant.breed} · Idade: {occupant.age} · Tutor: {occupant.tutor} ({occupant.phone})
+                {occupant.species} · {occupant.breed} · Idade: {occupant.age} · Tutor: {occupant.tutor} ({phoneBR(occupant.phone)})
               </p>
             </div>
 

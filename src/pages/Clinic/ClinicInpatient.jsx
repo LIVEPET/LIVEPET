@@ -305,11 +305,11 @@ const ClinicInpatient = () => {
                         Clique para internar um paciente neste leito
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         size="sm"
-                        className="w-full rounded-full gap-1.5 text-xs gradient-primary text-primary-foreground"
+                        className="h-11 min-w-[9.5rem] flex-1 rounded-full gap-1.5 text-xs gradient-primary text-primary-foreground"
                         onClick={(e) => {
                           e.stopPropagation();
                           navigate(`/clinica/internacao/admitir/${bed.id}`);
@@ -320,16 +320,16 @@ const ClinicInpatient = () => {
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         title="Enviar para higienização"
-                        className="rounded-full px-2.5 text-xs text-muted-foreground"
+                        className="h-11 flex-1 rounded-full gap-1.5 px-3 text-xs text-muted-foreground"
                         onClick={(e) => {
                           e.stopPropagation();
                           setBedCleaning(bed.id);
                           toast(`${bed.name} marcada Em Higienização.`);
                         }}
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5" /> Higienizar
                       </Button>
                     </div>
                   </>

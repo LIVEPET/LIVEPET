@@ -12,6 +12,8 @@ import {
   FileText,
   Heart,
   LayoutList,
+  MessageCircle,
+  MoreHorizontal,
   Pencil,
   Phone,
   Plus,
@@ -22,6 +24,7 @@ import {
   Thermometer,
   Trash2,
   User,
+  XCircle,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -29,6 +32,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import ClinicDataStatus from "./ClinicDataStatus";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import EmptyState from "@/components/EmptyState";
@@ -46,11 +56,95 @@ import {
 import { hasPrescription } from "./ClinicPrescription";
 import {
   isReturnAppointmentItem,
+  openAppointmentWhatsApp,
   ReturnAppointmentBadge,
   WhatsAppActionButton,
 } from "./ClinicReturnAndWhatsapp";
+import { dateBR } from "@/lib/clinicFormat";
 
 const filters = ["Todos", "Confirmado", "Aguardando", "Em atendimento", "Concluído", "Cancelado"];
+
+// Menu "Mais ações" de cada atendimento: deixa só a ação principal à vista e
+// mantém "Excluir" separado de "Cancelar", no fim da lista.
+const AppointmentActionsMenu = ({
+  appointment: a,
+  profile,
+  showWhatsApp = true,
+  onReceipt,
+  onDocuments,
+  onPrescription,
+  onEdit,
+  onCancel,
+  onDelete,
+}) => {
+  const isOpen = a.status !== "Concluído" && a.status !== "Cancelado";
+  const itemClass = "min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="h-11 w-11 shrink-0 rounded-full"
+          aria-label={`Mais ações do atendimento de ${a.petName}`}
+          title="Mais ações"
+        >
+          <MoreHorizontal className="h-5 w-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+        {showWhatsApp && (
+          <DropdownMenuItem
+            className={itemClass}
+            data-testid={`btn-whatsapp-${a.id}`}
+            onSelect={() => openAppointmentWhatsApp(a, profile)}
+          >
+            <MessageCircle className="h-4 w-4 text-emerald-700" /> Enviar WhatsApp
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem className={itemClass} data-testid={`btn-receipt-${a.id}`} onSelect={onReceipt}>
+          <Receipt className="h-4 w-4" /> Recibo
+        </DropdownMenuItem>
+        <DropdownMenuItem className={itemClass} data-testid={`open-documents-${a.id}`} onSelect={onDocuments}>
+          <FileBadge className="h-4 w-4" /> Emitir documento
+        </DropdownMenuItem>
+        {onPrescription && (
+          <DropdownMenuItem className={itemClass} onSelect={onPrescription}>
+            <FileText className="h-4 w-4" /> Visualizar receituário
+          </DropdownMenuItem>
+        )}
+        {isOpen && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className={itemClass}
+              aria-label={`Editar atendimento de ${a.petName}`}
+              onSelect={onEdit}
+            >
+              <Pencil className="h-4 w-4" /> Editar
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className={itemClass}
+              aria-label={`Cancelar atendimento de ${a.petName}`}
+              onSelect={onCancel}
+            >
+              <XCircle className="h-4 w-4" /> Cancelar atendimento
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className={`${itemClass} text-destructive focus:bg-destructive/10 focus:text-destructive`}
+          aria-label={`Excluir atendimento de ${a.petName}`}
+          onSelect={onDelete}
+        >
+          <Trash2 className="h-4 w-4" /> Excluir
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
 
 const KANBAN_COLUMNS = [
   {
@@ -166,28 +260,38 @@ const ClinicSchedule = () => {
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <Badge className="bg-primary-soft text-primary hover:bg-primary-soft">Agenda</Badge>
-            <div className="flex items-center gap-1">
+            <div
+              role="group"
+              aria-label="Período da agenda"
+              className="inline-flex flex-wrap items-center gap-1 rounded-3xl border border-border bg-muted/60 p-1"
+            >
               <Button
-                variant={dateFilter === "Hoje" ? "secondary" : "ghost"}
+                type="button"
+                variant={dateFilter === "Hoje" ? "default" : "ghost"}
                 size="sm"
-                className="h-6 rounded-full px-2.5 text-xs font-semibold"
+                aria-pressed={dateFilter === "Hoje"}
+                className="h-11 rounded-full px-4 text-sm font-semibold"
                 onClick={() => setDateFilter("Hoje")}
               >
                 Hoje
               </Button>
               <Button
-                variant={dateFilter === "Todas as datas" ? "secondary" : "ghost"}
+                type="button"
+                variant={dateFilter === "Todas as datas" ? "default" : "ghost"}
                 size="sm"
-                className="h-6 rounded-full px-2.5 text-xs font-semibold"
+                aria-pressed={dateFilter === "Todas as datas"}
+                className="h-11 rounded-full px-4 text-sm font-semibold"
                 onClick={() => setDateFilter("Todas as datas")}
               >
                 Todas as datas
               </Button>
               <Button
-                variant={dateFilter === "Retornos" ? "secondary" : "ghost"}
+                type="button"
+                variant={dateFilter === "Retornos" ? "default" : "ghost"}
                 size="sm"
                 data-testid="filter-returns-btn"
-                className="h-6 rounded-full px-2.5 text-xs font-semibold"
+                aria-pressed={dateFilter === "Retornos"}
+                className="h-11 rounded-full px-4 text-sm font-semibold"
                 onClick={() => setDateFilter("Retornos")}
               >
                 Retornos
@@ -340,79 +444,35 @@ const ClinicSchedule = () => {
                       </Badge>
                     )}
                     <Badge className={`${statusStyles[a.status]} hover:opacity-90`}>{a.status}</Badge>
-                    <WhatsAppActionButton appointment={a} profile={profile} />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-testid={`btn-receipt-${a.id}`}
-                      className="rounded-full gap-1.5 text-xs font-medium border-primary/30 text-primary hover:bg-primary-soft"
-                      onClick={() => navigate(`/clinica/recibo/${a.id}`)}
-                    >
-                      <Receipt className="h-3.5 w-3.5" /> Recibo
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-testid={`open-documents-${a.id}`}
-                      className="rounded-full gap-1.5 text-xs font-medium"
-                      onClick={() => navigate(`/clinica/documentos/${a.id}`)}
-                    >
-                      <FileBadge className="h-3.5 w-3.5" /> Emitir Documento
-                    </Button>
-                    {hasPrescription(a) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-full gap-1.5 border-primary/40 text-xs font-medium text-primary hover:bg-primary-soft"
-                        onClick={() => navigate(`/clinica/prescricao/${a.id}`)}
-                      >
-                        <FileText className="h-3.5 w-3.5" /> Visualizar Receituário
-                      </Button>
-                    )}
-                    {a.status !== "Concluído" && a.status !== "Cancelado" && (
-                      <>
-                        <Button size="sm" className="rounded-full gap-1.5" onClick={() => handleOpenExam(a)}>
-                          <Stethoscope className="h-3.5 w-3.5" />
+                    <div className="flex items-center gap-2">
+                      {a.status !== "Concluído" && a.status !== "Cancelado" && (
+                        <Button className="h-11 rounded-full gap-2 px-5" onClick={() => handleOpenExam(a)}>
+                          <Stethoscope className="h-4 w-4" />
                           {a.status === "Em atendimento" ? "Atender / Concluir" : "Iniciar"}
                         </Button>
+                      )}
+                      {a.status === "Concluído" && (
                         <Button
-                          size="sm"
-                          variant="ghost"
-                          className="rounded-full gap-1.5"
-                          aria-label={`Editar atendimento de ${a.petName}`}
-                          onClick={() => startEdit(a)}
+                          variant="outline"
+                          className="h-11 rounded-full gap-2 px-5"
+                          onClick={() => handleOpenExam(a)}
                         >
-                          <Pencil className="h-3.5 w-3.5" /> Editar
+                          <Stethoscope className="h-4 w-4" /> Prontuário
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="rounded-full text-destructive"
-                          onClick={() => cancel(a)}
-                        >
-                          Cancelar
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-full gap-1.5 text-destructive"
-                      aria-label={`Excluir atendimento de ${a.petName}`}
-                      onClick={() => setToDelete(a)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> Excluir
-                    </Button>
-                    {a.status === "Concluído" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-full gap-1.5 text-xs font-medium"
-                        onClick={() => handleOpenExam(a)}
-                      >
-                        <Stethoscope className="h-3.5 w-3.5" /> Prontuário
-                      </Button>
-                    )}
+                      )}
+                      <AppointmentActionsMenu
+                        appointment={a}
+                        profile={profile}
+                        onReceipt={() => navigate(`/clinica/recibo/${a.id}`)}
+                        onDocuments={() => navigate(`/clinica/documentos/${a.id}`)}
+                        onPrescription={
+                          hasPrescription(a) ? () => navigate(`/clinica/prescricao/${a.id}`) : undefined
+                        }
+                        onEdit={() => startEdit(a)}
+                        onCancel={() => cancel(a)}
+                        onDelete={() => setToDelete(a)}
+                      />
+                    </div>
                   </div>
                   {toDelete?.id === a.id && (
                     <div
@@ -423,7 +483,7 @@ const ClinicSchedule = () => {
                       <div className="space-y-0.5">
                         <p className="font-semibold text-destructive">Excluir este atendimento?</p>
                         <p className="text-muted-foreground">
-                          {toDelete.petName} — {toDelete.date} às {toDelete.time}. Ele some da agenda e do servidor. Para manter o registro, prefira "Cancelar".
+                          {toDelete.petName} — {dateBR(toDelete.date)} às {toDelete.time}. Ele some da agenda e do servidor. Para manter o registro, prefira "Cancelar".
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -594,24 +654,16 @@ const ClinicSchedule = () => {
 
                             {col.id === "waiting" && (
                               <>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 w-8 rounded-full p-0"
-                                  aria-label={`Editar atendimento de ${a.petName}`}
-                                  onClick={() => startEdit(a)}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 w-8 rounded-full p-0 text-destructive"
-                                  aria-label={`Excluir atendimento de ${a.petName}`}
-                                  onClick={() => setToDelete(a)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
+                                <AppointmentActionsMenu
+                                  appointment={a}
+                                  profile={profile}
+                                  showWhatsApp={false}
+                                  onReceipt={() => navigate(`/clinica/recibo/${a.id}`)}
+                                  onDocuments={() => navigate(`/clinica/documentos/${a.id}`)}
+                                  onEdit={() => startEdit(a)}
+                                  onCancel={() => cancel(a)}
+                                  onDelete={() => setToDelete(a)}
+                                />
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -681,7 +733,7 @@ const ClinicSchedule = () => {
                               <div className="space-y-0.5">
                                 <p className="font-semibold text-destructive">Excluir este atendimento?</p>
                                 <p className="text-muted-foreground text-[11px]">
-                                  {toDelete.petName} — {toDelete.date} às {toDelete.time}.
+                                  {toDelete.petName} — {dateBR(toDelete.date)} às {toDelete.time}.
                                 </p>
                               </div>
                               <div className="flex items-center justify-end gap-1.5">
