@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  BadgePercent,
-  Building2,
+  ArrowRight,
+  CalendarHeart,
   Check,
+  ChevronDown,
+  ClipboardList,
   Clock,
   MapPin,
   MessageCircle,
   Phone,
   Search,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
   Users,
-  X,
 } from "lucide-react";
 
+import examplePetShop from "@/assets/parceria-exemplo-petshop.webp";
+import exampleClinic from "@/assets/parceria-exemplo-clinica.webp";
+import vetPhoto from "@/assets/parceria-veterinario.webp";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,11 +36,54 @@ import {
   normalizeService,
 } from "@/lib/clinicProfile";
 
+const PARTNER_PATH = "/clinica/entrar";
+
+// Só promete o que o LivePet já faz hoje.
+const GAINS = [
+  {
+    icon: MapPin,
+    title: "Tutores encontram você",
+    text: "Seu perfil mostra serviços, preços, horários e o botão do WhatsApp.",
+  },
+  {
+    icon: CalendarHeart,
+    title: "O cliente volta",
+    text: "Marque o retorno e avise o tutor com a mensagem já pronta no WhatsApp.",
+  },
+  {
+    icon: ClipboardList,
+    title: "Menos papel no dia a dia",
+    text: "Agenda, histórico do pet, receita e recibo no mesmo painel.",
+  },
+];
+
+// Nomes inventados, apenas para mostrar como uma parceria funciona.
+const EXAMPLES = [
+  {
+    name: "Clínica Bosque das Patas",
+    kind: "Clínica veterinária",
+    photo: exampleClinic,
+    alt: "Mãos segurando um cachorro pequeno",
+    offers: "Consultas, vacinas e retorno",
+    gains: ["Retorno marcado sai com aviso pronto", "Histórico do pet à mão na consulta"],
+  },
+  {
+    name: "Pet Shop Quintal da Amora",
+    kind: "Pet shop",
+    photo: examplePetShop,
+    alt: "Cachorro pequeno sendo penteado",
+    offers: "Banho, tosa e cuidados",
+    gains: ["Serviços e preços visíveis para o tutor", "Contato direto no WhatsApp"],
+  },
+];
+
 export default function Partnerships() {
   const [query, setQuery] = useState("");
   const [activeClinic, setActiveClinic] = useState(null);
   const [dbClinics, setDbClinics] = useState([]);
   const [loadingClinics, setLoadingClinics] = useState(true);
+  const [showList, setShowList] = useState(false);
+  const listRef = useRef(null);
 
   const fetchClinics = async () => {
     try {
@@ -168,274 +213,197 @@ export default function Partnerships() {
     });
   }, [mappedClinics, query]);
 
-  const clinicsWithWhatsApp = useMemo(() => {
-    return mappedClinics.filter((c) => Boolean(c.whatsapp || c.phone)).length;
-  }, [mappedClinics]);
-
-  const clearFilters = () => {
-    setQuery("");
+  const openList = () => {
+    setShowList(true);
+    requestAnimationFrame(() => listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
 
   return (
     <div className="min-h-screen bg-background">
       <main>
-        {/* Hero */}
-        <section className="relative overflow-hidden gradient-soft py-12 lg:py-16">
-          <div className="blob -left-20 top-10 h-[320px] w-[320px] bg-primary/20" />
-          <div className="container relative">
-            <div className="mx-auto max-w-3xl text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-4 py-1 text-xs font-bold uppercase tracking-[0.25em] text-primary">
-                <Stethoscope className="h-3.5 w-3.5" /> Clínicas no LivePet
+        <section className="gradient-soft">
+          <div className="container grid items-center gap-6 py-8 lg:grid-cols-[1.15fr_1fr] lg:gap-12 lg:py-10">
+            <div className="animate-fade-up">
+              <span className="rounded-full bg-primary-soft px-4 py-1 text-xs font-bold uppercase tracking-[0.2em] text-primary">
+                Parcerias LivePet
               </span>
               <h1 className="mt-4 font-display text-3xl font-bold leading-tight text-foreground sm:text-4xl lg:text-5xl">
-                Clínicas Veterinárias{" "}
-                <span className="italic text-primary">Cadastradas</span>
+                Sua clínica ou pet shop <span className="text-primary">perto de quem cuida de pet.</span>
               </h1>
-              <p className="mt-3 text-muted-foreground text-base sm:text-lg">
-                Clínicas cadastradas no LivePet. Os dados, inclusive o CRMV, são informados pela própria clínica e não são conferidos por nós. Consulte o CRMV do seu estado.
+              <p className="mt-3 max-w-xl text-base text-muted-foreground sm:text-lg">
+                Parceiro ganha um perfil no LivePet, e o tutor chama direto no WhatsApp.
               </p>
-
-              {/* Stats dinâmicos do banco de dados */}
-              <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card/70 p-2 shadow-card backdrop-blur sm:gap-1">
-                <Stat value={mappedClinics.length} label="clínicas cadastradas" />
-                <div className="hidden h-8 w-px bg-border sm:block" />
-                <Stat value={clinicsWithWhatsApp} label="com atendimento WhatsApp" />
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                <Button asChild size="lg" className="rounded-full font-bold shadow-soft">
+                  <Link to={PARTNER_PATH}>
+                    Quero ser parceiro <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <button
+                  type="button"
+                  onClick={openList}
+                  className="min-h-[44px] text-sm font-semibold text-foreground underline-offset-4 hover:underline"
+                >
+                  Sou tutor, procuro uma clínica
+                </button>
               </div>
             </div>
-          </div>
-        </section>
-
-        {/* Barra de busca */}
-        <section className="sticky top-[var(--header-h)] z-30 border-y border-border/60 bg-background/85 backdrop-blur-lg transition-[top] duration-300">
-          <div className="container py-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-md">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="partner-search"
-                  placeholder="Buscar por clínica, veterinário, serviço ou cidade..."
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="pl-9 pr-9"
-                />
-
-                {query && (
-                  <button
-                    onClick={() => setQuery("")}
-                    aria-label="Limpar busca"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Mostrando{" "}
-                <strong className="text-foreground">{filtered.length}</strong>{" "}
-                {filtered.length === 1 ? "clínica" : "clínicas"}
-                {query && (
-                  <button
-                    onClick={clearFilters}
-                    className="ml-2 text-primary font-medium hover:underline"
-                  >
-                    limpar busca
-                  </button>
-                )}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Informações de facilidade */}
-        <section className="container pt-8">
-          <div className="grid gap-3 rounded-3xl border border-border/60 bg-muted/30 p-4 sm:grid-cols-2 sm:p-5">
-            <Step
-              n={1}
-              title="Clínicas cadastradas"
-              desc="Veja contato e endereço."
-            />
-            <Step
-              n={2}
-              title="Contato pelo WhatsApp"
-              desc="Fale direto com a clínica."
+            <img
+              src={vetPhoto}
+              alt="Veterinário examinando um cachorro no colo"
+              width="1100"
+              height="825"
+              className="aspect-[16/9] w-full rounded-3xl object-cover object-top shadow-card lg:aspect-[16/10]"
             />
           </div>
         </section>
 
-        {/* Grid de clínicas reais */}
-        <section className="py-10">
+        <section className="container py-8" aria-labelledby="ganhos">
+          <h2 id="ganhos" className="font-display text-2xl font-bold text-foreground">
+            O que você ganha
+          </h2>
+          <ul className="mt-4 grid gap-4 md:grid-cols-3">
+            {GAINS.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-bold text-foreground">{title}</h3>
+                  <p className="text-sm text-muted-foreground">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="border-t border-border/60 bg-muted/30 py-8" aria-labelledby="exemplos">
           <div className="container">
-            {loadingClinics && (
-              <div className="mb-6 flex items-center justify-center gap-2 rounded-2xl border border-primary/20 bg-primary-soft/30 p-3 text-xs text-primary animate-pulse">
-                <Sparkles className="h-4 w-4" />
-                <span>Carregando clínicas...</span>
-              </div>
-            )}
+            <h2 id="exemplos" className="font-display text-2xl font-bold text-foreground">
+              Dois exemplos de parceria
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Nomes e situações são ilustrativos, para mostrar como funciona.
+            </p>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              {EXAMPLES.map((example) => (
+                <article
+                  key={example.name}
+                  className="grid overflow-hidden rounded-3xl border border-border/60 bg-card shadow-card sm:grid-cols-[180px_1fr]"
+                >
+                  <img
+                    src={example.photo}
+                    alt={example.alt}
+                    width="800"
+                    height="600"
+                    loading="lazy"
+                    className="h-40 w-full object-cover sm:h-full"
+                  />
+                  <div className="p-5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-primary">
+                      Exemplo · {example.kind}
+                    </p>
+                    <h3 className="mt-1 font-display text-xl font-bold text-foreground">{example.name}</h3>
+                    <p className="text-sm text-muted-foreground">{example.offers}</p>
+                    <ul className="mt-3 space-y-1.5">
+                      {example.gains.map((gain) => (
+                        <li key={gain} className="flex gap-2 text-sm text-foreground">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                          {gain}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
-            {filtered.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-border bg-card/50 py-16 text-center">
-                <Building2 className="mx-auto h-12 w-12 text-muted-foreground/40 mb-3" />
-                <h3 className="font-display text-lg font-bold text-foreground">
-                  Nenhuma clínica encontrada
-                </h3>
-                <p className="text-muted-foreground text-sm max-w-md mx-auto mt-1">
-                  {query
-                    ? `Não encontramos clínicas cadastradas correspondentes ao termo "${query}".`
-                    : "Ainda não há clínicas veterinárias cadastradas no banco de dados."}
+        {/* Clínicas reais, recolhidas para a tela ficar curta */}
+        <section ref={listRef} className="container scroll-mt-[var(--header-h)] py-6">
+          <button
+            type="button"
+            aria-expanded={showList}
+            aria-controls="lista-clinicas"
+            onClick={() => setShowList((open) => !open)}
+            className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card px-5 text-left font-bold text-foreground shadow-card"
+          >
+            <span>
+              Clínicas cadastradas{loadingClinics ? "" : ` (${mappedClinics.length})`}
+            </span>
+            <ChevronDown className={`h-5 w-5 shrink-0 text-primary transition-transform ${showList ? "rotate-180" : ""}`} />
+          </button>
+
+          {showList && (
+            <div id="lista-clinicas" className="mt-3">
+              {mappedClinics.length > 4 && (
+                <div className="relative mb-3 sm:max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="partner-search"
+                    aria-label="Buscar clínica"
+                    placeholder="Buscar por nome, serviço ou cidade..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              )}
+
+              {loadingClinics ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">Carregando clínicas...</p>
+              ) : filtered.length === 0 ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  {query ? `Nenhuma clínica encontrada para "${query}".` : "Ainda não há clínicas cadastradas."}
                 </p>
-                {query && (
-                  <Button
-                    variant="outline"
-                    onClick={clearFilters}
-                    className="mt-4 rounded-full"
-                  >
-                    Limpar termo de busca
-                  </Button>
-                )}
-              </div>
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                {filtered.map((clinic) => {
-                  const waUrl = getWhatsAppLink(clinic.whatsapp || clinic.phone, clinic.name);
-
-                  return (
-                    <article
-                      key={clinic.id}
-                      className="group relative flex flex-col overflow-hidden rounded-3xl border border-border/60 bg-card shadow-card transition-bounce hover:-translate-y-1 hover:shadow-glow"
-                    >
-                      {/* Banner do card com foto da clínica */}
-                      <div className={`relative h-28 bg-gradient-to-br ${clinic.accent}`}>
-                        <span className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur shadow-sm">
-                          <Stethoscope className="h-3.5 w-3.5 text-primary" /> Clínica Veterinária
-                        </span>
-
-                        {/* Avatar ou Logo da clínica */}
-                        <div className="absolute -bottom-8 left-6 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-card bg-primary text-xl font-bold text-primary-foreground shadow-soft">
+              ) : (
+                <ul className="grid gap-2 lg:grid-cols-2">
+                  {filtered.map((clinic) => {
+                    const waUrl = getWhatsAppLink(clinic.whatsapp || clinic.phone, clinic.name);
+                    return (
+                      <li
+                        key={clinic.id}
+                        className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-card p-3"
+                      >
+                        <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-primary text-sm font-bold text-primary-foreground">
                           {clinic.photoUrl ? (
-                            <img
-                              src={clinic.photoUrl}
-                              alt={clinic.name}
-                              className="h-full w-full object-cover"
-                            />
+                            <img src={clinic.photoUrl} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <span>{clinic.initials}</span>
+                            clinic.initials
                           )}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="truncate font-bold text-foreground">{clinic.name}</h3>
+                          <p className="truncate text-xs text-muted-foreground">{clinic.address}</p>
                         </div>
-                      </div>
-
-                      <div className="flex flex-1 flex-col gap-4 p-6 pt-10">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-display text-xl font-bold text-foreground">
-                              {clinic.name}
-                            </h3>
-                          </div>
-
-                          <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            {clinic.crmv && (
-                              <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-foreground">
-                                {clinic.crmv}
-                              </span>
-                            )}
-                            {clinic.address && (
-                              <span className="flex items-center gap-1 truncate">
-                                <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                                <span className="truncate">{clinic.address}</span>
-                              </span>
-                            )}
-                          </p>
-                        </div>
-
-                        <p className="text-sm text-muted-foreground line-clamp-3">
-                          {clinic.description}
-                        </p>
-
-                        {/* Serviços cadastrados com valores */}
-                        {clinic.services.length > 0 && (
-                          <div className="space-y-1.5">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                              Principais Serviços
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {clinic.services.slice(0, 3).map((s, idx) => (
-                                <span
-                                  key={idx}
-                                  className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-2.5 py-1 text-[11px] text-foreground"
-                                >
-                                  <span>{s.name}</span>
-                                  {s.price != null && (
-                                    <strong className="text-primary font-mono ml-0.5">
-                                      {formatPrice(s.price)}
-                                    </strong>
-                                  )}
-                                </span>
-                              ))}
-                              {clinic.services.length > 3 && (
-                                <span className="text-[11px] text-muted-foreground self-center">
-                                  +{clinic.services.length - 3} mais
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Ações inferiores */}
-                        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border/60 pt-4">
-                          {waUrl ? (
-                            <a
-                              href={waUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex-1"
-                            >
-                              <Button
-                                className="w-full gap-2 rounded-full shadow-soft transition-smooth font-medium"
-                              >
-                                <MessageCircle className="h-4 w-4" />
-                                Chamar no WhatsApp
-                              </Button>
-                            </a>
-                          ) : (
-                            <Button
-                              disabled
-                              variant="outline"
-                              className="flex-1 rounded-full text-xs text-muted-foreground"
-                            >
-                              WhatsApp não informado
+                        <div className="flex w-full gap-2 sm:w-auto">
+                          {waUrl && (
+                            <Button asChild size="sm" className="flex-1 rounded-full">
+                              <a href={waUrl} target="_blank" rel="noopener noreferrer">
+                                <MessageCircle className="h-4 w-4" /> WhatsApp
+                              </a>
                             </Button>
                           )}
-
                           <Button
+                            size="sm"
                             variant="outline"
                             onClick={() => setActiveClinic(clinic)}
-                            className="w-full rounded-full sm:w-auto sm:shrink-0"
+                            className="flex-1 rounded-full"
                           >
-                            Ver Detalhes
+                            Ver detalhes
                           </Button>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Reassurance */}
-        <section className="border-t border-border/60 bg-muted/30 py-12">
-          <div className="container grid gap-6 md:grid-cols-2">
-            <Reassure
-              icon={ShieldCheck}
-              title="Contato direto"
-              desc="Você fala com a clínica por telefone ou WhatsApp."
-            />
-            <Reassure
-              icon={BadgePercent}
-              title="Histórico do pet"
-              desc="Registre vacinas e consultas no histórico do seu animal."
-            />
-          </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">
+                Dados informados pela própria clínica. O LivePet não confere o CRMV; consulte o conselho do seu estado.
+              </p>
+            </div>
+          )}
         </section>
       </main>
 
@@ -604,49 +572,6 @@ export default function Partnerships() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-function Stat({ value, label }) {
-  return (
-    <div className="px-3 py-1 text-center">
-      <span className="font-display text-lg font-bold text-foreground sm:text-xl">
-        {value}
-      </span>
-      <span className="ml-1 text-xs text-muted-foreground">{label}</span>
-    </div>
-  );
-}
-
-function Step({ n, title, desc }) {
-  return (
-    <div className="flex items-start gap-3 rounded-2xl bg-card/60 p-3">
-      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-        {n}
-      </div>
-      <div>
-        <p className="font-semibold text-foreground text-sm">{title}</p>
-        <p className="text-xs text-muted-foreground">{desc}</p>
-      </div>
-    </div>
-  );
-}
-
-function Reassure({ icon: Icon, title, desc }) {
-  return (
-    <div className="flex gap-4 rounded-3xl border border-border/60 bg-card p-6 shadow-card">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-        <Icon className="h-6 w-6" />
-      </div>
-      <div>
-        <h3 className="font-display text-lg font-bold text-foreground">
-          {title}
-        </h3>
-        <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-          {desc}
-        </p>
-      </div>
     </div>
   );
 }
