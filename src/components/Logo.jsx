@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { Link, useLocation } from "react-router-dom";
-import logoImg from "@/assets/livepet-logo.png";
+import logoImg from "@/assets/livepet-logo.webp";
 
 /**
  * Logo do LivePet. Sempre leva para a tela inicial ("/").

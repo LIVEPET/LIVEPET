@@ -7,10 +7,19 @@ import ClinicAccess from "@/components/saude/ClinicAccess";
 import HealthStatus from "@/components/saude/HealthStatus";
 import HistoryTimeline from "@/components/saude/HistoryTimeline";
 import { buildHistory } from "@/components/saude/healthData";
-import { downloadHistoryPdf } from "@/components/saude/historyPdf";
 import { Button } from "@/components/ui/button";
 import { getPetPhoto } from "@/lib/petPlaceholder";
 import { petsService } from "@/services/api";
+
+// O gerador de PDF é pesado: só é baixado quando a pessoa pede o arquivo.
+const downloadPdf = async (pet, entries) => {
+  try {
+    const { downloadHistoryPdf } = await import("@/components/saude/historyPdf");
+    downloadHistoryPdf(pet, entries);
+  } catch {
+    toast.error("Não foi possível gerar o PDF. Tente de novo.");
+  }
+};
 
 // Formato que a faixa de pets espera (o mesmo da tela Meus pets).
 const toSelector = (p) => ({
@@ -147,7 +156,7 @@ const PetHealth = () => {
               key={pet.id}
               petName={pet.nome}
               entries={entries}
-              onDownload={() => downloadHistoryPdf(pet, entries)}
+              onDownload={() => downloadPdf(pet, entries)}
             />
             <ClinicAccess pet={pet} requests={requests} onRespond={respond} />
           </div>

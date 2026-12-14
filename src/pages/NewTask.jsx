@@ -1,210 +1,178 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, ListChecks, Plus } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
-import PetsCategoryHub from "@/components/PetsCategoryHub";
+import PetSelector from "@/components/pets/PetSelector";
+import {
+  ACTIVITIES,
+  ALL_PETS,
+  REPEATS,
+  STORAGE_KEY,
+  activitiesFor,
+  addDays,
+  isDate,
+  todayISO,
+} from "@/components/tasks/taskData";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { petsService } from "@/services/api";
+import { getPetPhoto } from "@/lib/petPlaceholder";
 import { readUserJSON, writeUserJSON } from "@/lib/userStorage";
+import { petsService } from "@/services/api";
 
-const STORAGE_KEY = "livepet_routine_tasks_v2";
+const OTHER = "outra";
+const TIMES = [
+  ["Manhã", "08:00"],
+  ["Almoço", "12:00"],
+  ["Tarde", "17:00"],
+  ["Noite", "20:00"],
+];
+const CHIP =
+  "min-h-[44px] rounded-full border px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const chip = (on) =>
+  `${CHIP} ${on ? "gradient-primary border-transparent text-primary-foreground" : "border-border text-foreground hover:border-primary"}`;
 
-/**
- * Página dedicada para criação de nova tarefa de rotina (/tasks/nova).
- * Substitui o antigo modal Dialog por uma tela focada e responsiva.
- */
+// Três escolhas e pronto: o que, quando e para qual pet.
 const NewTask = () => {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const today = todayISO();
 
   const [pets, setPets] = useState([]);
-  const [loadingPets, setLoadingPets] = useState(true);
-
-  const initialTitle = searchParams.get("title") || "";
-  const initialCategory = searchParams.get("category") || "alimentacao";
-  const initialTime = searchParams.get("time") || "08:00";
-  const initialPet = searchParams.get("pet") || "Todos os Pets";
-
-  const [title, setTitle] = useState(initialTitle);
-  const [petName, setPetName] = useState(initialPet);
-  const [category, setCategory] = useState(initialCategory);
-  const [time, setTime] = useState(initialTime);
-  const [notes, setNotes] = useState("");
+  const [petName, setPetName] = useState(params.get("pet") || ALL_PETS);
+  const [slug, setSlug] = useState(() => ACTIVITIES.find((a) => a.slug === params.get("atividade"))?.slug || "");
+  const [custom, setCustom] = useState("");
+  const [date, setDate] = useState(() => (isDate(params.get("dia")) ? params.get("dia") : today));
+  const [time, setTime] = useState("08:00");
+  const [repeat, setRepeat] = useState("none");
 
   useEffect(() => {
     let mounted = true;
-    (async () => {
-      try {
-        setLoadingPets(true);
-        const data = await petsService.list();
-        if (mounted && Array.isArray(data)) {
-          setPets(data);
-        }
-      } catch (err) {
-        console.warn("Não foi possível carregar pets da API:", err);
-      } finally {
-        if (mounted) setLoadingPets(false);
-      }
-    })();
+    petsService
+      .list()
+      .then((data) => mounted && Array.isArray(data) && setPets(data))
+      .catch((err) => console.warn("Não foi possível carregar os pets:", err));
     return () => {
       mounted = false;
     };
   }, []);
 
+  const pet = pets.find((p) => p.nome === petName) || null;
+  const activities = activitiesFor(pet);
+  // Se o pet escolhido mudar, uma atividade que não combina deixa de valer.
+  const chosen = slug === OTHER ? null : activities.find((a) => a.slug === slug);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) {
-      toast.error("Informe o título da tarefa");
-      return;
-    }
+    const label = slug === OTHER ? custom.trim() : chosen?.label;
+    if (!label) return toast.error("Escolha o que vocês vão fazer");
+    if (!isDate(date) || !time) return toast.error("Informe o dia e o horário");
 
-    const newTask = {
+    const task = {
       id: `task-${Date.now()}`,
-      label: title.trim(),
-      petName: petName || "Todos os Pets",
-      category: category || "alimentacao",
-      time: time || "08:00",
-      done: false,
-      notes: notes.trim(),
+      label,
+      petName,
+      category: chosen?.category || "outro",
+      date,
+      time,
+      repeat,
+      doneDates: [],
+      notes: "",
     };
+    const current = readUserJSON(STORAGE_KEY, []);
+    writeUserJSON(STORAGE_KEY, [...(Array.isArray(current) ? current : []), task]);
 
-    const currentTasks = readUserJSON(STORAGE_KEY, []);
-    const updated = [newTask, ...(Array.isArray(currentTasks) ? currentTasks : [])];
-    writeUserJSON(STORAGE_KEY, updated);
+    toast.success("Tarefa salva neste aparelho.", { description: "Agora escolha como quer ser lembrado." });
 
-    toast.success("Tarefa salva neste aparelho.", {
-      description: `"${newTask.label}" foi adicionada à rotina.`,
-    });
-
-    navigate("/tasks");
+    const q = new URLSearchParams({ novo: task.id });
+    if (date !== today) q.set("dia", date);
+    if (params.get("pet") && pet) q.set("pet", pet.nome);
+    navigate(`/tasks?${q}`);
   };
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-background via-muted/30 to-background py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto space-y-6">
-        <PetsCategoryHub className="!mb-0" />
+    <main className="min-h-screen bg-background pb-12">
+      <div className="container max-w-3xl px-3 pt-3 sm:px-8 sm:pt-4">
+        <PetSelector
+          pets={pets.map((p) => ({ id: p.id, name: p.nome, img: getPetPhoto(p.foto_url), vaccines: [] }))}
+          selectedId={pet?.id ?? null}
+          onSelect={(id) => setPetName(pets.find((p) => p.id === id)?.nome || ALL_PETS)}
+          title="Nova tarefa"
+          subtitle="Para quem é?"
+          canAdd={false}
+          allLabel="Todos"
+          eyebrow={
+            <Link to="/tasks" className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 px-1 text-sm font-bold underline-offset-4 hover:underline">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Voltar para tarefas
+            </Link>
+          }
+        />
 
-        <div className="flex items-center justify-between">
-          <Link
-            to="/tasks"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-4 w-4" /> Voltar para tarefas
-          </Link>
-        </div>
-
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-6 sm:p-8">
-            <div className="space-y-1 mb-6">
-              <div className="flex items-center gap-2">
-                <span className="p-2 rounded-xl bg-primary/10 text-primary">
-                  <ListChecks className="h-5 w-5" />
-                </span>
-                <h1 className="text-2xl font-bold tracking-tight">
-                  Nova Tarefa de Rotina
-                </h1>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                Adicione uma atividade ou cuidado diário para a rotina do seu pet.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="taskTitle">O que precisa ser feito? *</Label>
-                <Input
-                  id="taskTitle"
-                  placeholder="Ex: Ração da tarde, Dar colírio, Passeio no parque..."
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  autoFocus
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="taskPet">Pet</Label>
-                  <Select value={petName} onValueChange={setPetName}>
-                    <SelectTrigger id="taskPet">
-                      <SelectValue placeholder="Selecione o pet" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Todos os Pets">Todos os Pets (Geral)</SelectItem>
-                      {pets.map((p) => (
-                        <SelectItem key={p.id} value={p.nome}>
-                          {p.nome}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="taskCategory">Categoria</Label>
-                  <Select value={category} onValueChange={setCategory}>
-                    <SelectTrigger id="taskCategory">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="alimentacao">Alimentação</SelectItem>
-                      <SelectItem value="passeio">Passeio</SelectItem>
-                      <SelectItem value="saude">Saúde & Remédio</SelectItem>
-                      <SelectItem value="higiene">Higiene</SelectItem>
-                      <SelectItem value="outro">Geral</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="taskTime">Horário Previsto</Label>
-                <Input
-                  id="taskTime"
-                  type="time"
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="taskNotes">Observações adicionais (opcional)</Label>
-                <Textarea
-                  id="taskNotes"
-                  placeholder="Ex: Dosagem correta, marca do petisco, rota do passeio..."
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
-
-              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-4 border-t border-border">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => navigate("/tasks")}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="relative -mt-8 mx-1 space-y-5 rounded-3xl border border-border bg-card p-4 shadow-card sm:-mt-10 sm:mx-4 sm:p-6"
+        >
+          <fieldset>
+            <legend className="font-display text-lg font-extrabold text-foreground">O que vocês vão fazer?</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2 min-[360px]:grid-cols-4 sm:grid-cols-5">
+              {[...activities, { slug: OTHER, label: "Outra", icon: Pencil }].map(({ slug: value, label, icon: Icon }) => (
+                <label
+                  key={value}
+                  className={`flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border p-1.5 text-center text-xs font-bold leading-tight transition-all focus-within:ring-2 focus-within:ring-primary ${
+                    slug === value
+                      ? "gradient-primary border-transparent text-primary-foreground"
+                      : "border-border text-foreground hover:border-primary"
+                  }`}
                 >
-                  Cancelar
-                </Button>
-                <Button type="submit" className="gap-2">
-                  <CheckCircle2 className="h-4 w-4" /> Salvar Tarefa
-                </Button>
+                  <input type="radio" name="atividade" value={value} checked={slug === value} onChange={() => setSlug(value)} className="sr-only" />
+                  <Icon className="h-6 w-6" aria-hidden="true" />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {chosen && <p className="mt-2 text-sm text-muted-foreground">{chosen.hint}</p>}
+            {slug === OTHER && (
+              <div className="mt-3 space-y-1.5">
+                <Label htmlFor="taskTitle">Nome da atividade</Label>
+                <Input id="taskTitle" autoFocus maxLength={60} placeholder="Ex: Brincar no quintal" value={custom} onChange={(e) => setCustom(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Vacinas, remédios e consultas quem registra é o veterinário.</p>
               </div>
-            </form>
-          </CardContent>
-        </Card>
+            )}
+          </fieldset>
+
+          <fieldset className="space-y-2">
+            <legend className="font-display text-lg font-extrabold text-foreground">Quando?</legend>
+            <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-2 sm:flex">
+              <button type="button" aria-pressed={date === today} className={chip(date === today)} onClick={() => setDate(today)}>Hoje</button>
+              <button type="button" aria-pressed={date === addDays(today, 1)} className={chip(date === addDays(today, 1))} onClick={() => setDate(addDays(today, 1))}>Amanhã</button>
+              <Input type="date" aria-label="Dia" min={today} value={date} onChange={(e) => setDate(e.target.value)} className="col-span-3 h-11 min-w-0 rounded-full px-3 min-[400px]:col-span-1 sm:w-auto" />
+            </div>
+            <div className="grid grid-cols-4 gap-2 sm:flex">
+              {TIMES.map(([name, value]) => (
+                <button key={value} type="button" aria-pressed={time === value} className={`${chip(time === value)} flex flex-col items-center justify-center !px-1 py-1 leading-tight sm:!px-4`} onClick={() => setTime(value)}>
+                  <span>{name}</span> <span className="text-xs font-semibold">{value}</span>
+                </button>
+              ))}
+              <Label className="col-span-4 flex items-center gap-2 text-sm text-muted-foreground">
+                Outro horário
+                <Input type="time" aria-label="Horário" value={time} onChange={(e) => setTime(e.target.value)} className="h-11 w-auto rounded-full" />
+              </Label>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:flex" role="group" aria-label="Repetir">
+              {REPEATS.map((r) => (
+                <button key={r.value} type="button" aria-pressed={repeat === r.value} className={`${chip(repeat === r.value)} !px-1 sm:!px-4`} onClick={() => setRepeat(r.value)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <Button type="submit" className="h-12 w-full rounded-full gradient-primary text-base text-primary-foreground">
+            <CalendarCheck className="mr-2 h-5 w-5" aria-hidden="true" /> Agendar
+          </Button>
+        </form>
       </div>
     </main>
   );

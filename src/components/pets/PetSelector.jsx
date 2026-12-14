@@ -16,6 +16,8 @@ const PetSelector = ({
   title = "Meus pets",
   subtitle = "Toque no pet e escolha para onde ir.",
   canAdd = true,
+  // Quando informado, mostra um círculo que escolhe todos os pets (selectedId null).
+  allLabel,
 }) => (
   <div className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(135deg,hsl(155_70%_14%),hsl(152_76%_23%),hsl(150_72%_30%))] px-3 pb-12 pt-4 text-white shadow-card sm:px-8 sm:pb-14 sm:pt-5">
     <PawPrint className="pointer-events-none absolute -right-4 -top-5 -z-10 h-28 w-28 rotate-[28deg] text-white/10 sm:h-36 sm:w-36" aria-hidden="true" />
@@ -31,6 +33,16 @@ const PetSelector = ({
 
     {pets.length > 0 && (
       <div role="group" aria-label="Escolha o pet" className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(60px,1fr))] gap-1 sm:mt-3 sm:flex sm:flex-wrap sm:gap-4">
+        {allLabel && (
+          <button type="button" aria-pressed={selectedId == null} onClick={() => onSelect(null)} className={`${ITEM} sm:w-24`}>
+            <span className={`${CIRCLE} flex items-center justify-center rounded-full bg-white/15 ${selectedId == null ? "ring-4 ring-[hsl(var(--accent-yellow))]" : "ring-2 ring-white/50"}`}>
+              <PawPrint className="h-7 w-7" aria-hidden="true" />
+            </span>
+            <span className={`max-w-full truncate rounded-full px-1.5 text-sm ${selectedId == null ? "bg-white font-extrabold text-primary" : "font-semibold"}`}>
+              {allLabel}
+            </span>
+          </button>
+        )}
         {pets.map((pet) => {
           const selected = pet.id === selectedId;
           const { status, text } = vaccineSummary(pet.vaccines);
