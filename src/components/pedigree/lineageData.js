@@ -16,8 +16,6 @@ export const showRegistry = (value, linked = false) => {
 // O que o servidor entende na busca é o código sem o "LP-".
 export const searchCode = (typed) => typed.trim().replace(/^LP-/i, "");
 
-export const isCat = (pet) => /gat|felin/i.test(pet?.especie || "");
-
 export const SIDE_LABEL = { pai: "Pai", mae: "Mãe" };
 
 // linked: o outro tutor aprovou. pending: pedido enviado. typed: o próprio tutor escreveu.

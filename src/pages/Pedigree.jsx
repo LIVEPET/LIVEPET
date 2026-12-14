@@ -7,8 +7,8 @@ import PetSelector from "@/components/pets/PetSelector";
 import FamilyTree from "@/components/pedigree/FamilyTree";
 import LineageForm from "@/components/pedigree/LineageForm";
 import LinkRequests from "@/components/pedigree/LinkRequests";
-import OfficialGuide from "@/components/pedigree/OfficialGuide";
-import { isCat, petCode } from "@/components/pedigree/lineageData";
+import Certificate from "@/components/pedigree/Certificate";
+import { petCode } from "@/components/pedigree/lineageData";
 import { Button } from "@/components/ui/button";
 import { getPetPhoto } from "@/lib/petPlaceholder";
 import { lineageService, petsService } from "@/services/api";
@@ -22,20 +22,20 @@ const toSelector = (p) => ({
 });
 
 const TABS = [
+  ["certificado", "Certificado", Award],
   ["arvore", "Árvore", GitBranch],
-  ["cadastro", "Cadastrar", PencilLine],
-  ["oficial", "Oficial", Award],
+  ["familia", "Família", PencilLine],
 ];
 
 const list = (value) => (Array.isArray(value) ? value : []);
 
-// Pedigree do tutor logado: ver a família, cadastrar e saber como tirar o documento oficial.
+// Pedigree do tutor logado: pedir ou guardar o documento oficial, ver e cadastrar a família.
 const Pedigree = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [pets, setPets] = useState(null);
   const [failed, setFailed] = useState(false);
   const [requests, setRequests] = useState({ received: [], sent: [] });
-  const [tab, setTab] = useState("arvore");
+  const [tab, setTab] = useState("certificado");
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
 
@@ -122,8 +122,8 @@ const Pedigree = () => {
   const code = petCode(pet);
   const toAnswer = requests.received.filter((r) => r.status === "pendente").length;
 
-  // Com pedido para responder, o quadro sobe para antes da árvore.
-  const linkRequests = tab === "arvore" && (
+  // Com pedido para responder, o quadro aparece em qualquer aba, no topo.
+  const linkRequests = (toAnswer > 0 || tab === "arvore") && (
     <LinkRequests
       received={requests.received}
       sent={requests.sent}
@@ -150,7 +150,7 @@ const Pedigree = () => {
           selectedId={pet.id}
           onSelect={(id) => setSearchParams({ petId: String(id) }, { replace: true })}
           title="Pedigree"
-          subtitle="A família de cada pet."
+          subtitle="Certificado e família."
           canAdd={false}
           eyebrow={
             <Link to={`/pets?pet=${pet.id}`} className="-ml-1 inline-flex min-h-[44px] items-center gap-1.5 px-1 text-sm font-bold underline-offset-4 hover:underline">
@@ -193,10 +193,10 @@ const Pedigree = () => {
                     photo={getPetPhoto(pet.foto_url)}
                     lineage={lineage}
                     sent={requests.sent}
-                    onAdd={() => setTab("cadastro")}
+                    onAdd={() => setTab("familia")}
                   />
                 )}
-                {tab === "cadastro" && (
+                {tab === "familia" && (
                   <LineageForm
                     key={`${pet.id}-${version}`}
                     pet={pet}
@@ -208,7 +208,10 @@ const Pedigree = () => {
                     onRequested={loadRequests}
                   />
                 )}
-                {tab === "oficial" && <OfficialGuide key={pet.id} cat={isCat(pet)} />}
+                {/* Fica montado para o pedido não recomeçar ao trocar de aba. */}
+                <div hidden={tab !== "certificado"}>
+                  <Certificate key={`${pet.id}-${version}`} pet={pet} lineage={lineage} onSaved={loadPets} />
+                </div>
               </div>
             </section>
             {toAnswer === 0 && linkRequests}
