@@ -1,17 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import NewTask from "./NewTask";
 import Tasks from "./Tasks";
-import { petsService } from "@/services/api";
+import { addDays, icsFor, occursOn, todayISO, whatsappUrl } from "@/components/tasks/taskData";
+import { getStoredUser, petsService } from "@/services/api";
 import { readUserJSON, writeUserJSON } from "@/lib/userStorage";
 
 vi.mock("@/services/api", () => ({
-  petsService: {
-    list: vi.fn(),
-  },
+  petsService: { list: vi.fn() },
+  getStoredUser: vi.fn(),
 }));
 
 vi.mock("@/lib/userStorage", () => ({
@@ -20,11 +20,7 @@ vi.mock("@/lib/userStorage", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: {
-    error: vi.fn(),
-    success: vi.fn(),
-    info: vi.fn(),
-  },
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }));
 
 const PETS = [
@@ -32,9 +28,10 @@ const PETS = [
   { id: 2, nome: "Mia", especie: "Gato", raca: "SRD" },
 ];
 
-const renderPage = (initialEntry = "/tasks/nova") =>
+let store;
+const renderPage = (entry = "/tasks") =>
   render(
-    <MemoryRouter initialEntries={[initialEntry]}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/tasks" element={<Tasks />} />
         <Route path="/tasks/nova" element={<NewTask />} />
@@ -43,73 +40,121 @@ const renderPage = (initialEntry = "/tasks/nova") =>
   );
 
 beforeEach(() => {
-  vi.restoreAllMocks();
   vi.clearAllMocks();
+  store = [];
   petsService.list.mockResolvedValue(PETS);
-  readUserJSON.mockReturnValue([]);
+  getStoredUser.mockReturnValue({ id: 9, telefone: "(62) 98888-0000" });
+  readUserJSON.mockImplementation(() => store);
+  writeUserJSON.mockImplementation((_, value) => {
+    store = value;
+  });
 });
 
-describe("<NewTask /> — Página dedicada sem modais (/tasks/nova)", () => {
-  it("renderiza a página com título, campos do formulário e link de voltar", async () => {
-    renderPage("/tasks/nova");
+describe("Nova tarefa", () => {
+  it("agenda uma atividade e já oferece o lembrete", async () => {
+    const user = userEvent.setup();
+    renderPage("/tasks/nova?atividade=passeio&pet=Thor");
+    await screen.findByRole("button", { name: "Thor" });
 
-    expect(await screen.findByText("Nova Tarefa de Rotina")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /Voltar para tarefas/i }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText(/O que precisa ser feito\? \*/i),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Horário Previsto/i)).toHaveValue("08:00");
-    expect(screen.getByRole("button", { name: /Salvar Tarefa/i })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Passeio" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Almoço 12:00" }));
+    await user.click(screen.getByRole("button", { name: "Todo dia" }));
+    await user.click(screen.getByRole("button", { name: /Agendar/ }));
+
+    expect(store).toEqual([
+      expect.objectContaining({ label: "Passeio", petName: "Thor", time: "12:00", date: todayISO(), repeat: "daily" }),
+    ]);
+    expect(await screen.findByRole("heading", { name: "Tarefas" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Alarme na agenda/ })).toBeInTheDocument();
+    const whats = screen.getByRole("link", { name: /Abrir no WhatsApp/ }).getAttribute("href");
+    expect(whats).toContain("https://wa.me/5562988880000?text=");
+    expect(decodeURIComponent(whats)).toContain("Passeio com Thor, hoje às 12:00");
   });
 
-  it("preenche os campos a partir de parâmetros de consulta (atalhos rápidos)", async () => {
-    renderPage("/tasks/nova?title=Passeio%20matinal&category=passeio&time=08:30");
-
-    expect(await screen.findByDisplayValue("Passeio matinal")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("08:30")).toBeInTheDocument();
-  });
-
-  it("salva a tarefa no storage e navega de volta para /tasks", async () => {
+  it("mostra só atividades que combinam com o pet", async () => {
     const user = userEvent.setup();
     renderPage("/tasks/nova");
+    await user.click(await screen.findByRole("button", { name: "Mia" }));
 
-    const inputTitulo = await screen.findByLabelText(/O que precisa ser feito\? \*/i);
-    await user.type(inputTitulo, "Dar vacina anual");
-
-    const botaoSalvar = screen.getByRole("button", { name: /Salvar Tarefa/i });
-    await user.click(botaoSalvar);
-
-    await waitFor(() => {
-      expect(writeUserJSON).toHaveBeenCalledWith(
-        "livepet_routine_tasks_v2",
-        expect.arrayContaining([
-          expect.objectContaining({
-            label: "Dar vacina anual",
-            done: false,
-          }),
-        ]),
-      );
-      expect(toast.success).toHaveBeenCalledWith(
-        "Tarefa salva neste aparelho.",
-        expect.objectContaining({
-          description: '"Dar vacina anual" foi adicionada à rotina.',
-        }),
-      );
-    });
+    expect(screen.getByRole("radio", { name: "Brincar de varinha" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Passeio" })).not.toBeInTheDocument();
   });
 
-  it("exibe erro se tentar salvar sem título", async () => {
+  it("não salva sem escolher a atividade", async () => {
     const user = userEvent.setup();
     renderPage("/tasks/nova");
+    await user.click(await screen.findByRole("button", { name: /Agendar/ }));
 
-    const botaoSalvar = await screen.findByRole("button", { name: /Salvar Tarefa/i });
-    // Só espaços: passa pelo "required" do navegador e cai na validação da tela.
-    await user.type(screen.getByLabelText(/O que precisa ser feito\? \*/i), "   ");
-    await user.click(botaoSalvar);
+    expect(toast.error).toHaveBeenCalledWith("Escolha o que vocês vão fazer");
+    expect(writeUserJSON).not.toHaveBeenCalled();
+  });
 
-    expect(toast.error).toHaveBeenCalledWith("Informe o título da tarefa");
+  it("aceita uma atividade escrita pela pessoa, sem campo de remédio", async () => {
+    const user = userEvent.setup();
+    renderPage("/tasks/nova");
+    await user.click(await screen.findByRole("radio", { name: "Outra" }));
+    await user.type(screen.getByLabelText("Nome da atividade"), "Brincar no quintal");
+    await user.click(screen.getByRole("button", { name: /Agendar/ }));
+
+    expect(store[0]).toMatchObject({ label: "Brincar no quintal", category: "outro" });
+    expect(screen.queryByText(/Saúde & Remédio/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Tarefas", () => {
+  it("marca como feita no dia, mantendo tarefas antigas como rotina diária", async () => {
+    store = [{ id: "a", label: "Ração da noite", petName: "Todos os Pets", category: "alimentacao", time: "19:00", done: false }];
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(screen.getByText("0 de 1 feitas")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /Ração da noite/ }));
+
+    expect(screen.getByText("Dia completo!")).toBeInTheDocument();
+    expect(store[0]).toMatchObject({ repeat: "daily", doneDates: [todayISO()] });
+    expect(toast.success).toHaveBeenCalledWith("Dia completo!", expect.anything());
+  });
+
+  it("mostra no dia escolhido só o que está agendado para ele e não deixa concluir adiantado", async () => {
+    const tomorrow = addDays(todayISO(), 1);
+    store = [{ id: "b", label: "Banho", petName: "Thor", category: "higiene", time: "10:00", date: tomorrow, repeat: "none", doneDates: [] }];
+    renderPage();
+    const day = () => within(screen.getByRole("region", { name: "Hoje" }));
+    expect(day().getByText(/Dia livre/)).toBeInTheDocument();
+
+    renderPage(`/tasks?dia=${tomorrow}`);
+    expect(screen.getByRole("checkbox", { name: /Banho/ })).toBeDisabled();
+  });
+
+  it("não tem mais a barra fixa e sugere ideias que levam ao agendamento", async () => {
+    renderPage("/tasks?pet=Mia");
+    const ideas = within(await screen.findByRole("region", { name: "Ideias para fazer com Mia" }));
+
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(ideas.getByRole("link", { name: /Brincar de varinha/ })).toHaveAttribute(
+      "href",
+      "/tasks/nova?atividade=varinha&pet=Mia",
+    );
+  });
+});
+
+describe("lembretes", () => {
+  const task = { id: "c", label: "Passeio", petName: "Thor", time: "12:00", date: "2026-12-14", repeat: "weekly", doneDates: [] };
+
+  it("cria o arquivo de agenda com alarme na hora marcada", () => {
+    const ics = icsFor(task, "2026-12-14");
+    expect(ics).toContain("DTSTART:20261214T120000");
+    expect(ics).toContain("RRULE:FREQ=WEEKLY");
+    expect(ics).toContain("TRIGGER:PT0M");
+  });
+
+  it("repete no mesmo dia da semana", () => {
+    expect(occursOn(task, "2026-12-21")).toBe(true);
+    expect(occursOn(task, "2026-12-22")).toBe(false);
+    expect(occursOn(task, "2026-12-07")).toBe(false);
+  });
+
+  it("sem telefone, deixa a pessoa escolher o contato no WhatsApp", () => {
+    expect(whatsappUrl(task, "2026-12-14", "")).toContain("https://wa.me/?text=");
   });
 });
