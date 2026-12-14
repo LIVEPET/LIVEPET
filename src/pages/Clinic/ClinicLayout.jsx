@@ -1,9 +1,10 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BedDouble, CalendarDays, LayoutDashboard, LogOut, Menu, PawPrint, Stethoscope, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import Logo from "@/components/Logo";
+import PageBoundary from "@/components/PageBoundary";
 import { useClinic } from "@/contexts/ClinicContext";
 import { clinicService } from "@/services/api";
 
@@ -49,6 +50,7 @@ const NavItems = ({ onNavigate }) => (
 
 const ClinicShell = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { profile } = useClinic();
   const initials = getInitials(profile.name);
 
@@ -137,7 +139,9 @@ const ClinicShell = () => {
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
           <div className="mx-auto w-full max-w-6xl">
-            <Outlet />
+            <PageBoundary resetKey={pathname}>
+              <Outlet />
+            </PageBoundary>
           </div>
         </main>
       </div>

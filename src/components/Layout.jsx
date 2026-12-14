@@ -3,6 +3,7 @@ import Header from "./Header";
 import BottomNav from "./BottomNav";
 import Footer from "./Footer";
 import ScrollToTop from "./ScrollToTop";
+import PageBoundary from "./PageBoundary";
 
 const Layout = () => {
   const { pathname } = useLocation();
@@ -14,7 +15,9 @@ const Layout = () => {
       <Header />
       <BottomNav />
       <main className="flex-1">
-        <Outlet />
+        <PageBoundary resetKey={pathname}>
+          <Outlet />
+        </PageBoundary>
       </main>
       {!hideFooter && <Footer />}
     </div>

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import HistoryRedirect from "./components/saude/HistoryRedirect";
@@ -7,75 +8,57 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
-import Index from "./pages/Index";
-import Login from "./pages/Login";
-import Pets from "./pages/Pets";
-import PedigreeRoute from "./pages/PedigreeRoute";
-import Tasks from "./pages/Tasks";
-import NewTask from "./pages/NewTask";
-import Partnerships from "./pages/Partnerships";
-import PetRegister from "./pages/PetRegister";
-import MatchPet from "./pages/MatchPet";
-import PuppiesMarketplace from "./pages/PuppiesMarketplace";
-import PetHealth from "./pages/PetHealth";
-import PetCard from "./pages/PetCard";
-import Profile from "./pages/Profile";
-import EditProfile from "./pages/EditProfile";
-import NotFound from "./pages/NotFound";
-
-import ClinicLogin from "./pages/Clinic/ClinicLogin";
-import ClinicLayout from "./pages/Clinic/ClinicLayout";
-import ClinicDashboard from "./pages/Clinic/ClinicDashboard";
-import ClinicPatients from "./pages/Clinic/ClinicPatients";
-import ClinicProfile from "./pages/Clinic/ClinicProfile";
-import ClinicSchedule from "./pages/Clinic/ClinicSchedule";
-import ClinicNewAppointment from "./pages/Clinic/ClinicNewAppointment";
-import ClinicEditAppointment from "./pages/Clinic/ClinicEditAppointment";
-import ClinicConsultation from "./pages/Clinic/ClinicConsultation";
-import ClinicDocumentsPage from "./pages/Clinic/ClinicDocumentsPage";
-import ClinicPrescriptionPage from "./pages/Clinic/ClinicPrescriptionPage";
-import ClinicReceiptPage from "./pages/Clinic/ClinicReceiptPage";
-import ClinicInpatient from "./pages/Clinic/ClinicInpatient";
-import ClinicInpatientAdmitPage from "./pages/Clinic/ClinicInpatientAdmitPage";
-import ClinicInpatientBedPage from "./pages/Clinic/ClinicInpatientBedPage";
-import ClinicInpatientDischargePage from "./pages/Clinic/ClinicInpatientDischargePage";
-import ClinicEditPatient from "./pages/Clinic/ClinicEditPatient";
 import ProtectedClinicRoute from "./components/ProtectedClinicRoute";
-import { ClinicProvider } from "@/contexts/ClinicContext";
-import { ClinicAuthProvider } from "@/contexts/ClinicAuthProvider";
+import PageBoundary from "./components/PageBoundary";
+import Index from "./pages/Index";
+import { authService } from "@/services/api";
+import {
+  Login, Pets, PetRegister, PedigreeRoute, Tasks, NewTask, Partnerships, MatchPet,
+  PuppiesMarketplace, PetHealth, PetCard, Profile, EditProfile, NotFound,
+  ClinicRoot, ClinicLogin, ClinicLayout, ClinicDashboard, ClinicPatients, ClinicProfile,
+  ClinicSchedule, ClinicNewAppointment, ClinicEditAppointment, ClinicConsultation,
+  ClinicDocumentsPage, ClinicPrescriptionPage, ClinicReceiptPage, ClinicInpatient,
+  ClinicInpatientAdmitPage, ClinicInpatientBedPage, ClinicInpatientDischargePage,
+  ClinicEditPatient, preloadCommonPages,
+} from "./routes/pages";
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  useEffect(() => preloadCommonPages(authService.isAuthenticated()), []);
+
+  return (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-      <ClinicAuthProvider><ClinicProvider>
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <PageBoundary>
           <Routes>
             <Route path="/login" element={<Login />} />
 
-          <Route path="/clinica/entrar" element={<ClinicLogin />} />
-          <Route element={<ProtectedClinicRoute />}>
-            <Route path="/clinica" element={<ClinicLayout />}>
-              <Route index element={<ClinicDashboard />} />
-              <Route path="agenda" element={<ClinicSchedule />} />
-              <Route path="agenda/novo" element={<ClinicNewAppointment />} />
-              <Route path="agenda/editar/:id" element={<ClinicEditAppointment />} />
-              <Route path="atendimento/:id" element={<ClinicConsultation />} />
-              <Route path="documentos/:id" element={<ClinicDocumentsPage />} />
-              <Route path="prescricao/:id" element={<ClinicPrescriptionPage />} />
-              <Route path="recibo/:id" element={<ClinicReceiptPage />} />
-              <Route path="internacao" element={<ClinicInpatient />} />
-              <Route path="internacao/admitir/:bedId" element={<ClinicInpatientAdmitPage />} />
-              <Route path="internacao/admitir" element={<ClinicInpatientAdmitPage />} />
-              <Route path="internacao/leito/:bedId" element={<ClinicInpatientBedPage />} />
-              <Route path="internacao/alta/:bedId" element={<ClinicInpatientDischargePage />} />
-              <Route path="pacientes" element={<ClinicPatients />} />
-              <Route path="pacientes/:id/editar" element={<ClinicEditPatient />} />
-              <Route path="perfil" element={<ClinicProfile />} />
-              <Route path="*" element={<NotFound />} />
+          <Route element={<ClinicRoot />}>
+            <Route path="/clinica/entrar" element={<ClinicLogin />} />
+            <Route element={<ProtectedClinicRoute />}>
+              <Route path="/clinica" element={<ClinicLayout />}>
+                <Route index element={<ClinicDashboard />} />
+                <Route path="agenda" element={<ClinicSchedule />} />
+                <Route path="agenda/novo" element={<ClinicNewAppointment />} />
+                <Route path="agenda/editar/:id" element={<ClinicEditAppointment />} />
+                <Route path="atendimento/:id" element={<ClinicConsultation />} />
+                <Route path="documentos/:id" element={<ClinicDocumentsPage />} />
+                <Route path="prescricao/:id" element={<ClinicPrescriptionPage />} />
+                <Route path="recibo/:id" element={<ClinicReceiptPage />} />
+                <Route path="internacao" element={<ClinicInpatient />} />
+                <Route path="internacao/admitir/:bedId" element={<ClinicInpatientAdmitPage />} />
+                <Route path="internacao/admitir" element={<ClinicInpatientAdmitPage />} />
+                <Route path="internacao/leito/:bedId" element={<ClinicInpatientBedPage />} />
+                <Route path="internacao/alta/:bedId" element={<ClinicInpatientDischargePage />} />
+                <Route path="pacientes" element={<ClinicPatients />} />
+                <Route path="pacientes/:id/editar" element={<ClinicEditPatient />} />
+                <Route path="perfil" element={<ClinicProfile />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
             </Route>
           </Route>
 
@@ -107,10 +90,11 @@ const App = () => (
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
+          </PageBoundary>
       </BrowserRouter>
-      </ClinicProvider></ClinicAuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;
