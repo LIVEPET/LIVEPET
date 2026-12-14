@@ -4,6 +4,7 @@
 -- ==============================================================================
 
 -- Remove tabelas antigas vazias caso existam
+DROP TABLE IF EXISTS public.password_reset_codes CASCADE;
 DROP TABLE IF EXISTS public.pedigree CASCADE;
 DROP TABLE IF EXISTS public.historico_medico CASCADE;
 DROP TABLE IF EXISTS public.vacinas CASCADE;
@@ -277,6 +278,19 @@ CREATE TABLE public.testimonials (
     criado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_testimonials_user UNIQUE (user_id)
 );
+
+-- 14. Códigos do "Esqueci minha senha" (só o hash do código é guardado)
+CREATE TABLE public.password_reset_codes (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    codigo_hash VARCHAR(64) NOT NULL,
+    expira_em TIMESTAMPTZ NOT NULL,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    usado_em TIMESTAMPTZ,
+    criado_em TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX idx_password_reset_codes_user ON public.password_reset_codes(user_id);
 
 -- Comentários de documentação
 COMMENT ON TABLE public.users IS 'Tabela de tutores e usuários do sistema LivePet';

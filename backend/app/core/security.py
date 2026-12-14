@@ -107,4 +107,7 @@ public_qr_rate_limiter = InMemoryRateLimiter(max_requests=60, window_seconds=60)
 # Limites por conta, independentes do IP de origem
 login_account_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=900)
 password_change_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=900)
+# Esqueci minha senha: pedidos de código e tentativas, por IP
+forgot_password_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=600)
+reset_password_limiter = InMemoryRateLimiter(max_requests=15, window_seconds=600)
 

@@ -96,6 +96,28 @@ class Token(BaseModel):
     user: UserResponse
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Pedido de código para criar uma nova senha."""
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    """Nova senha, confirmada pelo código enviado por e-mail."""
+    email: EmailStr
+    codigo: str = Field(..., pattern=r"^\d{6}$", description="Código de 6 dígitos")
+    senha: str = Field(..., min_length=6, max_length=100)
+
+    @field_validator("senha")
+    def validate_new_password_strength(cls, v: str) -> str:
+        if not re.search(r"[A-Za-z]", v) or not re.search(r"\d", v):
+            raise ValueError("A senha deve conter ao menos uma letra e um número para segurança.")
+        return v
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
 class LoginRequest(BaseModel):
     """Schema para login via JSON."""
     email: EmailStr

@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import Base, engine
-from app.api.routers import health, auth, pets, lineages, marketplace, clinicas, stats, testimonials
+from app.api.routers import health, auth, pets, lineages, marketplace, clinicas, stats, testimonials, password_reset
 import app.models  # noqa: F401
 
 
@@ -98,6 +98,7 @@ async def add_deploy_and_cache_headers(request, call_next):
 app.include_router(health.router)
 app.include_router(stats.router, prefix=settings.API_V1_STR)
 app.include_router(auth.router, prefix=settings.API_V1_STR)
+app.include_router(password_reset.router, prefix=settings.API_V1_STR)
 app.include_router(pets.router, prefix=settings.API_V1_STR)
 app.include_router(lineages.router, prefix=settings.API_V1_STR)
 app.include_router(marketplace.router, prefix=settings.API_V1_STR)
@@ -106,6 +107,7 @@ app.include_router(clinicas.router, prefix=f"{settings.API_V1_STR}/clinicas")
 
 # Disponibiliza também sem o prefixo /api/v1 para flexibilidade
 app.include_router(auth.router)
+app.include_router(password_reset.router)
 app.include_router(pets.router)
 app.include_router(lineages.router)
 app.include_router(marketplace.router)

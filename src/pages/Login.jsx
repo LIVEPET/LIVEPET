@@ -23,6 +23,8 @@ import Logo from "@/components/Logo";
 import loginDesktop from "@/assets/login-tutores-desktop.webp";
 import loginMobile from "@/assets/login-tutores-mobile.webp";
 import { authService } from "@/services/api";
+import ForgotPassword from "@/components/auth/ForgotPassword";
+import { FieldError, iconClass, inputClass, linkClass, submitClass } from "@/components/auth/fields";
 
 // O login com Google ainda não existe na API. O botão só aparece quando
 // VITE_GOOGLE_LOGIN="true" estiver configurado, para não exibir algo que
@@ -34,19 +36,6 @@ const BENEFITS = [
   { icon: Syringe, title: "Vacinas", text: "As vacinas do pet, bem organizadas" },
   { icon: Network, title: "Pedigree", text: "A origem do seu pet registrada" },
 ];
-
-const inputClass =
-  "h-12 rounded-xl border-input bg-background/70 pl-11 text-base transition-[border-color,box-shadow,background-color] duration-200 hover:border-primary/40 focus-visible:border-primary focus-visible:bg-card focus-visible:ring-4 focus-visible:ring-primary/15 focus-visible:ring-offset-0 aria-[invalid=true]:border-destructive md:text-base";
-
-const iconClass =
-  "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors peer-focus-visible:text-primary";
-
-const FieldError = ({ id, message }) =>
-  message ? (
-    <p id={id} className="text-sm font-medium text-destructive">
-      {message}
-    </p>
-  ) : null;
 
 const credSchema = z.object({
   email: z.string().trim().email("E-mail inválido").max(255),
@@ -74,6 +63,9 @@ const Login = () => {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [errors, setErrors] = useState({});
+  const [forgot, setForgot] = useState(false);
+  // E-mail já usado em outra conta: mostra o atalho para recuperar a senha.
+  const [emailTaken, setEmailTaken] = useState(false);
 
   const clearError = (field) =>
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -81,6 +73,7 @@ const Login = () => {
   const changeTab = (next) => {
     setTab(next);
     setErrors({});
+    setEmailTaken(false);
   };
 
   // O erro aparece embaixo do campo e também no aviso flutuante.
@@ -135,10 +128,35 @@ const Login = () => {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro";
+      if (tab === "signup" && /já existe/i.test(msg)) {
+        setEmailTaken(true);
+        setErrors({ email: "Este e-mail já tem cadastro." });
+      }
       toast.error("Não foi possível continuar", { description: msg });
     } finally {
       setLoading(false);
     }
+  };
+
+  // Depois de criar a nova senha, entra direto na conta.
+  const handlePasswordReset = async ({ email: resetEmail, senha }) => {
+    try {
+      await authService.login({ email: resetEmail, senha });
+      toast.success("Senha alterada. Bem-vindo de volta!");
+      navigate(destino, { replace: true });
+    } catch {
+      toast.success("Senha alterada. Entre com a nova senha.");
+      setEmail(resetEmail.trim());
+      setPassword("");
+      changeTab("login");
+      setForgot(false);
+    }
+  };
+
+  const openForgot = () => {
+    changeTab("login");
+    setPassword("");
+    setForgot(true);
   };
 
   const handleGoogle = () => {
@@ -227,219 +245,246 @@ const Login = () => {
 
         <div className="relative flex flex-1 items-center justify-center lg:py-3">
           <div className="w-full max-w-[440px] motion-safe:animate-fade-up sm:rounded-[1.75rem] sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-card [@media(max-height:760px)]:sm:py-6">
-            {/* Abas: a pílula branca desliza até a aba escolhida */}
-            <div className="relative grid grid-cols-2 rounded-2xl bg-muted p-1">
-              <span
-                aria-hidden="true"
-                className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-card shadow-sm ring-1 ring-black/5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+            {forgot ? (
+              <ForgotPassword
+                initialEmail={email}
+                onBack={() => setForgot(false)}
+                onDone={handlePasswordReset}
               />
-              {[
-                { id: "login", label: "Entrar" },
-                { id: "signup", label: "Criar conta" },
-              ].map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={tab === id}
-                  onClick={() => changeTab(id)}
-                  className={`relative min-h-[44px] rounded-xl px-4 text-sm font-semibold transition-[color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            ) : (
+              <>
+              {/* Abas: a pílula branca desliza até a aba escolhida */}
+              <div className="relative grid grid-cols-2 rounded-2xl bg-muted p-1">
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-card shadow-sm ring-1 ring-black/5 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out ${tab === "signup" ? "translate-x-full" : "translate-x-0"}`}
+                />
+                {[
+                  { id: "login", label: "Entrar" },
+                  { id: "signup", label: "Criar conta" },
+                ].map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={tab === id}
+                    onClick={() => changeTab(id)}
+                    className={`relative min-h-[44px] rounded-xl px-4 text-sm font-semibold transition-[color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.98] ${tab === id ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-            <div className="mt-5">
-              <h2 className="font-display text-2xl font-bold leading-tight text-foreground sm:text-[1.75rem]">
-                {tab === "login" ? "Bem-vindo de volta!" : "Vamos começar?"}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {tab === "login"
-                  ? "Entre e continue cuidando com carinho."
-                  : "É grátis. Crie sua conta e comece a cuidar."}
-              </p>
-            </div>
+              <div className="mt-5">
+                <h2 className="font-display text-2xl font-bold leading-tight text-foreground sm:text-[1.75rem]">
+                  {tab === "login" ? "Bem-vindo de volta!" : "Vamos começar?"}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {tab === "login"
+                    ? "Entre e continue cuidando com carinho."
+                    : "É grátis. Crie sua conta e comece a cuidar."}
+                </p>
+              </div>
 
-            <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
-              {tab === "signup" && (
+              <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
+                {tab === "signup" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="name" className="text-sm font-semibold text-foreground">
+                      Nome completo
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="name"
+                        type="text"
+                        value={name}
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          clearError("name");
+                        }}
+                        placeholder="Seu nome"
+                        autoComplete="name"
+                        aria-invalid={Boolean(errors.name)}
+                        aria-describedby={errors.name ? "name-error" : undefined}
+                        className={`peer ${inputClass}`}
+                      />
+                      <User aria-hidden="true" className={iconClass} />
+                    </div>
+                    <FieldError id="name-error" message={errors.name} />
+                  </div>
+                )}
+
                 <div className="space-y-1.5">
-                  <Label htmlFor="name" className="text-sm font-semibold text-foreground">
-                    Nome completo
+                  <Label htmlFor="email" className="text-sm font-semibold text-foreground">
+                    E-mail
                   </Label>
                   <div className="relative">
                     <Input
-                      id="name"
-                      type="text"
-                      value={name}
+                      id="email"
+                      type="email"
+                      inputMode="email"
+                      value={email}
                       onChange={(e) => {
-                        setName(e.target.value);
-                        clearError("name");
+                        setEmail(e.target.value);
+                        clearError("email");
+                        setEmailTaken(false);
                       }}
-                      placeholder="Seu nome"
-                      autoComplete="name"
-                      aria-invalid={Boolean(errors.name)}
-                      aria-describedby={errors.name ? "name-error" : undefined}
+                      placeholder="voce@email.com"
+                      autoComplete="email"
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? "email-error" : undefined}
                       className={`peer ${inputClass}`}
                     />
-                    <User aria-hidden="true" className={iconClass} />
+                    <Mail aria-hidden="true" className={iconClass} />
                   </div>
-                  <FieldError id="name-error" message={errors.name} />
+                  <FieldError id="email-error" message={errors.email} />
+                  {emailTaken && (
+                    <p className="text-sm text-muted-foreground">
+                      Cada e-mail tem um só cadastro.{" "}
+                      <button type="button" onClick={openForgot} className={linkClass}>
+                        Criar uma nova senha
+                      </button>
+                    </p>
+                  )}
                 </div>
-              )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="email" className="text-sm font-semibold text-foreground">
-                  E-mail
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="email"
-                    type="email"
-                    inputMode="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      clearError("email");
-                    }}
-                    placeholder="voce@email.com"
-                    autoComplete="email"
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? "email-error" : undefined}
-                    className={`peer ${inputClass}`}
-                  />
-                  <Mail aria-hidden="true" className={iconClass} />
-                </div>
-                <FieldError id="email-error" message={errors.email} />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="password" className="text-sm font-semibold text-foreground">
-                  Senha
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      clearError("password");
-                    }}
-                    onKeyUp={(e) => setCapsLock(Boolean(e.getModifierState?.("CapsLock")))}
-                    onBlur={() => setCapsLock(false)}
-                    placeholder={tab === "login" ? "Digite sua senha" : "Crie uma senha"}
-                    autoComplete={tab === "login" ? "current-password" : "new-password"}
-                    aria-invalid={Boolean(errors.password)}
-                    aria-describedby={errors.password ? "password-error" : undefined}
-                    className={`peer pr-12 ${inputClass}`}
-                  />
-                  <Lock aria-hidden="true" className={iconClass} />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-                <FieldError id="password-error" message={errors.password} />
-                {capsLock && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    A tecla Caps Lock está ligada.
-                  </p>
-                )}
-                {tab === "signup" && !errors.password && (
-                  <p className="text-xs text-muted-foreground">Use pelo menos 6 caracteres.</p>
-                )}
-              </div>
-
-              {tab === "signup" && (
                 <div className="space-y-1.5">
-                  <label className="flex items-start gap-2 text-sm text-muted-foreground">
-                    <Checkbox
-                      id="terms"
-                      className="mt-0.5"
-                      checked={acceptedTerms}
-                      onCheckedChange={(checked) => {
-                        setAcceptedTerms(checked === true);
-                        clearError("terms");
-                      }}
-                    />
-                    <span>
-                      Aceito os{" "}
-                      <a href="#" className="font-medium text-primary">
-                        Termos
-                      </a>{" "}
-                      e a{" "}
-                      <a href="#" className="font-medium text-primary">
-                        Política de Privacidade
-                      </a>
-                      .
-                    </span>
-                  </label>
-                  <FieldError id="terms-error" message={errors.terms} />
-                </div>
-              )}
-
-              <Button
-                type="submit"
-                disabled={loading}
-                aria-busy={loading}
-                className="mt-1 h-[3.25rem] gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin opacity-80 motion-reduce:hidden" />
-                    {tab === "login" ? "Entrando..." : "Criando sua conta..."}
-                  </>
-                ) : tab === "login" ? (
-                  "Entrar na minha conta"
-                ) : (
-                  "Criar conta grátis"
-                )}
-              </Button>
-
-              {GOOGLE_LOGIN_ENABLED && (
-                <>
-                  <div className="relative my-1 flex items-center">
-                    <div className="flex-1 border-t border-border" />
-                    <span className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      ou continue com
-                    </span>
-                    <div className="flex-1 border-t border-border" />
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor="password" className="text-sm font-semibold text-foreground">
+                      Senha
+                    </Label>
+                    {tab === "login" && (
+                      <button type="button" onClick={openForgot} className={`-my-2 py-2 text-sm ${linkClass}`}>
+                        Esqueci minha senha
+                      </button>
+                    )}
                   </div>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        clearError("password");
+                      }}
+                      onKeyUp={(e) => setCapsLock(Boolean(e.getModifierState?.("CapsLock")))}
+                      onBlur={() => setCapsLock(false)}
+                      placeholder={tab === "login" ? "Digite sua senha" : "Crie uma senha"}
+                      autoComplete={tab === "login" ? "current-password" : "new-password"}
+                      aria-invalid={Boolean(errors.password)}
+                      aria-describedby={errors.password ? "password-error" : undefined}
+                      className={`peer pr-12 ${inputClass}`}
+                    />
+                    <Lock aria-hidden="true" className={iconClass} />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <FieldError id="password-error" message={errors.password} />
+                  {capsLock && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      A tecla Caps Lock está ligada.
+                    </p>
+                  )}
+                  {tab === "signup" && !errors.password && (
+                    <p className="text-xs text-muted-foreground">Use pelo menos 6 caracteres, com letra e número.</p>
+                  )}
+                </div>
 
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleGoogle}
-                    disabled={loading}
-                    className="h-12 rounded-2xl border-border bg-background font-medium hover:bg-muted"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                {tab === "signup" && (
+                  <div className="space-y-1.5">
+                    <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                      <Checkbox
+                        id="terms"
+                        className="mt-0.5"
+                        checked={acceptedTerms}
+                        onCheckedChange={(checked) => {
+                          setAcceptedTerms(checked === true);
+                          clearError("terms");
+                        }}
                       />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                      />
-                    </svg>
-                    Entrar com Google
-                  </Button>
-                </>
-              )}
-            </form>
+                      <span>
+                        Aceito os{" "}
+                        <a href="#" className="font-medium text-primary">
+                          Termos
+                        </a>{" "}
+                        e a{" "}
+                        <a href="#" className="font-medium text-primary">
+                          Política de Privacidade
+                        </a>
+                        .
+                      </span>
+                    </label>
+                    <FieldError id="terms-error" message={errors.terms} />
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  aria-busy={loading}
+                  className={submitClass}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin opacity-80 motion-reduce:hidden" />
+                      {tab === "login" ? "Entrando..." : "Criando sua conta..."}
+                    </>
+                  ) : tab === "login" ? (
+                    "Entrar na minha conta"
+                  ) : (
+                    "Criar conta grátis"
+                  )}
+                </Button>
+
+                {GOOGLE_LOGIN_ENABLED && (
+                  <>
+                    <div className="relative my-1 flex items-center">
+                      <div className="flex-1 border-t border-border" />
+                      <span className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        ou continue com
+                      </span>
+                      <div className="flex-1 border-t border-border" />
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleGoogle}
+                      disabled={loading}
+                      className="h-12 rounded-2xl border-border bg-background font-medium hover:bg-muted"
+                    >
+                      <svg className="h-4 w-4" viewBox="0 0 24 24">
+                        <path
+                          fill="#4285F4"
+                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                        />
+                      </svg>
+                      Entrar com Google
+                    </Button>
+                  </>
+                )}
+              </form>
+
+              </>
+            )}
 
             <Link
               to="/clinica/entrar"
