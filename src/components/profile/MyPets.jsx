@@ -18,7 +18,7 @@ const situacaoDasVacinas = (pet) => {
   }
   return pet.vaccines?.length
     ? { Icone: CheckCircle2, cor: "bg-primary-soft text-primary", texto: "Nenhum reforço atrasado ou perto de vencer" }
-    : { Icone: Info, cor: "bg-muted text-muted-foreground", texto: "Nenhuma vacina anotada" };
+    : { Icone: Info, cor: "bg-muted text-muted-foreground", texto: "Nenhuma vacina registrada" };
 };
 
 const AcaoDoPet = ({ to, nome, rotulo, Icone }) => (
@@ -108,7 +108,7 @@ const MyPets = ({ pets, error, onRetry }) => (
           <PawPrint className="mx-auto h-10 w-10 text-primary" aria-hidden="true" />
           <p className="mt-3 font-display text-lg font-bold text-foreground">Você ainda não cadastrou um pet</p>
           <p className="mx-auto mt-1 max-w-sm text-base text-muted-foreground">
-            Cadastre para anotar as vacinas e gerar o cartão com QR Code.
+            Cadastre para acompanhar as vacinas e gerar o cartão com QR Code.
           </p>
           <Button asChild className="mt-5 h-12 rounded-full px-6 text-base font-bold">
             <Link to="/pets/novo">

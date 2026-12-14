@@ -16,7 +16,6 @@ const petValido = {
   gender: "Macho",
   age: "",
   tutorPhone: "(62) 91234-5678",
-  allergies: "",
   weight: "",
   status: "Ativo",
 };
@@ -62,13 +61,8 @@ describe("petSchema", () => {
   });
 
   it("deixa os campos opcionais em branco", () => {
-    const r = petSchema.safeParse({ ...petValido, breed: "", microchip: "", allergies: "" });
+    const r = petSchema.safeParse({ ...petValido, breed: "", microchip: "" });
     expect(r.success).toBe(true);
   });
 
-  it("limita a alergia a 500 caracteres", () => {
-    expect(erroDoCampo({ ...petValido, allergies: "a".repeat(501) }, "allergies")).toBe(
-      "Máximo de 500 caracteres",
-    );
-  });
 });

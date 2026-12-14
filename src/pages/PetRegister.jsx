@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Phone,
   Calendar,
-  Stethoscope,
   Cpu,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +22,6 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import {
   Select,
@@ -62,7 +60,6 @@ export const petSchema = z.object({
     .refine((v) => [10, 11].includes(v.replace(/\D/g, "").length), {
       message: "Telefone inválido. Use DDD + número, ex.: (62) 91234-5678",
     }),
-  allergies: z.string().trim().max(500, "Máximo de 500 caracteres").optional().or(z.literal("")),
   weight: z
     .string()
     .trim()
@@ -114,7 +111,6 @@ const PetRegister = () => {
     gender: "",
     weight: "",
     tutorPhone: "",
-    allergies: "",
   });
   const [errors, setErrors] = useState({});
   // O que já está gravado, para trocar só o que mudou
@@ -143,7 +139,6 @@ const PetRegister = () => {
           gender: pet.sexo || "Macho",
           weight: pet.peso ? String(pet.peso) : "",
           tutorPhone: extras.phone ? formatPhone(extras.phone) : prev.tutorPhone,
-          allergies: extras.allergies,
         }));
         if (pet.foto_url) {
           setPhotoPreview(pet.foto_url);
@@ -243,7 +238,6 @@ const PetRegister = () => {
       gender: "",
       weight: "",
       tutorPhone: "",
-      allergies: "",
     });
     setPhotoFile(null);
     setPhotoPreview("");
@@ -309,7 +303,7 @@ const PetRegister = () => {
         : await petsService.create(payload);
       const failed = await savePetExtras(
         isEditing ? editId : saved?.id,
-        { phone: parsed.data.tutorPhone, allergies: parsed.data.allergies || "" },
+        { phone: parsed.data.tutorPhone },
         savedExtras.current,
       );
 
@@ -564,29 +558,6 @@ const PetRegister = () => {
                     placeholder="(62) 91234-5678"
                     inputMode="tel"
                     maxLength={15}
-                  />
-                  <p className="text-xs text-muted-foreground">Aparece para quem escanear o QR Code do pet.</p>
-                </Field>
-              </div>
-            </Card>
-
-            <Card className="border-border/60 p-6 shadow-card sm:p-8">
-              <SectionTitle icon={Stethoscope} title="Saúde e cuidados" />
-              <div className="mt-4">
-                <Field
-                  id="pet-alergias"
-                  label="Alergias / Cuidados médicos"
-                  counter={`${(form.allergies || "").length}/500`}
-                  error={errors.allergies}
-                  icon={Stethoscope}
-                >
-                  <Textarea
-                    id="pet-alergias"
-                    value={form.allergies}
-                    onChange={(e) => setForm({ ...form, allergies: e.target.value.slice(0, 500) })}
-                    placeholder="Ex.: alérgico a frango, toma medicação diária, evitar ração X..."
-                    rows={4}
-                    maxLength={500}
                   />
                   <p className="text-xs text-muted-foreground">Aparece para quem escanear o QR Code do pet.</p>
                 </Field>

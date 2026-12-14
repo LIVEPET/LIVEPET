@@ -19,8 +19,8 @@ from app.schemas.pet import (
     PetResponse,
     PetUpdate,
 )
-from app.schemas.vaccine import VaccineCreate, VaccineResponse
-from app.schemas.medical_record import MedicalRecordCreate, MedicalRecordResponse
+from app.schemas.vaccine import VaccineResponse
+from app.schemas.medical_record import MedicalRecordResponse
 from app.schemas.care_contact import CareContactCreate, CareContactResponse
 from app.schemas.clinic_link import ClinicPetLinkAction, ClinicPetLinkResponse
 
@@ -484,46 +484,28 @@ def get_pet_qrcode_data(
 
 
 # ==========================================
-# Endpoints de Vacinas (Issue #19)
+# Dados de saúde: o tutor só consulta
 # ==========================================
+# Vacina e prontuário só nascem na área da clínica (app/api/routers/clinicas.py).
+# Não recrie aqui rotas em que o tutor grave ou apague dados veterinários.
 
-
-@router.post(
-    "/pets/{pet_id}/vaccines",
-    response_model=VaccineResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Cadastrar uma nova vacina para o pet",
+SOMENTE_VETERINARIO = (
+    "Somente o veterinário pode registrar ou apagar dados de saúde. "
+    "Peça à clínica que atende o seu pet."
 )
-def create_pet_vaccine(
-    pet_id: int,
-    vaccine_in: VaccineCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    pet = db.query(Pet).filter(Pet.id == pet_id).first()
-    if not pet:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pet não encontrado.",
-        )
-    if pet.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso não autorizado: este animal pertence a outro tutor.",
-        )
 
-    vaccine = Vaccine(
-        pet_id=pet.id,
-        nome=vaccine_in.nome,
-        data_aplicacao=vaccine_in.data_aplicacao,
-        proxima_dose=vaccine_in.proxima_dose,
-        lote=vaccine_in.lote,
-        veterinario=vaccine_in.veterinario,
-    )
-    db.add(vaccine)
-    db.commit()
-    db.refresh(vaccine)
-    return vaccine
+
+@router.post("/pets/{pet_id}/vaccines", status_code=status.HTTP_403_FORBIDDEN, summary="Recusado: só o veterinário registra vacina")
+@router.delete("/pets/{pet_id}/vaccines/{vaccine_id}", status_code=status.HTTP_403_FORBIDDEN, summary="Recusado: só o veterinário altera vacina")
+@router.post("/pets/{pet_id}/medical-records", status_code=status.HTTP_403_FORBIDDEN, summary="Recusado: só o veterinário registra prontuário")
+@router.delete("/pets/{pet_id}/medical-records/{record_id}", status_code=status.HTTP_403_FORBIDDEN, summary="Recusado: só o veterinário altera prontuário")
+def recusar_dado_veterinario_do_tutor(current_user: User = Depends(get_current_user)):
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SOMENTE_VETERINARIO)
+
+
+# ==========================================
+# Endpoints de Vacinas (Issue #19): leitura
+# ==========================================
 
 
 @router.get(
@@ -556,87 +538,9 @@ def list_pet_vaccines(
     )
 
 
-@router.delete(
-    "/pets/{pet_id}/vaccines/{vaccine_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Excluir uma vacina do pet",
-)
-def delete_pet_vaccine(
-    pet_id: int,
-    vaccine_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    pet = db.query(Pet).filter(Pet.id == pet_id).first()
-    if not pet:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pet não encontrado.",
-        )
-    if pet.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso não autorizado.",
-        )
-
-    vaccine = (
-        db.query(Vaccine)
-        .filter(Vaccine.id == vaccine_id, Vaccine.pet_id == pet_id)
-        .first()
-    )
-    if not vaccine:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Vacina não encontrada.",
-        )
-
-    db.delete(vaccine)
-    db.commit()
-    return None
-
-
 # ==========================================
-# Endpoints de Prontuário Médico (Issue #19)
+# Endpoints de Prontuário Médico (Issue #19): leitura
 # ==========================================
-
-
-@router.post(
-    "/pets/{pet_id}/medical-records",
-    response_model=MedicalRecordResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Registrar consulta, exame ou peso no prontuário do pet",
-)
-def create_pet_medical_record(
-    pet_id: int,
-    record_in: MedicalRecordCreate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    pet = db.query(Pet).filter(Pet.id == pet_id).first()
-    if not pet:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pet não encontrado.",
-        )
-    if pet.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso não autorizado: este animal pertence a outro tutor.",
-        )
-
-    record = MedicalRecord(
-        pet_id=pet.id,
-        tipo=record_in.tipo,
-        descricao=record_in.descricao,
-        peso_registrado=record_in.peso_registrado,
-    )
-    if record_in.data_registro:
-        record.data_registro = record_in.data_registro
-
-    db.add(record)
-    db.commit()
-    db.refresh(record)
-    return record
 
 
 @router.get(
@@ -667,45 +571,6 @@ def list_pet_medical_records(
         .order_by(MedicalRecord.data_registro.desc())
         .all()
     )
-
-
-@router.delete(
-    "/pets/{pet_id}/medical-records/{record_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Excluir um prontuário médico do pet",
-)
-def delete_pet_medical_record(
-    pet_id: int,
-    record_id: int,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    pet = db.query(Pet).filter(Pet.id == pet_id).first()
-    if not pet:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pet não encontrado.",
-        )
-    if pet.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Acesso não autorizado.",
-        )
-
-    record = (
-        db.query(MedicalRecord)
-        .filter(MedicalRecord.id == record_id, MedicalRecord.pet_id == pet_id)
-        .first()
-    )
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Registro médico não encontrado.",
-        )
-
-    db.delete(record)
-    db.commit()
-    return None
 
 
 @router.post(

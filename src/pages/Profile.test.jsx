@@ -221,7 +221,7 @@ describe("<Profile />", () => {
     expect(await screen.findByText("Reforço da V10: faltam 12 dias")).toBeInTheDocument();
     expect(screen.getByText("Reforço da Antirrábica: venceu há 35 dias")).toBeInTheDocument();
     expect(screen.getByText("Nenhum reforço atrasado ou perto de vencer")).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma vacina anotada")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma vacina registrada")).toBeInTheDocument();
   });
 
   it("não inventa apelido nem texto sobre o tutor", async () => {

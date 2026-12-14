@@ -8,7 +8,7 @@ import { memberTotals, vaccineAlerts } from "./memberSummary";
 
 const STEPS = [
   { to: "/pets/novo", title: "Cadastre seu pet", text: "Nome, raça, nascimento e foto." },
-  { to: "/saude", title: "Anote as vacinas", text: "Guarde a data de cada reforço." },
+  { to: "/saude", title: "Veja as vacinas", text: "Acompanhe os lembretes de reforço." },
   { to: "/cartao", title: "Faça o Cartão Animal", text: "QR Code para o caso de ele se perder." },
 ];
 
@@ -114,7 +114,7 @@ const Vaccines = ({ pets }) => {
           </span>
           <span className="flex-1 text-[15px] font-semibold text-foreground">
             {semVacina
-              ? "Nenhuma vacina anotada ainda."
+              ? "Nenhuma vacina registrada ainda."
               : "Nenhum reforço atrasado ou perto de vencer."}
           </span>
           <Arrow />
@@ -129,7 +129,7 @@ const MemberPanel = ({ user, pets, error, onRetry }) => {
   const totals = pets && memberTotals(pets);
   const cards = [
     { label: "Pets", value: totals?.pets },
-    { label: "Vacinas anotadas", value: totals?.vacinas },
+    { label: "Vacinas registradas", value: totals?.vacinas },
     { label: "Com linhagem", value: totals?.linhagens },
   ];
 

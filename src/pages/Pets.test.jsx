@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Pets from "./Pets";
 import { getStoredUser, petsService } from "@/services/api";
@@ -11,7 +11,6 @@ vi.mock("@/services/api", () => ({
     list: vi.fn(),
     listClinicLinkRequests: vi.fn(),
     respondClinicLinkRequest: vi.fn(),
-    addVaccine: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   },
@@ -41,11 +40,14 @@ const MIA = {
   vaccines: [{ nome: "Antirrábica", data_aplicacao: dia(-400), proxima_dose: dia(-20) }],
 };
 
+const Endereco = () => <output data-testid="endereco">{useLocation().pathname + useLocation().search}</output>;
+
 const renderizar = async (rota = "/pets", pets = [THOR, MIA]) => {
   petsService.list.mockResolvedValue(pets);
   render(
     <MemoryRouter initialEntries={[rota]}>
       <Pets />
+      <Endereco />
     </MemoryRouter>,
   );
   await waitFor(() => expect(screen.queryByText(/Carregando seus pets/)).not.toBeInTheDocument());
@@ -72,18 +74,29 @@ describe("Pets", () => {
     expect(nav.getByRole("link", { name: /Cartão digital/ })).toHaveAttribute("href", "/cartao?id=1");
     expect(nav.getByRole("link", { name: /Pedigree Declarado pelo tutor/ })).toHaveAttribute("href", "/pedigree?petId=1");
     expect(nav.getByRole("link", { name: /Tarefas/ })).toHaveAttribute("href", "/tasks");
-    expect(nav.getByRole("button", { name: /Vacinas Em dia/ })).toBeInTheDocument();
+    expect(nav.queryByText("Vacinas")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lembrete:/)).not.toBeInTheDocument();
   });
 
-  it("um toque no outro pet troca o quadro e mostra a vacina atrasada", async () => {
+  it("um toque no outro pet troca o quadro e mostra o lembrete, sem nada para preencher", async () => {
     const user = userEvent.setup();
     await renderizar();
 
     await user.click(screen.getByRole("button", { name: /^Mia/ }));
 
     expect(screen.getByRole("button", { name: /^Mia/ })).toHaveAttribute("aria-pressed", "true");
-    await user.click(destinos("Mia").getByRole("button", { name: /Antirrábica atrasada há 20 dias/ }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Marcar como aplicada");
+    expect(screen.getByRole("link", { name: /Lembrete: Antirrábica atrasada há 20 dias/ })).toHaveAttribute("href", "/saude?petId=2");
+    expect(screen.queryByText("Marcar como aplicada")).not.toBeInTheDocument();
+  });
+
+  it("o aviso de todos os pets leva à Saúde, só para consulta", async () => {
+    const user = userEvent.setup();
+    await renderizar();
+
+    await user.click(screen.getByRole("button", { name: /Ver avisos de vacina/ }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Mia/ }));
+
+    expect(screen.getByTestId("endereco")).toHaveTextContent("/saude?petId=2");
   });
 
   it("volta no pet que está no endereço", async () => {
@@ -91,12 +104,10 @@ describe("Pets", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Mia" })).toBeInTheDocument();
   });
 
-  it("pet sem vacina leva direto para anotar", async () => {
+  it("pet sem vacina não convida o tutor a anotar", async () => {
     await renderizar("/pets", [{ id: 3, nome: "Bento", especie: "Cachorro" }]);
-    expect(destinos("Bento").getByRole("link", { name: /Vacinas Nenhuma anotada/ })).toHaveAttribute(
-      "href",
-      "/saude/vacinas/nova?petId=3",
-    );
+    expect(destinos("Bento").queryByText(/Vacina/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /vacina/i })).not.toBeInTheDocument();
   });
 
   it("favorito vai para o começo da fila e continua escolhido", async () => {
@@ -110,7 +121,7 @@ describe("Pets", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Mia" })).toBeInTheDocument();
   });
 
-  it("editar, trocar foto, cartão de vacinas e excluir ficam no menu ⋯", async () => {
+  it("editar, trocar foto e excluir ficam no menu ⋯", async () => {
     const user = userEvent.setup();
     petsService.delete.mockResolvedValue({});
     await renderizar();
@@ -118,7 +129,7 @@ describe("Pets", () => {
     await user.click(screen.getByRole("button", { name: "Mais ações de Thor" }));
     expect(screen.getByRole("menuitem", { name: /Editar dados/ })).toHaveAttribute("href", "/pets/novo?id=1");
     expect(screen.getByRole("menuitem", { name: /Trocar foto/ })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Cartão de vacinas/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /vacina/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: /Excluir pet/ }));
     fireEvent.click(screen.getByRole("button", { name: "Excluir pet" }));
 
