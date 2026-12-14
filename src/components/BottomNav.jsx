@@ -35,7 +35,7 @@ const memberTabs = [
   { label: "Início", to: "/", icon: House },
   { label: "Pets", to: "/pets", icon: PawPrint },
   { label: "Saúde", to: "/saude", icon: Syringe },
-  { label: "MatchPet", to: "/matchpet", icon: Heart },
+  { label: "MatchPet", to: "/matchpet", icon: Heart, soon: true },
 ];
 
 const moreItems = [
@@ -54,8 +54,13 @@ const tabClass = (active) =>
     active ? "text-primary" : "text-muted-foreground"
   }`;
 
-const TabContent = ({ icon: Icon, label, active }) => (
+const TabContent = ({ icon: Icon, label, active, soon }) => (
   <>
+    {soon && (
+      <span className="absolute left-1/2 top-0.5 ml-1 whitespace-nowrap rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[9px] font-bold leading-none text-foreground">
+        Em breve
+      </span>
+    )}
     <span
       className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-300 [@media(max-height:500px)]:h-6 ${
         active ? "bg-primary-soft" : ""
@@ -89,12 +94,12 @@ const BottomNav = () => {
       className="bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl lg:hidden"
     >
       <ul className="mx-auto flex max-w-xl">
-        {tabs.map(({ label, to, icon }) => {
+        {tabs.map(({ label, to, icon, soon }) => {
           const active = !moreActive && isActivePath(pathname, to);
           return (
             <li key={to} className="min-w-0 flex-1">
               <Link to={to} aria-current={active ? "page" : undefined} className={tabClass(active)}>
-                <TabContent icon={icon} label={label} active={active} />
+                <TabContent icon={icon} label={label} active={active} soon={soon} />
               </Link>
             </li>
           );

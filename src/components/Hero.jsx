@@ -31,7 +31,7 @@ const Hero = () => {
               <Button
                 asChild
                 size="lg"
-                className="group h-14 w-full rounded-full bg-warm px-8 text-base font-bold text-warm-foreground transition-smooth hover:bg-warm/90 sm:h-16 sm:w-auto sm:px-10 sm:text-lg [@media(max-height:760px)]:lg:h-14"
+                className="shine group h-14 w-full rounded-full px-8 text-base font-bold shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow sm:h-16 sm:w-auto sm:px-10 sm:text-lg [@media(max-height:760px)]:lg:h-14"
               >
                 <Link to="/login?tab=signup">
                   Criar conta grátis

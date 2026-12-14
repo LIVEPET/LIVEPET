@@ -389,7 +389,7 @@ export default function Partnerships() {
                               className="flex-1"
                             >
                               <Button
-                                className="w-full gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-soft transition-smooth font-medium"
+                                className="w-full gap-2 rounded-full shadow-soft transition-smooth font-medium"
                               >
                                 <MessageCircle className="h-4 w-4" />
                                 Chamar no WhatsApp
@@ -593,7 +593,7 @@ export default function Partnerships() {
                     rel="noopener noreferrer"
                     className="w-full sm:w-auto flex-1"
                   >
-                    <Button className="w-full gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white">
+                    <Button className="w-full gap-2 rounded-full">
                       <MessageCircle className="h-4 w-4" />
                       Conversar no WhatsApp
                     </Button>

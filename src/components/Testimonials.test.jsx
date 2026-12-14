@@ -106,16 +106,12 @@ describe("Testimonials", () => {
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
-  it("mostra a mensagem definida quando a API retorna uma lista vazia", async () => {
+  it("esconde a seção quando a API retorna uma lista vazia", async () => {
     listMock.mockResolvedValue([]);
 
-    render(<Testimonials />);
+    const { container } = render(<Testimonials />);
 
-    expect(
-      await screen.findByText(
-        "Ainda não temos depoimentos.",
-      ),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
   it("mostra erro e permite tentar novamente", async () => {

@@ -12,7 +12,8 @@ export const memberNavItems = [
   { label: "Início", to: "/" },
   { label: "Pets", to: "/pets" },
   { label: "Saúde", to: "/saude" },
-  { label: "MatchPet", to: "/matchpet" },
+  // Curtidas e mensagens ainda não existem, por isso o aviso.
+  { label: "MatchPet", to: "/matchpet", soon: true },
   { label: "Vitrine Pet", to: "/vitrine-pet" },
   { label: "Parcerias", to: "/parcerias" },
 ];
