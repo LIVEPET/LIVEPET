@@ -13,6 +13,7 @@ vi.mock("@/services/api", () => ({
     getCurrentUser: vi.fn(),
     updateMe: vi.fn(),
     verifyPassword: vi.fn(),
+    logout: vi.fn(),
   },
   petsService: { list: vi.fn() },
 }));
@@ -54,6 +55,7 @@ const renderizar = (initialEntries = ["/perfil"]) =>
       <Routes>
         <Route path="/perfil" element={<Profile />} />
         <Route path="/perfil/editar" element={<EditProfile />} />
+        <Route path="/login" element={<p>Tela de entrar</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -74,22 +76,22 @@ describe("<Profile />", () => {
     expect(screen.queryByText("Carregando seu perfil...")).not.toBeInTheDocument();
   });
 
-  it("mostra a quantidade e o nome de cada pet", async () => {
+  it("mostra cada pet uma única vez, com um só botão de adicionar", async () => {
     renderizar();
 
-    const aba = await screen.findByRole("tab", { name: /Meus Pets \(2\)/i });
-    expect(aba).toBeInTheDocument();
-
-    const painel = screen.getByRole("tabpanel");
-    expect(within(painel).getByText("Thor")).toBeInTheDocument();
-    expect(within(painel).getByText("Mia")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thor" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mia" })).toBeInTheDocument();
+    expect(screen.getAllByText("Thor")).toHaveLength(1);
+    expect(screen.getByText("Gato · Sem raça definida")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Adicionar pet/i })).toHaveLength(1);
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });
 
   it("mostra o convite quando o tutor não tem pets", async () => {
     petsService.list.mockResolvedValue([]);
     renderizar();
 
-    expect(await screen.findByText("Nenhum pet cadastrado ainda")).toBeInTheDocument();
+    expect(await screen.findByText("Você ainda não cadastrou um pet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Cadastrar primeiro pet/i })).toHaveAttribute(
       "href",
       "/pets/novo",
@@ -105,7 +107,7 @@ describe("<Profile />", () => {
     });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "Yasmim Lima");
@@ -134,12 +136,12 @@ describe("<Profile />", () => {
     renderizar();
 
     expect(await screen.findByText("Não foi possível carregar seus pets")).toBeInTheDocument();
-    expect(screen.queryByText("Nenhum pet cadastrado ainda")).not.toBeInTheDocument();
+    expect(screen.queryByText("Você ainda não cadastrou um pet")).not.toBeInTheDocument();
     expect(screen.getByText("Yasmim Souza")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Tentar de novo/i }));
 
-    expect(await screen.findByRole("tab", { name: /Meus Pets \(2\)/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Thor" })).toBeInTheDocument();
     expect(screen.queryByText("Não foi possível carregar seus pets")).not.toBeInTheDocument();
     expect(petsService.list).toHaveBeenCalledTimes(2);
   });
@@ -168,21 +170,15 @@ describe("<Profile />", () => {
     expect(screen.queryByRole("button", { name: /Compartilhar perfil/i })).not.toBeInTheDocument();
   });
 
-  it("pet com raça e sem linhagem não conta como pedigree", async () => {
-    const user = userEvent.setup();
+  it("pet com raça e sem linhagem não mostra pedigree", async () => {
     renderizar();
 
-    const aba = await screen.findByRole("tab", { name: /Pedigrees/i });
-    expect(aba).not.toHaveTextContent("(1)");
-    expect(aba).toHaveTextContent("(0)");
-
-    await user.click(aba);
-    expect(await screen.findByText("Nenhum pedigree cadastrado ainda")).toBeInTheDocument();
-    expect(screen.queryByText(/CBKC/)).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Thor" });
+    expect(screen.queryByText(/Pedigree:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ver árvore/i })).not.toBeInTheDocument();
   });
 
-  it("lista só pets com linhagem, com o registro e o status reais", async () => {
-    const user = userEvent.setup();
+  it("mostra o pedigree só no pet com linhagem, com registro e status reais", async () => {
     petsService.list.mockResolvedValue([
       ...PETS,
       {
@@ -196,18 +192,43 @@ describe("<Profile />", () => {
     ]);
     renderizar();
 
-    const aba = await screen.findByRole("tab", { name: /Pedigrees \(2\)/i });
-    await user.click(aba);
+    await screen.findByRole("heading", { name: "Luna" });
+    expect(screen.getAllByText(/Pedigree:/)).toHaveLength(2);
+    expect(screen.getByText("Registro: CBKC 4521987")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Registro:/)).toHaveLength(1);
+    expect(screen.getByText("Vínculo aprovado")).toBeInTheDocument();
+    expect(screen.getByText("Declarado pelo tutor")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver árvore de Bob" })).toHaveAttribute("href", "/pedigree?petId=13");
+  });
 
-    const painel = await screen.findByRole("tabpanel");
-    expect(within(painel).getByText("Luna")).toBeInTheDocument();
-    expect(within(painel).getByText("Bob")).toBeInTheDocument();
-    expect(within(painel).queryByText("Thor")).not.toBeInTheDocument();
-    expect(within(painel).getByText("Registro: CBKC 4521987")).toBeInTheDocument();
-    expect(within(painel).getAllByText(/^Registro:/)).toHaveLength(1);
-    expect(within(painel).getByText("Vínculo aprovado")).toBeInTheDocument();
-    expect(within(painel).getByText("Declarado pelo tutor")).toBeInTheDocument();
-    expect(within(painel).queryByText(/emitidos junto à CBKC/i)).not.toBeInTheDocument();
+  it("diz a situação das vacinas de cada pet em palavras", async () => {
+    const dia = (n) => {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const dose = (nome, proxima) => ({ nome, data_aplicacao: dia(-300), proxima_dose: dia(proxima) });
+    petsService.list.mockResolvedValue([
+      { ...PETS[0], vaccines: [dose("V10", 12)] },
+      { ...PETS[1], vaccines: [dose("Antirrábica", -35)] },
+      { id: 12, nome: "Luna", especie: "Cachorro", vaccines: [dose("V8", 200)] },
+      { id: 13, nome: "Bob", especie: "Cachorro" },
+    ]);
+    renderizar();
+
+    expect(await screen.findByText("Reforço da V10: faltam 12 dias")).toBeInTheDocument();
+    expect(screen.getByText("Reforço da Antirrábica: venceu há 35 dias")).toBeInTheDocument();
+    expect(screen.getByText("Nenhum reforço atrasado ou perto de vencer")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma vacina anotada")).toBeInTheDocument();
+  });
+
+  it("não inventa apelido nem texto sobre o tutor", async () => {
+    renderizar();
+
+    await screen.findByText("Yasmim Souza");
+    expect(screen.queryByText(/@yasmim_souza/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Amor, cuidado e segurança/)).not.toBeInTheDocument();
+    expect(screen.getByText("Goiânia, GO · No LivePet desde 2026")).toBeInTheDocument();
   });
 
   it("Cancelar descarta o que foi digitado e reabre com os dados salvos", async () => {
@@ -215,7 +236,7 @@ describe("<Profile />", () => {
     renderizar();
 
     // Passo a passo do erro da #153: editar, trocar o nome, cancelar e abrir de novo
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "Nome que desisti");
@@ -224,7 +245,7 @@ describe("<Profile />", () => {
     expect(screen.queryByLabelText(/Nome Completo/i)).not.toBeInTheDocument();
     expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
+    await user.click(screen.getByRole("button", { name: /Editar meus dados/i }));
     expect(await screen.findByLabelText(/Nome Completo/i)).toHaveValue("Yasmim Souza");
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
@@ -233,7 +254,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     expect(await screen.findByText("Editar Perfil do Tutor")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Voltar para o perfil/i }));
@@ -245,7 +266,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "   ");
@@ -260,7 +281,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoTel = await screen.findByLabelText(/Telefone/i);
     await user.clear(campoTel);
     await user.type(campoTel, "6399999");
@@ -280,7 +301,7 @@ describe("<Profile />", () => {
     authService.updateMe.mockResolvedValue({ ...TUTOR, estado: "TO" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoUf = await screen.findByLabelText(/Estado \(UF\)/i);
     expect(campoUf.tagName).toBe("SELECT");
     expect(within(campoUf).getAllByRole("option")).toHaveLength(28); // "Selecione" + 27 UFs
@@ -299,7 +320,7 @@ describe("<Profile />", () => {
     authService.getMe.mockResolvedValue({ ...TUTOR, estado: "Goiás" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     expect(await screen.findByText("Escolha uma UF da lista.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
 
@@ -312,7 +333,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     const campoBio = await screen.findByLabelText(/Bio/i);
     expect(screen.getByText("0/500")).toBeInTheDocument();
 
@@ -377,7 +398,7 @@ describe("<Profile />", () => {
     authService.updateMe.mockResolvedValue({ ...TUTOR, foto_url: "data:image/jpeg;base64,FOTO_NOVA" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
 
     expect(await screen.findByText("A foto nova será salva ao confirmar as alterações.")).toBeInTheDocument();
@@ -394,23 +415,23 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
     await screen.findByText("A foto nova será salva ao confirmar as alterações.");
     await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
 
     expect(authService.updateMe).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
+    await user.click(screen.getByRole("button", { name: /Editar meus dados/i }));
     await screen.findByLabelText(/Nome Completo/i);
     expect(screen.queryByText("A foto nova será salva ao confirmar as alterações.")).not.toBeInTheDocument();
   });
   const abrirSeguranca = async (user) => {
-    await user.click(await screen.findByRole("tab", { name: /Sobre/i }));
+    await user.click(await screen.findByRole("button", { name: "Alterar senha" }));
     return {
       senhaAtual: await screen.findByLabelText(/^Senha atual$/i),
       senha: screen.getByLabelText(/^Nova senha$/i),
       confirmacao: screen.getByLabelText(/Confirmar nova senha/i),
-      botao: screen.getByRole("button", { name: /Alterar senha/i }),
+      botao: screen.getByRole("button", { name: /Salvar nova senha/i }),
     };
   };
 
@@ -527,7 +548,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    const botaoFoto = await screen.findByRole("button", { name: "Trocar foto de perfil" });
+    const botaoFoto = await screen.findByRole("button", { name: "Adicionar foto de perfil" });
     expect(botaoFoto.tagName).toBe("BUTTON");
     const clique = vi.spyOn(screen.getByTestId("foto-cabecalho-input"), "click");
 
@@ -536,47 +557,58 @@ describe("<Profile />", () => {
     expect(clique).toHaveBeenCalled();
   });
 
-  it("acessibilidade: Cartão e Saúde de cada pet têm nome próprio e são alcançáveis pelo Tab", async () => {
+  it("acessibilidade: os botões de cada pet têm nome próprio e são alcançáveis pelo Tab", async () => {
     const user = userEvent.setup();
     renderizar();
 
-    const cartao = await screen.findByRole("link", { name: "Cartão de Thor" });
+    const cartao = await screen.findByRole("link", { name: "Cartão QR de Thor" });
     expect(cartao).toHaveAttribute("href", "/cartao?id=10");
-    expect(screen.getByRole("link", { name: "Saúde de Mia" })).toHaveAttribute("href", "/saude?petId=11");
+    expect(screen.getByRole("link", { name: "Vacinas de Mia" })).toHaveAttribute("href", "/saude?petId=11");
+
+    expect(screen.getByRole("link", { name: "Editar de Mia" })).toHaveAttribute("href", "/pets/11/editar");
 
     // Tab percorre a tela até chegar no link do primeiro pet
     for (let i = 0; i < 30 && document.activeElement !== cartao; i++) await user.tab();
     expect(cartao).toHaveFocus();
   });
-  it("perfil completo: mostra a porcentagem e o que falta", async () => {
+  it("com telefone não há aviso, e nada de porcentagem", async () => {
     renderizar();
 
-    // TUTOR de teste não tem foto nem bio: 100 - 10 - 10 = 80%
-    expect(await screen.findByText("Perfil 80% completo")).toBeInTheDocument();
-    expect(screen.getByText("Falta: Foto, Bio")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
-    expect(screen.queryByText("Cadastre um telefone de emergência")).not.toBeInTheDocument();
+    await screen.findByText("Yasmim Souza");
+    expect(screen.queryByText("Falta o seu telefone")).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(screen.queryByText(/% completo/)).not.toBeInTheDocument();
   });
 
-  it("perfil completo: sem telefone mostra o alerta e abre a edição no campo telefone", async () => {
+  it("sem telefone mostra o aviso e abre a edição no campo telefone", async () => {
     const user = userEvent.setup();
     authService.getMe.mockResolvedValue({ ...TUTOR, telefone: "" });
     renderizar();
 
-    expect(await screen.findByText("Perfil 40% completo")).toBeInTheDocument();
-    expect(screen.getByText("Cadastre um telefone de emergência")).toBeInTheDocument();
-
+    expect(await screen.findByText("Falta o seu telefone")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Adicionar telefone" }));
     const campoTel = await screen.findByLabelText(/Telefone/i);
     await waitFor(() => expect(campoTel).toHaveFocus());
   });
 
-  it("perfil completo: com 100% vira só um selo discreto", async () => {
-    authService.getMe.mockResolvedValue({ ...TUTOR, foto_url: "data:image/jpeg;base64,AAA", bio: "Oi!" });
+  it("sem cidade oferece adicionar e abre a edição nesse campo", async () => {
+    const user = userEvent.setup();
+    authService.getMe.mockResolvedValue({ ...TUTOR, cidade: "", estado: "" });
     renderizar();
 
-    expect(await screen.findByText("Perfil completo")).toBeInTheDocument();
-    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
-    expect(screen.queryByText(/% completo/)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Adicionar cidade" }));
+    const campoCidade = await screen.findByLabelText(/Cidade/i);
+    await waitFor(() => expect(campoCidade).toHaveFocus());
+  });
+
+  it("Sair da conta encerra a sessão e leva para a tela de entrar", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Sair da conta" }));
+
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith("Sessão encerrada");
+    expect(screen.getByText("Tela de entrar")).toBeInTheDocument();
   });
 });

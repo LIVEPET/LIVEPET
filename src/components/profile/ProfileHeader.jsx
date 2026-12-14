@@ -1,170 +1,108 @@
-import { Link } from "react-router-dom";
-import { Building2, Calendar, Camera, MapPin, Pencil, Phone, Plus } from "lucide-react";
+import { ArrowRight, Camera, PawPrint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { formatTutorCity } from "@/lib/petBadges";
+import fotoPadrao from "@/assets/pedigree-adulto-filhote.webp";
 import { initialsFrom } from "./profileUtils";
-import ProfileCompleteness from "./ProfileCompleteness";
 
-const ProfileHeader = ({
-  currentUser,
-  petsCount,
-  totalVaccines,
-  totalPedigrees,
-  fileInputRef,
-  onPhotoChange,
-  onEdit,
-  onCompletePhone,
-}) => {
-  const memberSinceYear = currentUser?.criado_em
-    ? new Date(currentUser.criado_em).getFullYear()
-    : new Date().getFullYear();
-
-  const usernameHandle = (currentUser?.nome || "tutor")
-    .toLowerCase()
-    .replace(/\s+/g, "_")
-    .replace(/[^a-z0-9_]/g, "");
+// Abertura no mesmo padrão das outras telas: faixa suave, título em duas cores e foto real.
+// A foto é a do primeiro pet que tiver uma; sem isso, uma foto real do site (ver src/assets/CREDITOS.md).
+const ProfileHeader = ({ currentUser, pets, fileInputRef, onPhotoChange, onEdit }) => {
+  const cidade = formatTutorCity(currentUser);
+  const ano = currentUser?.criado_em ? new Date(currentUser.criado_em).getFullYear() : null;
+  const detalhes = [cidade, currentUser?.nome_canil, ano && `No LivePet desde ${ano}`].filter(Boolean);
+  const textoFoto = currentUser?.foto_url ? "Trocar foto" : "Adicionar foto";
+  const primeiroNome = currentUser?.nome?.trim().split(/\s+/)[0];
+  const petComFoto = pets.find((pet) => pet.foto_url);
 
   return (
-    <header className="flex flex-col gap-6 md:flex-row md:items-start md:gap-12 pb-8 border-b border-border/60">
-      {/* Avatar com borda Gradiente de Stories */}
-      <div className="flex justify-center md:justify-start">
-        {/* Um único botão (e não uma div clicável): funciona com Tab + Enter e é lido pelo leitor de tela (#157) */}
-        <div className="relative">
-          <button
+    <header className="relative overflow-hidden gradient-soft">
+      <div className="container grid max-w-5xl gap-6 px-4 pb-16 pt-6 sm:px-8 sm:pt-10 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-12">
+        <div className="flex flex-col items-start gap-4">
+          <p className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-4 py-1.5 text-sm font-extrabold uppercase tracking-wider text-primary">
+            <PawPrint className="h-4 w-4" aria-hidden="true" />
+            Perfil do tutor
+          </p>
+          <h1 className="break-words font-display text-4xl font-extrabold leading-[1.05] text-foreground text-balance lg:text-5xl">
+            {primeiroNome ? `Olá, ${primeiroNome}.` : "Olá!"}{" "}
+            <span className="block text-primary">
+              Este é o seu{" "}
+              <span className="relative whitespace-nowrap">
+                cantinho.
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 120 12"
+                  preserveAspectRatio="none"
+                  className="absolute -bottom-2 left-0 h-3 w-full text-yellow"
+                >
+                  <path d="M2 9C28 3 74 2 118 6" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
+                </svg>
+              </span>
+            </span>
+          </h1>
+          <p className="max-w-md text-pretty text-base text-muted-foreground sm:text-lg">
+            Seus pets, as vacinas e o seu contato, tudo num lugar só.
+          </p>
+          <Button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Trocar foto de perfil"
-            title="Trocar foto de perfil"
-            className="group relative block rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+            onClick={onEdit}
+            className="group h-14 w-full rounded-full px-8 text-base font-bold shadow-soft sm:w-auto"
           >
-            <span className="block h-28 w-28 sm:h-36 sm:w-36 rounded-full p-[3px] bg-gradient-to-tr from-amber-500 via-rose-500 to-primary shadow-glow transition-transform duration-300 group-hover:scale-105">
-              <Avatar className="h-full w-full border-2 border-background">
-                <AvatarImage
-                  src={currentUser?.foto_url}
-                  alt={currentUser?.nome}
-                  className="object-cover"
-                />
-                <AvatarFallback className="bg-primary-soft text-3xl font-bold text-primary">
+            Editar meus dados
+            <ArrowRight className="ml-2 h-5 w-5 transition-transform group-hover:translate-x-1" aria-hidden="true" />
+          </Button>
+        </div>
+
+        <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+          <div className="aspect-[6/5] overflow-hidden rounded-3xl shadow-card">
+            <img
+              src={petComFoto?.foto_url || fotoPadrao}
+              alt={petComFoto ? `Foto de ${petComFoto.nome}` : "Filhote apoiado sobre um cachorro adulto no gramado"}
+              className="h-full w-full object-cover"
+            />
+          </div>
+
+          {/* Crachá do tutor sobre a foto */}
+          <div className="relative mx-3 -mt-12 flex items-center gap-3 rounded-2xl border border-border bg-card p-3 shadow-card">
+            {/* Um botão de verdade: funciona com Tab + Enter e é lido pelo leitor de tela (#157) */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              aria-label={`${textoFoto} de perfil`}
+              className="group flex shrink-0 flex-col items-center gap-1 rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Avatar className="h-16 w-16 ring-2 ring-primary ring-offset-2 ring-offset-card">
+                <AvatarImage src={currentUser?.foto_url} alt="" className="object-cover" />
+                <AvatarFallback className="bg-primary-soft text-xl font-bold text-primary">
                   {initialsFrom(currentUser?.nome || currentUser?.email)}
                 </AvatarFallback>
               </Avatar>
-            </span>
-
-            {/* Ícone de câmera sobre o avatar (decorativo: o rótulo está no botão) */}
-            <span
-              aria-hidden="true"
-              className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-all duration-300 group-hover:scale-110"
-            >
-              <Camera className="h-3.5 w-3.5" />
-            </span>
-          </button>
-
-          <input
-            type="file"
-            ref={fileInputRef}
-            accept="image/*"
-            className="hidden"
-            onChange={onPhotoChange}
-            data-testid="foto-cabecalho-input"
-          />
-        </div>
-      </div>
-
-      {/* Dados do Perfil */}
-      <div className="flex-1 space-y-4 text-center md:text-left">
-        {/* Linha 1: Handle, Selo Verificado e Ações */}
-        <div className="flex flex-wrap items-center justify-center gap-3 md:justify-start">
-          <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
-            @{usernameHandle}
-          </h1>
-
-          {/* Botões de Ação */}
-          {/* Sem selo "Oficial" e sem "Compartilhar": não existe verificação de tutor nem perfil público ainda (#152) */}
-          <div className="flex items-center gap-2 mt-2 sm:mt-0">
-            <Button
-              onClick={onEdit}
-              size="sm"
-              variant="outline"
-              className="rounded-xl border-border bg-card font-semibold shadow-soft hover:bg-muted"
-            >
-              <Pencil className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
-              Editar perfil
-            </Button>
-
-            <Button
-              asChild
-              size="sm"
-              className="rounded-xl gradient-primary text-primary-foreground shadow-soft transition-bounce hover:scale-105"
-            >
-              <Link to="/pets/novo">
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                Novo Pet
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* Linha 2: Estatísticas estilo Instagram */}
-        {/* Contagem null = pets não carregaram: mostra "–" em vez de um 0 falso */}
-        <div className="flex justify-center gap-8 text-sm md:justify-start">
-          <div>
-            <span className="font-bold text-foreground">{petsCount ?? "–"}</span>{" "}
-            <span className="text-muted-foreground">{petsCount === 1 ? "pet" : "pets"}</span>
-          </div>
-          <div>
-            <span className="font-bold text-foreground">{totalVaccines ?? "–"}</span>{" "}
-            <span className="text-muted-foreground">vacinas</span>
-          </div>
-          <div>
-            <span className="font-bold text-foreground">{totalPedigrees ?? "–"}</span>{" "}
-            <span className="text-muted-foreground">pedigrees</span>
-          </div>
-        </div>
-
-        {/* Linha 3: Bio e Informações Pessoais */}
-        <div className="space-y-1.5 text-sm">
-          <p className="font-bold text-foreground">{currentUser?.nome || "Tutor Responsável"}</p>
-
-          {currentUser?.bio ? (
-            <p className="text-muted-foreground whitespace-pre-line leading-relaxed max-w-xl">
-              {currentUser.bio}
-            </p>
-          ) : (
-            <p className="text-xs italic text-muted-foreground/80">
-              Amor, cuidado e segurança para meus pets na plataforma LivePet.
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 md:justify-start">
-            {currentUser?.cidade && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5 text-primary" />
-                {currentUser.cidade}
-                {currentUser.estado ? `, ${currentUser.estado}` : ""}
+              <span className="inline-flex items-center gap-1 text-sm font-bold text-primary group-hover:underline">
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                {textoFoto}
               </span>
-            )}
+            </button>
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              className="hidden"
+              onChange={onPhotoChange}
+              data-testid="foto-cabecalho-input"
+            />
 
-            {currentUser?.telefone && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
-                <Phone className="h-3.5 w-3.5 text-primary" />
-                {currentUser.telefone}
-              </span>
-            )}
-
-            {currentUser?.nome_canil && (
-              <span className="inline-flex items-center gap-1 rounded-lg bg-warm/15 px-2.5 py-1 text-xs font-semibold text-warm">
-                <Building2 className="h-3.5 w-3.5" />
-                {currentUser.nome_canil}
-              </span>
-            )}
-
-            <span className="inline-flex items-center gap-1 rounded-lg bg-secondary px-2.5 py-1 text-xs text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5 text-primary" />
-              Membro desde {memberSinceYear}
-            </span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-display text-xl font-extrabold text-foreground">
+                {currentUser?.nome || "Meu perfil"}
+              </p>
+              {detalhes.length > 0 && <p className="text-sm text-muted-foreground">{detalhes.join(" · ")}</p>}
+              {currentUser?.bio && (
+                <p className="mt-1 line-clamp-3 whitespace-pre-line break-words text-sm text-foreground">
+                  {currentUser.bio}
+                </p>
+              )}
+            </div>
           </div>
-
-          <ProfileCompleteness user={currentUser} onEdit={onEdit} onCompletePhone={onCompletePhone} />
         </div>
       </div>
     </header>
