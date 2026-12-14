@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
-import { stubRadixForJsdom } from "@/test/clinicTestUtils";
+import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicSchedule from "./ClinicSchedule";
 import ClinicEditAppointment from "./ClinicEditAppointment";
 import ClinicConsultation from "./ClinicConsultation";
@@ -124,7 +124,8 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
   it("navega da Agenda para a rota dedicada de edição e volta após salvar", async () => {
     renderAppWithRoutes("/clinica/agenda");
 
-    fireEvent.click(screen.getByRole("button", { name: "Editar atendimento de Max" }));
+    openAppointmentMenu("Max");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Editar atendimento de Max" }));
 
     // Página dedicada em tela cheia com botão de retorno
     expect(await screen.findByText("Editar atendimento: Max")).toBeInTheDocument();
@@ -160,6 +161,7 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
   it("navega para a rota de Emissão de Documentos Clínicos sem abrir modal", async () => {
     renderAppWithRoutes("/clinica/agenda");
 
+    openAppointmentMenu("Max");
     const docBtn = screen.getByTestId("open-documents-app-test-1");
     fireEvent.click(docBtn);
 
@@ -173,7 +175,8 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
   it("navega para a rota de Receituário Timbrado sem abrir modal", async () => {
     renderAppWithRoutes("/clinica/agenda");
 
-    const rxBtn = screen.getByRole("button", { name: /visualizar receituário/i });
+    openAppointmentMenu("Max");
+    const rxBtn = screen.getByRole("menuitem", { name: /visualizar receituário/i });
     fireEvent.click(rxBtn);
 
     expect(await screen.findByText("Receituário Veterinário Timbrado")).toBeInTheDocument();
@@ -185,6 +188,7 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
   it("navega para a rota de Recibo de Atendimento sem abrir modal", async () => {
     renderAppWithRoutes("/clinica/agenda");
 
+    openAppointmentMenu("Max");
     const receiptBtn = screen.getByTestId("btn-receipt-app-test-1");
     fireEvent.click(receiptBtn);
 
@@ -199,7 +203,8 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Excluir atendimento de Max" }));
+    openAppointmentMenu("Max");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Max" }));
 
     const inlineConfirm = await screen.findByRole("alertdialog");
     expect(within(inlineConfirm).getByText("Excluir este atendimento?")).toBeInTheDocument();
@@ -213,3 +218,44 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
   });
 });
 
+
+describe("Atendimento: status e pagamento só mudam por ação da pessoa", () => {
+  const storedAppointment = () =>
+    JSON.parse(window.localStorage.getItem(STORAGE_KEY)).appointments.find((a) => a.id === "app-test-1");
+
+  it("abrir a tela não muda o status; 'Iniciar atendimento' muda", async () => {
+    renderAppWithRoutes("/clinica/atendimento/app-test-1");
+
+    expect(await screen.findByText("Atendimento Clínico & Anamnese")).toBeInTheDocument();
+    expect(screen.getByText("Confirmado")).toBeInTheDocument();
+    expect(storedAppointment().status).toBe("Confirmado");
+
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar atendimento" }));
+
+    expect(await screen.findByText("Em atendimento")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Iniciar atendimento" })).toBeNull();
+    await waitFor(() => expect(storedAppointment().status).toBe("Em atendimento"));
+  });
+
+  it("pagamento começa Pendente e sem forma escolhida, e assim fica ao concluir", async () => {
+    renderAppWithRoutes("/clinica/atendimento/app-test-1");
+
+    expect(await screen.findByText(/Status: Pendente/i)).toBeInTheDocument();
+    expect(screen.getByText("Escolher forma de pagamento")).toBeInTheDocument();
+
+    const bar = screen.getByTestId("consultation-action-bar");
+    fireEvent.click(within(bar).getByRole("button", { name: "Concluir e registrar no prontuário" }));
+
+    await waitFor(() => expect(storedAppointment().status).toBe("Concluído"));
+    expect(storedAppointment().status_pagamento).toBe("Pendente");
+    expect(storedAppointment().forma_pagamento).toBe("");
+  });
+
+  it("recibo de atendimento não pago aparece como pendente", async () => {
+    renderAppWithRoutes("/clinica/recibo/app-test-1");
+
+    expect(await screen.findByTestId("receipt-payment-badge")).toHaveTextContent("PENDENTE");
+    expect(screen.getByText("Pagamento pendente")).toBeInTheDocument();
+    expect(screen.queryByText(/Quitado/)).toBeNull();
+  });
+});

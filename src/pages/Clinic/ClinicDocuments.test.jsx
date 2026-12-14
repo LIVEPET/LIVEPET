@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
-import { stubRadixForJsdom } from "@/test/clinicTestUtils";
+import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicSchedule from "./ClinicSchedule";
 import ClinicDocumentsPage from "./ClinicDocumentsPage";
 import ClinicPatients from "./ClinicPatients";
@@ -133,6 +133,7 @@ describe("Issue #132 - Gerador Visual de Atestado de Saúde, Termo de Consentime
       </MemoryRouter>,
     );
 
+    openAppointmentMenu("Simba");
     const openDocBtn = screen.getByTestId("open-documents-app-doc-1");
     fireEvent.click(openDocBtn);
 

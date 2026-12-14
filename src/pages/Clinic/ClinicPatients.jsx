@@ -7,6 +7,7 @@ import {
   FileBadge,
   FileText,
   Link2,
+  MoreHorizontal,
   PawPrint,
   Phone,
   Search,
@@ -18,6 +19,13 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -60,6 +68,7 @@ import {
   WeightChart,
   WeightTable,
 } from "./PatientVitals";
+import { dateBR, phoneBR } from "@/lib/clinicFormat";
 
 const vaccineLabel = (upToDate) => {
   if (upToDate === true) return "Vacinas em dia";
@@ -321,25 +330,58 @@ const ClinicPatients = () => {
               </div>
               <p className="text-sm text-muted-foreground">{p.species} · {p.breed} · {p.weight}</p>
               <p className="text-sm">Tutor: <span className="text-muted-foreground">{p.tutor}</span></p>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="secondary" className="gap-1">
-                    <Syringe className="h-3 w-3" /> {vaccineLabel(p.vaccinesUpToDate)}
-                  </Badge>
-                  <Badge variant="outline">Última visita {p.lastVisit}</Badge>
-                </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Badge variant="secondary" className="gap-1">
+                  <Syringe className="h-3 w-3" /> {vaccineLabel(p.vaccinesUpToDate)}
+                </Badge>
+                <Badge variant="outline">Última visita {dateBR(p.lastVisit)}</Badge>
+              </div>
+              <div className="flex items-center gap-2 pt-2">
                 <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                  title="Excluir paciente"
+                  type="button"
+                  className="h-11 flex-1 gap-2 rounded-full"
+                  aria-label={`Ver ficha de ${p.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setPatientToDelete(p);
+                    setSelectedId(p.id);
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <FileText className="h-4 w-4" /> Ver ficha
                 </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      className="h-11 w-11 shrink-0 rounded-full"
+                      aria-label={`Mais ações de ${p.name}`}
+                      title="Mais ações"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <MoreHorizontal className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-56 rounded-2xl p-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <DropdownMenuItem
+                      className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm"
+                      onSelect={() => navigate(`/clinica/pacientes/${p.id}/editar`)}
+                    >
+                      <Edit3 className="h-4 w-4" /> Editar cadastro
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      onSelect={() => setPatientToDelete(p)}
+                    >
+                      <Trash2 className="h-4 w-4" /> Excluir paciente
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
             </CardContent>
           </Card>
@@ -408,7 +450,7 @@ const ClinicPatients = () => {
                       <p className="text-sm font-semibold">Tutor responsável</p>
                       <p className="text-sm text-muted-foreground">{selected.tutor}</p>
                       <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-                        <Phone className="h-3.5 w-3.5" /> {selected.phone}
+                        <Phone className="h-3.5 w-3.5" /> {phoneBR(selected.phone)}
                       </p>
                     </div>
 
@@ -508,7 +550,7 @@ const ClinicPatients = () => {
                           {selected.history.map((h, i) => (
                             <li key={i} className="relative">
                               <span className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary" />
-                              <p className="text-sm font-semibold">{h.type} · {h.date}</p>
+                              <p className="text-sm font-semibold">{h.type} · {dateBR(h.date)}</p>
                               <p className="text-xs text-muted-foreground">{h.vet}</p>
                               <p className="text-sm text-muted-foreground">{h.summary}</p>
                             </li>

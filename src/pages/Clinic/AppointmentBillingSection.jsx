@@ -26,9 +26,9 @@ export const AppointmentBillingSection = ({
   onChangeExtraItems,
   discount = 0,
   onChangeDiscount,
-  paymentStatus = PAYMENT_STATUS.PAID,
+  paymentStatus = PAYMENT_STATUS.PENDING,
   onChangePaymentStatus,
-  paymentMethod = "PIX",
+  paymentMethod = "",
   onChangePaymentMethod,
 }) => {
   const [newDesc, setNewDesc] = useState("");
@@ -218,9 +218,9 @@ export const AppointmentBillingSection = ({
           <Label htmlFor="payment-method-select" className="text-xs font-semibold">
             Forma de Pagamento
           </Label>
-          <Select value={paymentMethod} onValueChange={onChangePaymentMethod}>
+          <Select value={paymentMethod || ""} onValueChange={onChangePaymentMethod}>
             <SelectTrigger id="payment-method-select">
-              <SelectValue />
+              <SelectValue placeholder="Escolher forma de pagamento" />
             </SelectTrigger>
             <SelectContent>
               {PAYMENT_METHODS.map((m) => (

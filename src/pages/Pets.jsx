@@ -28,6 +28,8 @@ import {
   Camera,
   Trash2,
   Pencil,
+  MoreHorizontal,
+  QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
 import PetsCategoryHub from "@/components/PetsCategoryHub";
@@ -49,6 +51,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { getStoredUser, petsService } from "@/services/api";
 import { compressImage } from "@/lib/image";
 import { readUserJSON, writeUserJSON } from "@/lib/userStorage";
@@ -57,6 +66,9 @@ import { formatTutorCity, hasApprovedPedigree } from "@/lib/petBadges";
 import { buildHealthSummary, buildPetTags, buildPetWeight } from "@/lib/petCard";
 
 const PETS = [];
+
+// Itens do menu "⋯" do card com 44 px de altura (alvo de toque).
+const MENU_ITEM = "min-h-[44px] cursor-pointer gap-2.5";
 
 // ============================================================
 // Vaccine status / priority helpers
@@ -111,6 +123,15 @@ const STATUS_STYLES = {
     icon: CheckCircle2,
     ring: "ring-primary/30",
   },
+};
+
+// Selo sobre a foto do card: cor sólida (o translúcido ficava apagado
+// por cima da imagem). Tons escuros para texto branco passar de 4,5:1.
+const STATUS_BADGE_SOLID = {
+  overdue: "bg-red-700 text-white border-red-700",
+  "due-soon": "bg-orange-700 text-white border-orange-700",
+  upcoming: "bg-accent-yellow text-foreground border-accent-yellow",
+  ok: "bg-primary text-primary-foreground border-primary",
 };
 
 const PRIORITY_STYLES = {
@@ -551,7 +572,7 @@ const Pets = () => {
             <Button
               asChild
               size="sm"
-              className="rounded-full gradient-primary text-primary-foreground shadow-soft"
+              className="min-h-[44px] rounded-full gradient-primary px-4 text-primary-foreground shadow-soft"
             >
               <Link to="/pets/novo">
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Cadastrar Pet
@@ -560,12 +581,8 @@ const Pets = () => {
           </div>
           <h1 className="mt-5 font-display text-3xl font-bold leading-tight text-foreground text-balance sm:text-5xl">
             Meus Animais e{" "}
-            <span className="relative inline-block italic">
-              <span className="relative z-10 bg-gradient-to-r from-primary via-primary-glow to-accent-warm bg-clip-text text-transparent animate-gradient">
-                Acompanhamento
-              </span>
-              <PawPrint className="absolute -right-5 -top-3 h-5 w-5 text-accent-warm animate-wiggle sm:-right-7 sm:h-6 sm:w-6" />
-            </span>
+            {/* Texto sólido: o gradiente com bg-clip-text cortava e apagava a palavra */}
+            <span className="italic text-primary">Acompanhamento</span>
           </h1>
           <p className="mt-4 text-base text-muted-foreground">
             Acompanhe o cartão digital com QR Code, carteira de saúde, reforços e histórico veterinário de cada animal.
@@ -639,15 +656,17 @@ const Pets = () => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Buscar por nome, raça..."
-                  className="h-10 rounded-xl pl-9 pr-8 text-sm bg-background/60"
+                  aria-label="Buscar pet por nome ou raça"
+                  className="h-11 rounded-xl pl-9 pr-11 text-sm bg-background/60"
                 />
                 {query && (
                   <button
+                    type="button"
                     onClick={() => setQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    title="Limpar busca"
+                    className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
+                    aria-label="Limpar busca"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -655,7 +674,10 @@ const Pets = () => {
               {/* Filtro Dinâmico de Espécie (apenas espécies reais existentes) */}
               {availableSpecies.length > 1 && (
                 <Select value={species} onValueChange={setSpecies}>
-                  <SelectTrigger className="h-10 w-[140px] rounded-xl text-xs font-medium">
+                  <SelectTrigger
+                    aria-label="Filtrar por espécie"
+                    className="h-11 w-[140px] rounded-xl text-xs font-medium"
+                  >
                     <SelectValue placeholder="Espécie" />
                   </SelectTrigger>
                   <SelectContent>
@@ -672,7 +694,10 @@ const Pets = () => {
               {/* Filtro Dinâmico de Raça (apenas se houver mais de uma raça) */}
               {availableBreeds.length > 1 && (
                 <Select value={breed} onValueChange={setBreed}>
-                  <SelectTrigger className="h-10 w-[140px] rounded-xl text-xs font-medium">
+                  <SelectTrigger
+                    aria-label="Filtrar por raça"
+                    className="h-11 w-[140px] rounded-xl text-xs font-medium"
+                  >
                     <SelectValue placeholder="Raça" />
                   </SelectTrigger>
                   <SelectContent>
@@ -689,7 +714,10 @@ const Pets = () => {
               {/* Filtro Dinâmico de Porte (se houver variação de portes) */}
               {availableSizes.length > 1 && (
                 <Select value={size} onValueChange={setSize}>
-                  <SelectTrigger className="h-10 w-[120px] rounded-xl text-xs font-medium">
+                  <SelectTrigger
+                    aria-label="Filtrar por porte"
+                    className="h-11 w-[120px] rounded-xl text-xs font-medium"
+                  >
                     <SelectValue placeholder="Porte" />
                   </SelectTrigger>
                   <SelectContent>
@@ -708,7 +736,8 @@ const Pets = () => {
                 <button
                   type="button"
                   onClick={() => setPedigreeOnly((v) => !v)}
-                  className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-smooth ${
+                  aria-pressed={pedigreeOnly}
+                  className={`inline-flex h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-smooth ${
                     pedigreeOnly
                       ? "border-primary bg-primary text-primary-foreground shadow-sm"
                       : "border-border bg-background/60 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -724,7 +753,7 @@ const Pets = () => {
                   variant="ghost"
                   size="sm"
                   onClick={clearFilters}
-                  className="h-10 gap-1 rounded-xl px-2.5 text-xs text-muted-foreground hover:text-destructive"
+                  className="h-11 gap-1 rounded-xl px-2.5 text-xs text-muted-foreground hover:text-destructive"
                 >
                   <X className="h-3.5 w-3.5" /> Limpar
                 </Button>
@@ -755,6 +784,7 @@ const Pets = () => {
         </div>
 
         {/* Pets grid */}
+        <h2 className="sr-only">Lista de pets</h2>
         <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((p, idx) => (
             <PetCard
@@ -953,13 +983,16 @@ const PetCard = ({
             )}
           </div>
 
-          {/* Action buttons (Camera + Favorite) */}
+          {/* Na foto fica só o Favoritar; trocar foto, editar e excluir
+              foram para o menu "⋯" do card (nada foi removido). */}
           <div className="flex items-center gap-1.5">
             <input
               type="file"
               ref={fileInputRef}
               accept="image/*"
               className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) {
@@ -968,24 +1001,13 @@ const PetCard = ({
                 }
               }}
             />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="Trocar foto do pet"
-              aria-label={`Trocar foto de ${pet.name}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-card/95 text-foreground shadow-soft backdrop-blur transition-all duration-300 hover:scale-110 hover:bg-primary hover:text-primary-foreground"
-            >
-              <Camera className="h-4 w-4" />
-            </button>
             <div className="relative">
               <button
+                type="button"
                 onClick={onToggleFavorite}
-                aria-label={
-                  isFavorite
-                    ? `Desfavoritar ${pet.name}`
-                    : `Favoritar ${pet.name}`
-                }
-                className={`relative flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition-all duration-300 hover:scale-110 ${
+                aria-pressed={isFavorite}
+                aria-label={`Favoritar ${pet.name}`}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full backdrop-blur transition-all duration-300 hover:scale-110 ${
                   isFavorite
                     ? "bg-accent-warm text-accent-warm-foreground shadow-warm"
                     : "bg-card/95 text-accent-warm hover:bg-accent-warm hover:text-accent-warm-foreground"
@@ -1008,37 +1030,16 @@ const PetCard = ({
               />
             ))}
           </div>
-
-          {/* Edit pet button */}
-          <Link
-            to={`/pets/novo?id=${pet.id}`}
-            title={`Editar dados de ${pet.name}`}
-            aria-label={`Editar dados de ${pet.name}`}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-card/95 text-muted-foreground shadow-soft backdrop-blur transition-all duration-300 hover:scale-110 hover:bg-primary hover:text-primary-foreground"
-          >
-            <Pencil className="h-4 w-4" />
-          </Link>
-
-          {/* Delete pet button */}
-          <button
-            type="button"
-            onClick={onDelete}
-            title={`Excluir ${pet.name}`}
-            aria-label={`Excluir ${pet.name}`}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-card/95 text-muted-foreground shadow-soft backdrop-blur transition-all duration-300 hover:scale-110 hover:bg-destructive hover:text-destructive-foreground"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
         </div>
       </div>
 
         {/* Bottom species + vaccine status badges */}
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
-          <span className="inline-flex items-center gap-1 rounded-full bg-card/95 px-3 py-1 text-[11px] font-semibold text-foreground shadow-soft backdrop-blur">
+        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-card/95 px-3 py-1 text-[11px] font-semibold text-foreground shadow-soft backdrop-blur">
             {pet.species === "Cachorro" ? (
-              <Dog className="h-3 w-3" />
+              <Dog className="h-3 w-3" aria-hidden="true" />
             ) : (
-              <Cat className="h-3 w-3" />
+              <Cat className="h-3 w-3" aria-hidden="true" />
             )}
             {pet.species} · {pet.size}
           </span>
@@ -1046,12 +1047,9 @@ const PetCard = ({
             <button
               type="button"
               onClick={onOpenNext}
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-bold backdrop-blur shadow-soft transition-transform hover:scale-105 ${STATUS_STYLES[urgent.status].chip} ${
-                urgent.status === "overdue" ? "animate-pulse-ring" : ""
-              }`}
-              aria-label="Ver próximas vacinas"
+              className={`relative inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold shadow-soft before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${STATUS_BADGE_SOLID[urgent.status]}`}
             >
-              <UrgentIcon className="h-3 w-3" />
+              <UrgentIcon className="h-3 w-3" aria-hidden="true" />
               {urgent.status === "overdue"
                 ? `Atrasada ${Math.abs(urgent.days)}d`
                 : urgent.status === "due-soon"
@@ -1059,6 +1057,7 @@ const PetCard = ({
                   : urgent.status === "upcoming"
                     ? `Próxima ${urgent.days}d`
                     : "Vacinas em dia"}
+              <span className="sr-only"> — ver vacinas de {pet.name}</span>
             </button>
           )}
         </div>
@@ -1117,55 +1116,76 @@ const PetCard = ({
           </p>
         </div>
 
-        {/* Acoes correlacionadas do Pet */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        {/* Uma ação principal + menu "⋯" com as demais (antes: 9 botões) */}
+        <div className="mt-auto flex items-center gap-2 pt-4">
           <Button
             asChild
-            variant="outline"
-            size="sm"
-            className="rounded-xl border-primary/30 bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground text-xs"
+            className="shine min-h-[44px] flex-1 rounded-full gradient-primary text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-glow"
           >
-            <Link to={`/cartao?id=${pet.id}`}>Cartão Digital</Link>
+            <Link to={`/historico-medico?petId=${pet.id}`}>
+              <ClipboardList className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Ver histórico completo
+            </Link>
           </Button>
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="rounded-xl border-accent-warm/30 bg-accent-warm/10 text-accent-warm hover:bg-accent-warm hover:text-accent-warm-foreground text-xs"
-          >
-            <Link to={`/saude?petId=${pet.id}`}>Carteira Saúde</Link>
-          </Button>
-        </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onOpenNext}
-            className="group/btn inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2 text-[11px] font-bold text-muted-foreground transition-all hover:border-accent-warm/50 hover:text-accent-warm"
-          >
-            <BellRing className="h-3.5 w-3.5 transition-transform group-hover/btn:rotate-12" />
-            Próximas vacinas
-          </button>
-          <button
-            type="button"
-            onClick={onOpenCard}
-            className="group/btn inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-2 py-2 text-[11px] font-bold text-muted-foreground transition-all hover:border-primary/50 hover:text-primary"
-          >
-            <Syringe className="h-3.5 w-3.5 transition-transform group-hover/btn:rotate-12" />
-            Cartão virtual
-          </button>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label={`Mais ações de ${pet.name}`}
+                className="h-11 w-11 shrink-0 rounded-full border-border text-foreground"
+              >
+                <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem asChild className={MENU_ITEM}>
+                <Link to={`/cartao?id=${pet.id}`}>
+                  <QrCode className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Cartão digital (QR Code)
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className={MENU_ITEM}>
+                <Link to={`/saude?petId=${pet.id}`}>
+                  <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Carteira de saúde
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem className={MENU_ITEM} onSelect={onOpenNext}>
+                <BellRing className="h-4 w-4 text-primary" aria-hidden="true" />
+                Próximas vacinas
+              </DropdownMenuItem>
+              <DropdownMenuItem className={MENU_ITEM} onSelect={onOpenCard}>
+                <Syringe className="h-4 w-4 text-primary" aria-hidden="true" />
+                Cartão de vacinas
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className={MENU_ITEM}
+                onSelect={() => fileInputRef.current?.click()}
+              >
+                <Camera className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                Trocar foto
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className={MENU_ITEM}>
+                <Link to={`/pets/novo?id=${pet.id}`}>
+                  <Pencil className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  Editar dados
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className={`${MENU_ITEM} text-destructive focus:bg-destructive/10 focus:text-destructive`}
+                onSelect={onDelete}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                Excluir pet
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-
-        <Button
-          asChild
-          size="sm"
-          className="shine mt-3 w-full rounded-full gradient-primary text-primary-foreground transition-all duration-300 hover:-translate-y-0.5 hover:shadow-glow"
-        >
-          <Link to={`/historico-medico?petId=${pet.id}`}>
-            <ClipboardList className="mr-1.5 h-4 w-4" />
-            Ver Histórico Completo
-          </Link>
-        </Button>
       </div>
     </article>
   );

@@ -17,6 +17,15 @@ export const stubRadixForJsdom = () => {
   }
 };
 
+// Abre o menu "Mais ações" (⋯) de um atendimento na Agenda; só depois disso
+// os itens do menu (role "menuitem") existem na tela.
+export const openAppointmentMenu = (petName) => {
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: `Mais ações do atendimento de ${petName}` }),
+    { key: "Enter" },
+  );
+};
+
 export const chooseOption = async (label, option) => {
   await userEvent.click(screen.getByLabelText(label));
   await userEvent.click(await screen.findByRole("option", { name: option }));

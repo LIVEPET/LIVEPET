@@ -9,6 +9,7 @@ import {
   FileBadge,
   FileText,
   Heart,
+  Play,
   Stethoscope,
   Syringe,
   Thermometer,
@@ -30,7 +31,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useClinic } from "@/contexts/ClinicContext";
 import { getPriorityMeta, statusStyles } from "@/data/clinicDemo";
-import { PAYMENT_STATUS, calculateAppointmentTotal, findServicePrice } from "@/lib/clinicBilling";
+import {
+  PAYMENT_STATUS,
+  calculateAppointmentTotal,
+  findServicePrice,
+  formatCurrency,
+} from "@/lib/clinicBilling";
 import { AppointmentBillingSection } from "./AppointmentBillingSection";
 import {
   DEFAULT_VET,
@@ -45,6 +51,7 @@ import {
   formatIsoDateBR,
   ReturnSchedulingSection,
 } from "./ClinicReturnAndWhatsapp";
+import { dateBR } from "@/lib/clinicFormat";
 
 /**
  * Página dedicada para Atendimento Clínico & Anamnese (/clinica/atendimento/:id).
@@ -92,8 +99,8 @@ const ClinicConsultation = () => {
     valor_servico: 0,
     itens_adicionais: [],
     desconto: 0,
-    status_pagamento: PAYMENT_STATUS.PAID,
-    forma_pagamento: "PIX",
+    status_pagamento: PAYMENT_STATUS.PENDING,
+    forma_pagamento: "",
     scheduleReturn: false,
     returnDate: addDaysToIsoDate(getToday(), 7),
     returnTime: "10:00",
@@ -132,19 +139,25 @@ const ClinicConsultation = () => {
           : findServicePrice(appointment.service, profile.services) || 0,
       itens_adicionais: Array.isArray(appointment.itens_adicionais) ? appointment.itens_adicionais : [],
       desconto: appointment.desconto != null ? Number(appointment.desconto) : 0,
-      status_pagamento: appointment.status_pagamento || PAYMENT_STATUS.PAID,
-      forma_pagamento: appointment.forma_pagamento || "PIX",
+      status_pagamento: appointment.status_pagamento || PAYMENT_STATUS.PENDING,
+      forma_pagamento: appointment.forma_pagamento || "",
       scheduleReturn: false,
       returnDate: addDaysToIsoDate(appointment.date || getToday(), 7),
       returnTime: appointment.time || "10:00",
       returnReason: "",
     });
+  }, [appointment, id, profile.services]);
 
-    if (appointment.status === "Confirmado" || appointment.status === "Aguardando") {
-      updateAppointmentStatus(appointment.id, "Em atendimento");
-      toast.success(`${appointment.petName}: atendimento iniciado`);
-    }
-  }, [appointment, profile.services, updateAppointmentStatus]);
+  // Abrir a tela não muda nada: o status só passa para "Em atendimento"
+  // quando a pessoa clica em "Iniciar" (aqui ou na agenda).
+  const canStart =
+    appointment && (appointment.status === "Confirmado" || appointment.status === "Aguardando");
+
+  const handleStart = () => {
+    if (!canStart) return;
+    updateAppointmentStatus(appointment.id, "Em atendimento");
+    toast.success(`${appointment.petName}: atendimento iniciado`);
+  };
 
   const handlePriorityChange = (nextPriority) => {
     setExamForm((f) => ({ ...f, priority: nextPriority }));
@@ -159,6 +172,11 @@ const ClinicConsultation = () => {
 
     if (examForm.applyVaccine && !examForm.vacina_aplicada.trim()) {
       toast.error("Informe o nome da vacina aplicada ou desmarque a opção.");
+      return;
+    }
+
+    if (examForm.status_pagamento === PAYMENT_STATUS.PAID && !examForm.forma_pagamento) {
+      toast.error("Escolha a forma de pagamento ou deixe o pagamento como Pendente.");
       return;
     }
 
@@ -185,8 +203,8 @@ const ClinicConsultation = () => {
         extraItems: examForm.itens_adicionais,
         discount: examForm.desconto,
       }),
-      status_pagamento: examForm.status_pagamento || PAYMENT_STATUS.PAID,
-      forma_pagamento: examForm.forma_pagamento || "PIX",
+      status_pagamento: examForm.status_pagamento || PAYMENT_STATUS.PENDING,
+      forma_pagamento: examForm.forma_pagamento || "",
     };
 
     concludeAppointment(appointment.id, payload);
@@ -208,7 +226,7 @@ const ClinicConsultation = () => {
         valor_servico: returnPrice,
         valor_total: returnPrice,
         status_pagamento: PAYMENT_STATUS.PENDING,
-        forma_pagamento: "PIX",
+        forma_pagamento: "",
         vet: appointment.vet || DEFAULT_VET,
         priority: "Rotina",
         notes:
@@ -223,6 +241,12 @@ const ClinicConsultation = () => {
     toast.success(`Atendimento de ${appointment.petName} concluído com sucesso! Prontuário registrado.`);
     navigate("/clinica/agenda");
   };
+
+  const billingTotal = calculateAppointmentTotal({
+    basePrice: examForm.valor_servico,
+    extraItems: examForm.itens_adicionais,
+    discount: examForm.desconto,
+  });
 
   if (!appointment) {
     return (
@@ -252,7 +276,7 @@ const ClinicConsultation = () => {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-4">
       {/* Navegação e Cabeçalho do Paciente */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button
@@ -271,6 +295,17 @@ const ClinicConsultation = () => {
           <Badge className={`${statusStyles[appointment.status]} text-xs`}>
             {appointment.status}
           </Badge>
+          {canStart && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 gap-2 rounded-full border-primary/40 px-4 text-primary hover:bg-primary-soft"
+              onClick={handleStart}
+            >
+              <Play className="h-4 w-4" />
+              Iniciar atendimento
+            </Button>
+          )}
         </div>
       </div>
 
@@ -286,7 +321,7 @@ const ClinicConsultation = () => {
             <span className="font-semibold text-foreground">{appointment.petName}</span> (
             {appointment.species} · {appointment.breed}) · Tutor(a):{" "}
             <span className="font-medium text-foreground">{appointment.tutor}</span> · Horário:{" "}
-            {appointment.date} às {appointment.time}
+            {dateBR(appointment.date)} às {appointment.time}
           </p>
         </div>
       </div>
@@ -565,12 +600,12 @@ const ClinicConsultation = () => {
           onChangePaymentMethod={(m) => setExamForm((f) => ({ ...f, forma_pagamento: m }))}
         />
 
-        {/* Ações Finais */}
-        <div className="flex flex-col-reverse justify-end gap-3 pt-4 sm:flex-row sm:items-center">
+        {/* Documentos do atendimento */}
+        <div className="flex flex-col justify-end gap-3 pt-2 sm:flex-row sm:items-center">
           <Button
             type="button"
             variant="outline"
-            className="gap-1.5 rounded-full"
+            className="h-11 gap-1.5 rounded-full"
             onClick={() => navigate(`/clinica/documentos/${appointment.id}`)}
           >
             <FileBadge className="h-4 w-4 text-primary" />
@@ -580,20 +615,33 @@ const ClinicConsultation = () => {
           <Button
             type="button"
             variant="outline"
-            className="gap-1.5 rounded-full"
+            className="h-11 gap-1.5 rounded-full"
             onClick={() => navigate(`/clinica/prescricao/${appointment.id}`)}
           >
             <FileText className="h-4 w-4 text-primary" />
             Receituário Timbrado
           </Button>
+        </div>
 
-          <Button
-            type="submit"
-            className="gap-2 rounded-full gradient-primary text-primary-foreground shadow-soft"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            Concluir e registrar no prontuário
-          </Button>
+        {/* Barra fixa: "Concluir" sempre à vista, sem rolar até o fim */}
+        <div
+          data-testid="consultation-action-bar"
+          className="sticky bottom-0 z-30 -mx-4 border-t border-border bg-card/95 px-4 py-3 shadow-[0_-8px_24px_-16px_rgba(15,108,66,0.45)] backdrop-blur sm:bottom-4 sm:mx-0 sm:rounded-2xl sm:border sm:px-5"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <p className="truncate text-xs text-muted-foreground sm:text-sm">
+              <span className="font-semibold text-foreground">{appointment.petName}</span> · Total{" "}
+              <span className="font-semibold text-foreground">{formatCurrency(billingTotal)}</span> ·
+              Pagamento {examForm.status_pagamento === PAYMENT_STATUS.PAID ? "pago" : "pendente"}
+            </p>
+            <Button
+              type="submit"
+              className="h-12 w-full shrink-0 gap-2 rounded-2xl px-6 gradient-primary text-primary-foreground shadow-soft sm:w-auto"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Concluir e registrar no prontuário
+            </Button>
+          </div>
         </div>
       </form>
     </div>

@@ -397,21 +397,22 @@ const ClinicDashboard = () => {
       <ClinicDataStatus hasData={appointments.length > 0 || patients.length > 0} rows={2} />
 
       {/* KPIs Dinâmicos do Topo */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         {kpis.map(({ testId, label, value, icon: Icon, hint }) => (
           <Card
             key={label}
             data-testid={testId}
             className="border-border/70 shadow-card transition-transform hover:-translate-y-1"
           >
-            <CardContent className="flex items-center gap-4 p-5">
+            <CardContent className="flex items-center gap-4 p-5 2xl:flex-col 2xl:items-start 2xl:gap-3">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
                 <Icon className="h-5 w-5" />
               </span>
+              {/* Rótulo e apoio sempre inteiros: quebram em 2 linhas em vez de cortar. */}
               <div className="min-w-0">
                 <p className="text-2xl font-bold leading-none">{value}</p>
-                <p className="truncate text-sm font-medium">{label}</p>
-                <p className="truncate text-xs text-muted-foreground">{hint}</p>
+                <p className="mt-1 text-sm font-medium leading-snug">{label}</p>
+                <p className="text-xs leading-snug text-muted-foreground">{hint}</p>
               </div>
             </CardContent>
           </Card>

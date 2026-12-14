@@ -343,7 +343,7 @@ const PuppiesMarketplace = () => {
             <div className="flex items-center gap-2">
               <Button
                 onClick={() => setAnnounceOpen(true)}
-                className="rounded-full bg-warm text-foreground shadow-soft hover:bg-warm/90 font-semibold"
+                className="min-h-[44px] rounded-full font-semibold shadow-soft ring-1 ring-primary-foreground/30"
               >
                 <Plus className="mr-1.5 h-4 w-4" /> Anunciar para adoção
               </Button>
@@ -408,6 +408,7 @@ const PuppiesMarketplace = () => {
               onClick={loadMarketplaceListings}
               className="rounded-full h-11 w-11"
               title="Atualizar catálogo"
+              aria-label="Atualizar catálogo"
             >
               <RotateCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </Button>

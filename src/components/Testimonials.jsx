@@ -6,7 +6,6 @@ import { Quote, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
 
-import EmptyState from "@/components/EmptyState";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { testimonialsService } from "@/services/api";
 
@@ -119,6 +118,9 @@ const Testimonials = () => {
 
   const hasMultipleSlides = snaps.length > 1;
 
+  // Sem depoimentos de verdade, a seção não aparece.
+  if (!loading && !error && testimonials.length === 0) return null;
+
   const slideBasis =
     testimonials.length === 1
       ? "basis-full"
@@ -181,15 +183,6 @@ const Testimonials = () => {
               Tentar novamente
             </button>
           </div>
-        )}
-
-        {!loading && !error && testimonials.length === 0 && (
-          <EmptyState
-            title="Nenhum depoimento ainda"
-            description="Ainda não temos depoimentos."
-            compact
-            className="mx-auto max-w-2xl"
-          />
         )}
 
         {!loading && !error && testimonials.length > 0 && (

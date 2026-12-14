@@ -31,6 +31,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { dateBR, phoneBR } from "@/lib/clinicFormat";
 
 const getTodayBR = () => {
   const [y, m, d] = new Date().toISOString().split("T")[0].split("-");
@@ -57,7 +58,7 @@ export const generateDischargeBulletinPdf = ({
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
   const clinicAddress = profile?.address || "Endereço não cadastrado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const vetName = occupant?.vet || "Equipe da clínica";
 
   // Cabeçalho Timbrado
@@ -106,7 +107,7 @@ export const generateDischargeBulletinPdf = ({
     62,
   );
   doc.text(`Leito / Setor: ${bed?.name || "—"} (${bed?.sector || "—"})`, 110, 62);
-  doc.text(`Admissão: ${occupant?.admittedAt || "Hoje"}`, 20, 69);
+  doc.text(`Admissão: ${dateBR(occupant?.admittedAt) || "Hoje"}`, 20, 69);
   doc.text(`Data da Alta: ${getTodayBR()}`, 110, 69);
 
   let y = 85;
@@ -442,7 +443,7 @@ export const InpatientDischargeDialog = ({
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
   const clinicAddress = profile?.address || "Endereço não cadastrado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const schedule = Array.isArray(occupant.medicationSchedule) ? occupant.medicationSchedule : [];
   const evolutions = Array.isArray(occupant.evolutions) ? occupant.evolutions : [];
 
@@ -565,7 +566,7 @@ export const InpatientDischargeDialog = ({
                 </strong>
               </p>
               <p className="text-slate-500">
-                Admissão: <strong className="text-slate-900">{occupant.admittedAt || "Hoje"}</strong>{" "}
+                Admissão: <strong className="text-slate-900">{dateBR(occupant.admittedAt) || "Hoje"}</strong>{" "}
                 · Vet: <strong className="text-slate-900">{occupant.vet}</strong>
               </p>
             </div>

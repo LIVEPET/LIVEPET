@@ -11,7 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { exportReceiptPdf, formatCurrency } from "@/lib/clinicBilling";
+import { exportReceiptPdf, formatCurrency, isAppointmentPaid } from "@/lib/clinicBilling";
+import { dateBR, phoneBR } from "@/lib/clinicFormat";
 
 export const ClinicReceiptContent = ({
   appointment,
@@ -26,22 +27,23 @@ export const ClinicReceiptContent = ({
   const extraItems = Array.isArray(appointment.itens_adicionais) ? appointment.itens_adicionais : [];
   const discount = Number(appointment.desconto ?? 0);
   const total = Number(appointment.valor_total ?? (basePrice + extraItems.reduce((acc, i) => acc + (Number(i.valor) || 0), 0) - discount));
-  const paymentMethod = appointment.forma_pagamento || "PIX";
-  const paymentDate = appointment.data_pagamento || appointment.date || new Date().toLocaleDateString("pt-BR");
+  const paymentMethod = appointment.forma_pagamento || "";
+  const paid = isAppointmentPaid(appointment);
+  const paymentDate = dateBR(appointment.data_pagamento || appointment.date) || new Date().toLocaleDateString("pt-BR");
   const receiptNumber = appointment.numero_recibo || `REC-${String(appointment.id).replace(/\D/g, "").slice(-4) || "1001"}`;
 
   const receiptData = {
     receiptNumber,
     clinicName: profile?.name || "LIVEPET CLÍNICA VETERINÁRIA",
     crmv: profile?.crmv || "",
-    phone: profile?.phone || profile?.whatsapp || "",
+    phone: phoneBR(profile?.phone || profile?.whatsapp || ""),
     email: profile?.email || "",
     address: profile?.address || "",
     petName: appointment.petName,
     species: appointment.species,
     breed: appointment.breed,
     tutorName: appointment.tutor,
-    tutorPhone: appointment.phone,
+    tutorPhone: phoneBR(appointment.phone),
     vetName: appointment.vet,
     serviceName: appointment.service,
     basePrice,
@@ -49,6 +51,7 @@ export const ClinicReceiptContent = ({
     discount,
     total,
     paymentMethod,
+    paid,
     paymentDate,
   };
 
@@ -84,9 +87,19 @@ export const ClinicReceiptContent = ({
         <Badge
           variant="outline"
           data-testid="receipt-payment-badge"
-          className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 gap-1 text-xs"
+          className={
+            paid
+              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 gap-1 text-xs"
+              : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 gap-1 text-xs"
+          }
         >
-          <CheckCircle2 className="h-3 w-3" /> PAGO
+          {paid ? (
+            <>
+              <CheckCircle2 className="h-3 w-3" /> PAGO
+            </>
+          ) : (
+            "PENDENTE"
+          )}
         </Badge>
       </div>
 
@@ -124,7 +137,7 @@ export const ClinicReceiptContent = ({
             <div>
               <span className="block font-semibold uppercase text-[10px] text-muted-foreground">Tutor / Contato</span>
               <p className="font-medium text-foreground">{appointment.tutor}</p>
-              <p className="text-muted-foreground">{appointment.phone || "—"}</p>
+              <p className="text-muted-foreground">{phoneBR(appointment.phone) || "—"}</p>
             </div>
           </div>
 
@@ -162,14 +175,24 @@ export const ClinicReceiptContent = ({
           </div>
 
           {/* Informações de Pagamento e Quitação */}
-          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs text-emerald-800 dark:text-emerald-300">
-            <p className="font-semibold flex items-center gap-1.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Quitado via {paymentMethod}
-            </p>
-            <p className="text-[11px] opacity-90 mt-0.5">
-              Valor de {formatCurrency(total)} recebido em {paymentDate}. Veterinário(a) responsável: {appointment.vet}.
-            </p>
-          </div>
+          {paid ? (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs text-emerald-800 dark:text-emerald-300">
+              <p className="font-semibold flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" /> Quitado
+                {paymentMethod ? ` via ${paymentMethod}` : ""}
+              </p>
+              <p className="text-[11px] opacity-90 mt-0.5">
+                Valor de {formatCurrency(total)} recebido em {paymentDate}. Veterinário(a) responsável: {appointment.vet}.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300">
+              <p className="font-semibold">Pagamento pendente</p>
+              <p className="text-[11px] opacity-90 mt-0.5">
+                Valor de {formatCurrency(total)} ainda não recebido. Veterinário(a) responsável: {appointment.vet}.
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-end gap-2 pt-3 border-t border-border/60">

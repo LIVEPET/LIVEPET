@@ -29,6 +29,7 @@ import {
   buildPatientVaccinationHistory,
   getTodayIso,
 } from "@/lib/vaccineSchedule";
+import { dateBR } from "@/lib/clinicFormat";
 
 const SUGGESTED_VACCINES = [
   "V8 / V10 Polivalente Canina",
@@ -238,7 +239,7 @@ export const PatientVaccinationSection = ({
                     </span>
                     <span className="font-medium text-foreground flex items-center gap-1">
                       <Calendar className="h-3 w-3 text-muted-foreground" />
-                      {dose.data_aplicacao}
+                      {dateBR(dose.data_aplicacao)}
                     </span>
                   </div>
 
@@ -247,7 +248,7 @@ export const PatientVaccinationSection = ({
                       <Clock className="h-3 w-3" /> Próxima Dose / Reforço:
                     </span>
                     <span className="text-[11px] font-semibold text-foreground">
-                      {dose.proxima_dose || "Dose única"}
+                      {dateBR(dose.proxima_dose) || "Dose única"}
                       {dose.status.detail ? ` (${dose.status.detail})` : ""}
                     </span>
                   </div>

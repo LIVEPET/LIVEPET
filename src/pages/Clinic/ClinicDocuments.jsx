@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { buildVitals, formatNumber } from "@/lib/clinicVitals";
 import { formatDateBR, resolveVetCrmv } from "./ClinicPrescription";
+import { phoneBR } from "@/lib/clinicFormat";
 
 export const CLINICAL_DOCUMENT_TEMPLATES = [
   {
@@ -163,7 +164,7 @@ export const generateClinicalDocumentPdf = ({
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv ? `CRMV: ${profile.crmv}` : "CRMV Institucional";
   const clinicAddress = profile?.address || "Endereço não informado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const resolvedVet = vetName || subject?.vet || "Equipe da clínica";
   const vetCrmv = resolveVetCrmv(resolvedVet, profile);
 
@@ -216,7 +217,7 @@ export const generateClinicalDocumentPdf = ({
     67,
   );
   doc.text(`Peso: ${vitals?.peso || "—"}`, 20, 73);
-  doc.text(`Telefone: ${subject?.phone || "—"}`, 110, 67);
+  doc.text(`Telefone: ${phoneBR(subject?.phone) || "—"}`, 110, 67);
   doc.text(`Veterinário(a): ${resolvedVet}`, 110, 73);
 
   let y = 88;
@@ -381,7 +382,7 @@ export const ClinicalDocumentsContent = ({
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
   const clinicAddress = profile?.address || "Endereço não cadastrado no perfil";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const resolvedVet = vetName.trim() || subject.vet || "Equipe da clínica";
   const vetCrmv = resolveVetCrmv(resolvedVet, profile);
 
@@ -599,7 +600,7 @@ export const ClinicalDocumentsContent = ({
                 Tutor(a): <span className="text-sm font-bold">{subject.tutor}</span>
               </p>
               <p className="text-slate-600">
-                <strong>Telefone:</strong> {subject.phone}
+                <strong>Telefone:</strong> {phoneBR(subject.phone)}
               </p>
               <p className="text-slate-600">
                 <strong>Veterinário(a):</strong> {resolvedVet}

@@ -72,6 +72,11 @@ const Header = () => {
                 }`}
               >
                 {item.label}
+                {item.soon && (
+                  <span className="ml-1.5 rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[10px] font-bold leading-none text-foreground">
+                    Em breve
+                  </span>
+                )}
                 <span
                   aria-hidden="true"
                   className={`pointer-events-none absolute bottom-1 left-1/2 h-0.5 -translate-x-1/2 rounded-full bg-primary transition-all duration-300 ${

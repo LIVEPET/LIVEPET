@@ -35,6 +35,7 @@ import {
 } from "@/lib/clinicProfile";
 import { ConfirmRemoveDialog, HoursDialog, ServiceDialog, TeamDialog } from "./ProfileEditors";
 import ClinicDataStatus from "./ClinicDataStatus";
+import { phoneBR } from "@/lib/clinicFormat";
 
 const headerClass = "flex-row items-center justify-between space-y-0";
 
@@ -535,7 +536,7 @@ const ClinicProfile = () => {
           <Card className="border-border/70 shadow-card">
             <CardContent className="space-y-2 p-5 text-sm text-muted-foreground">
               <p className="flex items-center gap-2"><Mail className="h-4 w-4" /> {form.email || "Não informado"}</p>
-              <p className="flex items-center gap-2"><Phone className="h-4 w-4" /> {form.phone || "Não informado"}</p>
+              <p className="flex items-center gap-2"><Phone className="h-4 w-4" /> {phoneBR(form.phone) || "Não informado"}</p>
               <p className="flex items-center gap-2"><MapPin className="h-4 w-4" /> {form.address || "Não informado"}</p>
             </CardContent>
           </Card>

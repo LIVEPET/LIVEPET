@@ -70,6 +70,31 @@ const getWeekStart = (d) => {
   return date;
 };
 
+// "2026-06-01" -> Date local (new Date("2026-06-01") seria meia-noite UTC
+// e, no Brasil, cairia no dia anterior).
+const parseLocalDate = (key) => {
+  const [y, m, d] = String(key).split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+};
+
+const formatDateBR = (key) => parseLocalDate(key).toLocaleDateString("pt-BR");
+
+// Registro mais recente até hoje; se só houver registros futuros, o próximo.
+const findReferenceEvent = (events, petIds, todayKey) => {
+  const mine = events.filter((e) => petIds.includes(e.petId) && e.date);
+  // Reforço "Previsto" que já passou não é registro feito: fica de fora.
+  const past = mine
+    .filter((e) => e.date <= todayKey && e.status !== "Previsto")
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (past.length) return { event: past[0], kind: "ultimo" };
+  const future = mine
+    .filter((e) => e.date > todayKey)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (future.length) return { event: future[0], kind: "proximo" };
+  const any = [...mine].sort((a, b) => b.date.localeCompare(a.date));
+  return any.length ? { event: any[0], kind: "ultimo" } : null;
+};
+
 const formatAge = (birthDateStr) => {
   if (!birthDateStr) return "Idade não informada";
   try {
@@ -206,15 +231,37 @@ const MedicalHistory = () => {
           setEvents(compiledEvents);
 
           // Seleciona o pet requisitado por query param ou todos por padrão
+          let initialIds;
           if (urlPetId) {
             const match = adaptedPets.find(
               (p) => String(p.id) === String(urlPetId),
             );
-            setSelectedPets(match ? [match.id] : [adaptedPets[0].id]);
-            setTargetPetId(String(match ? match.id : adaptedPets[0].id));
+            initialIds = [match ? match.id : adaptedPets[0].id];
+            setTargetPetId(String(initialIds[0]));
           } else {
-            setSelectedPets(adaptedPets.map((p) => p.id));
+            initialIds = adaptedPets.map((p) => p.id);
             setTargetPetId(String(adaptedPets[0].id));
+          }
+          setSelectedPets(initialIds);
+
+          // Se a semana atual estiver vazia, abre na semana do último
+          // registro (ou do próximo previsto), para o histórico não
+          // parecer sumido.
+          const currentStart = getWeekStart(new Date());
+          const currentEnd = new Date(currentStart);
+          currentEnd.setDate(currentEnd.getDate() + 6);
+          const hasThisWeek = compiledEvents.some((e) => {
+            if (!initialIds.includes(e.petId) || !e.date) return false;
+            const d = parseLocalDate(e.date);
+            return d >= currentStart && d <= currentEnd;
+          });
+          if (!hasThisWeek) {
+            const ref = findReferenceEvent(
+              compiledEvents,
+              initialIds,
+              new Date().toISOString().slice(0, 10),
+            );
+            if (ref) setWeekStart(getWeekStart(parseLocalDate(ref.event.date)));
           }
         } else {
           setPets([]);
@@ -268,6 +315,17 @@ const MedicalHistory = () => {
   }, [visiblePets, weekDays, events]);
 
   const todayKey = new Date().toISOString().slice(0, 10);
+
+  const weekHasEvents = Object.values(eventsByPetDay).some((days) =>
+    Object.values(days).some((list) => list.length > 0),
+  );
+  const reference = useMemo(
+    () => findReferenceEvent(events, selectedPets, todayKey),
+    [events, selectedPets, todayKey],
+  );
+  const referencePet = reference
+    ? pets.find((p) => p.id === reference.event.petId)
+    : null;
 
   const shiftWeek = (delta) => {
     const d = new Date(weekStart);
@@ -554,10 +612,14 @@ const MedicalHistory = () => {
               size="icon"
               onClick={() => shiftWeek(-1)}
               aria-label="Semana anterior"
+              className="h-11 w-11 shrink-0"
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <div className="flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm font-medium">
+            <div
+              className="flex items-center gap-2 rounded-full bg-muted px-4 py-2 text-sm font-medium"
+              aria-live="polite"
+            >
               <CalendarDays className="h-4 w-4 text-primary" />
               {formatRange()}
             </div>
@@ -566,12 +628,14 @@ const MedicalHistory = () => {
               size="icon"
               onClick={() => shiftWeek(1)}
               aria-label="Próxima semana"
+              className="h-11 w-11 shrink-0"
             >
               <ChevronRight className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
               size="sm"
+              className="min-h-[44px]"
               onClick={() => setWeekStart(getWeekStart(new Date()))}
             >
               Hoje
@@ -591,6 +655,35 @@ const MedicalHistory = () => {
             })}
           </div>
         </div>
+
+        {visiblePets.length > 0 && !weekHasEvents && reference && (
+          <div
+            role="status"
+            className="mb-4 flex flex-col gap-3 rounded-2xl border border-primary/20 bg-primary-soft/50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-3">
+              <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <p className="text-sm text-foreground">
+                <span className="font-semibold">Nada registrado nesta semana.</span>{" "}
+                {reference.kind === "ultimo" ? "Último registro" : "Próximo registro"}:{" "}
+                <span className="font-semibold">{formatDateBR(reference.event.date)}</span>
+                {" · "}
+                {reference.event.title}
+                {referencePet && visiblePets.length > 1 ? ` (${referencePet.name})` : ""}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-[44px] shrink-0 rounded-full border-primary/40 text-primary hover:bg-primary/10"
+              onClick={() =>
+                setWeekStart(getWeekStart(parseLocalDate(reference.event.date)))
+              }
+            >
+              Ver essa semana
+            </Button>
+          </div>
+        )}
 
         {visiblePets.length === 0 ? (
           <Card className="p-10 text-center text-muted-foreground">

@@ -28,6 +28,7 @@ import {
   computeMedicationStats,
   generateDischargeBulletinPdf,
 } from "./InpatientDischargeBulletin";
+import { phoneBR } from "@/lib/clinicFormat";
 
 /**
  * Página dedicada para emissão do Boletim de Alta Hospitalar Timbrado e encerramento da internação.
@@ -67,7 +68,7 @@ const ClinicInpatientDischargePage = () => {
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
   const clinicAddress = profile?.address || "Endereço da Clínica";
-  const clinicPhone = profile?.phone || profile?.whatsapp || "Telefone não informado";
+  const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
 
   const medStats = computeMedicationStats(occupant.medicationSchedule);
   const evolutions = occupant.evolutions || [];

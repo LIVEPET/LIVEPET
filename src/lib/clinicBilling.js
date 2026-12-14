@@ -69,6 +69,14 @@ export const calculateAppointmentTotal = ({
 };
 
 /**
+ * Diz se o atendimento conta como pago: marcado "Pago", ou concluído sem estar
+ * marcado "Pendente" (registros antigos, de antes de existir o status).
+ */
+export const isAppointmentPaid = (a) =>
+  a?.status_pagamento === PAYMENT_STATUS.PAID ||
+  (a?.status === "Concluído" && a?.status_pagamento !== PAYMENT_STATUS.PENDING);
+
+/**
  * Calcula a receita acumulada total e contadores de pagamentos a partir dos agendamentos.
  */
 export const computeClinicRevenue = (appointments = []) => {
@@ -130,7 +138,8 @@ export const exportReceiptPdf = (receiptData) => {
     extraItems = [],
     discount = 0,
     total = 0,
-    paymentMethod = "PIX",
+    paymentMethod = "",
+    paid = true,
     paymentDate = new Date().toLocaleDateString("pt-BR"),
   } = receiptData;
 
@@ -248,14 +257,18 @@ export const exportReceiptPdf = (receiptData) => {
   doc.setTextColor(21, 128, 61);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  doc.text("VALOR TOTAL PAGO:", 114, currentY + 7);
+  doc.text(paid ? "VALOR TOTAL PAGO:" : "VALOR TOTAL:", 114, currentY + 7);
   doc.setFontSize(14);
   doc.text(formatCurrency(total), 192, currentY + 8, { align: "right" });
 
   doc.setFontSize(8.5);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(71, 85, 105);
-  doc.text(`Status: PAGO via ${paymentMethod}`, 114, currentY + 16);
+  doc.text(
+    paid ? `Status: PAGO${paymentMethod ? ` via ${paymentMethod}` : ""}` : "Status: PAGAMENTO PENDENTE",
+    114,
+    currentY + 16,
+  );
 
   // Termo de Quitação & Assinatura
   currentY += 38;
@@ -263,7 +276,9 @@ export const exportReceiptPdf = (receiptData) => {
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    "Declaramos ter recebido o valor acima discriminado referente aos serviços veterinários prestados.",
+    paid
+      ? "Declaramos ter recebido o valor acima discriminado referente aos serviços veterinários prestados."
+      : "Valor acima discriminado referente aos serviços veterinários prestados. Pagamento ainda não recebido.",
     14,
     currentY,
   );
