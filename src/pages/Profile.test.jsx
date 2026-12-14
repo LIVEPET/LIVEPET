@@ -1,11 +1,11 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import Profile from "./Profile";
 import EditProfile from "./EditProfile";
-import { authService, petsService } from "@/services/api";
+import { authService, petsService, photosService } from "@/services/api";
 
 vi.mock("@/services/api", () => ({
   authService: {
@@ -16,6 +16,7 @@ vi.mock("@/services/api", () => ({
     logout: vi.fn(),
   },
   petsService: { list: vi.fn() },
+  photosService: { list: vi.fn(), add: vi.fn(), remove: vi.fn() },
 }));
 
 vi.mock("@/lib/image", () => ({
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   authService.getMe.mockResolvedValue(TUTOR);
   petsService.list.mockResolvedValue(PETS);
+  photosService.list.mockResolvedValue([]);
 });
 
 describe("<Profile />", () => {
@@ -107,7 +109,7 @@ describe("<Profile />", () => {
     });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "Yasmim Lima");
@@ -236,7 +238,7 @@ describe("<Profile />", () => {
     renderizar();
 
     // Passo a passo do erro da #153: editar, trocar o nome, cancelar e abrir de novo
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "Nome que desisti");
@@ -245,7 +247,7 @@ describe("<Profile />", () => {
     expect(screen.queryByLabelText(/Nome Completo/i)).not.toBeInTheDocument();
     expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Editar meus dados/i }));
+    await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
     expect(await screen.findByLabelText(/Nome Completo/i)).toHaveValue("Yasmim Souza");
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
@@ -254,7 +256,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     expect(await screen.findByText("Editar Perfil do Tutor")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Voltar para o perfil/i }));
@@ -266,7 +268,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoNome = await screen.findByLabelText(/Nome Completo/i);
     await user.clear(campoNome);
     await user.type(campoNome, "   ");
@@ -281,7 +283,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoTel = await screen.findByLabelText(/Telefone/i);
     await user.clear(campoTel);
     await user.type(campoTel, "6399999");
@@ -301,7 +303,7 @@ describe("<Profile />", () => {
     authService.updateMe.mockResolvedValue({ ...TUTOR, estado: "TO" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoUf = await screen.findByLabelText(/Estado \(UF\)/i);
     expect(campoUf.tagName).toBe("SELECT");
     expect(within(campoUf).getAllByRole("option")).toHaveLength(28); // "Selecione" + 27 UFs
@@ -320,7 +322,7 @@ describe("<Profile />", () => {
     authService.getMe.mockResolvedValue({ ...TUTOR, estado: "Goiás" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     expect(await screen.findByText("Escolha uma UF da lista.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
 
@@ -333,7 +335,7 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     const campoBio = await screen.findByLabelText(/Bio/i);
     expect(screen.getByText("0/500")).toBeInTheDocument();
 
@@ -398,7 +400,7 @@ describe("<Profile />", () => {
     authService.updateMe.mockResolvedValue({ ...TUTOR, foto_url: "data:image/jpeg;base64,FOTO_NOVA" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
 
     expect(await screen.findByText("A foto nova será salva ao confirmar as alterações.")).toBeInTheDocument();
@@ -415,13 +417,13 @@ describe("<Profile />", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Editar meus dados/i }));
+    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
     await screen.findByText("A foto nova será salva ao confirmar as alterações.");
     await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
 
     expect(authService.updateMe).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: /Editar meus dados/i }));
+    await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
     await screen.findByLabelText(/Nome Completo/i);
     expect(screen.queryByText("A foto nova será salva ao confirmar as alterações.")).not.toBeInTheDocument();
   });
@@ -610,5 +612,128 @@ describe("<Profile />", () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("Sessão encerrada");
     expect(screen.getByText("Tela de entrar")).toBeInTheDocument();
+  });
+
+  const ALBUM = [
+    { id: 1, foto: "data:image/jpeg;base64,UM" },
+    { id: 2, foto: "data:image/jpeg;base64,DOIS" },
+    { id: 3, foto: "data:image/jpeg;base64,TRES" },
+  ];
+
+  it("álbum vazio convida a adicionar e conta zero fotos", async () => {
+    renderizar();
+
+    expect(await screen.findByText("0 de 6")).toBeInTheDocument();
+    expect(screen.getByText(/Só você vê este álbum/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adicionar fotos ao álbum" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: /^0\s*fotos$/ })).toHaveAttribute("href", "#minhas-fotos");
+  });
+
+  it("adiciona fotos ao álbum e atualiza a contagem", async () => {
+    const user = userEvent.setup();
+    let id = 0;
+    photosService.add.mockImplementation(async (foto) => ({ id: ++id, foto }));
+    renderizar();
+    await screen.findByText("0 de 6");
+
+    await user.upload(screen.getByTestId("foto-album-input"), [imagem("a.jpg"), imagem("b.jpg")]);
+
+    expect(await screen.findByText("2 de 6")).toBeInTheDocument();
+    expect(photosService.add).toHaveBeenCalledTimes(2);
+    expect(photosService.add).toHaveBeenCalledWith("data:image/jpeg;base64,FOTO_NOVA");
+    expect(screen.getByRole("link", { name: /^2\s*fotos$/ })).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("2 fotos adicionadas!");
+    expect(authService.updateMe).not.toHaveBeenCalled();
+  });
+
+  it("não passa de 6 fotos: envia só o que cabe e avisa", async () => {
+    const user = userEvent.setup();
+    photosService.list.mockResolvedValue([1, 2, 3, 4, 5].map((n) => ({ id: n, foto: `data:image/jpeg;base64,${n}` })));
+    photosService.add.mockResolvedValue({ id: 6, foto: "data:image/jpeg;base64,6" });
+    renderizar();
+    await screen.findByText("5 de 6");
+
+    await user.upload(screen.getByTestId("foto-album-input"), [imagem("a.jpg"), imagem("b.jpg")]);
+
+    expect(await screen.findByText("6 de 6")).toBeInTheDocument();
+    expect(photosService.add).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("Cabem só mais 1 no álbum.", expect.anything());
+    expect(screen.queryByRole("button", { name: "Adicionar fotos ao álbum" })).not.toBeInTheDocument();
+  });
+
+  it("falha ao salvar uma foto avisa e não finge que entrou", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    photosService.add.mockRejectedValue(new Error("Falha na rede"));
+    renderizar();
+    await screen.findByText("0 de 6");
+
+    await user.upload(screen.getByTestId("foto-album-input"), imagem());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Não foi possível salvar a foto.", expect.anything()),
+    );
+    expect(screen.getByText("0 de 6")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adicionar fotos ao álbum" })).toBeEnabled();
+  });
+
+  it("abre em tela cheia e passa com as setas, o teclado e o dedo", async () => {
+    const user = userEvent.setup();
+    photosService.list.mockResolvedValue(ALBUM);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Abrir foto 2 de 3" }));
+    const visor = await screen.findByRole("dialog", { name: "Foto 2 de 3" });
+
+    await user.click(within(visor).getByRole("button", { name: "Próxima foto" }));
+    expect(within(visor).getByRole("img", { name: "Foto 3 do álbum" })).toHaveAttribute("src", ALBUM[2].foto);
+    await user.keyboard("{ArrowRight}");
+    expect(within(visor).getByRole("img", { name: "Foto 1 do álbum" })).toBeInTheDocument();
+    await user.keyboard("{ArrowLeft}");
+    expect(within(visor).getByRole("img", { name: "Foto 3 do álbum" })).toBeInTheDocument();
+
+    const area = within(visor).getByTestId("foto-em-tela-cheia");
+    fireEvent.touchStart(area, { touches: [{ clientX: 40 }], changedTouches: [{ clientX: 40 }] });
+    fireEvent.touchEnd(area, { changedTouches: [{ clientX: 220 }] });
+    expect(within(visor).getByRole("img", { name: "Foto 2 do álbum" })).toBeInTheDocument();
+    fireEvent.touchStart(area, { touches: [{ clientX: 200 }], changedTouches: [{ clientX: 200 }] });
+    fireEvent.touchEnd(area, { changedTouches: [{ clientX: 180 }] }); // arrasto curto não passa
+    expect(within(visor).getByRole("img", { name: "Foto 2 do álbum" })).toBeInTheDocument();
+  });
+
+  it("só apaga a foto depois de confirmar", async () => {
+    const user = userEvent.setup();
+    photosService.list.mockResolvedValue(ALBUM);
+    photosService.remove.mockResolvedValue(null);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Abrir foto 3 de 3" }));
+    await user.click(await screen.findByRole("button", { name: "Apagar foto" }));
+    await user.click(screen.getByRole("button", { name: /^Cancelar$/ }));
+    expect(photosService.remove).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Apagar foto" }));
+    await user.click(screen.getByRole("button", { name: "Sim, apagar" }));
+
+    expect(photosService.remove).toHaveBeenCalledWith(3);
+    // Era a última da fila: mostra a anterior
+    expect(await screen.findByRole("dialog", { name: "Foto 2 de 2" })).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("Foto apagada.");
+  });
+
+  it("álbum que não carrega não derruba o perfil e deixa tentar de novo", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    photosService.list.mockRejectedValueOnce(new Error("Falha na rede"));
+    renderizar();
+
+    expect(await screen.findByText("Não foi possível carregar suas fotos.")).toBeInTheDocument();
+    expect(screen.getByText("Yasmim Souza")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar fotos ao álbum" })).not.toBeInTheDocument();
+
+    photosService.list.mockResolvedValue(ALBUM);
+    await user.click(screen.getByRole("button", { name: "Carregar fotos de novo" }));
+
+    expect(await screen.findByText("3 de 6")).toBeInTheDocument();
   });
 });

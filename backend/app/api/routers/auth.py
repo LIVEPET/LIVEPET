@@ -13,7 +13,16 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User
-from app.schemas.user import LoginRequest, Token, UserCreate, UserResponse, UserUpdate
+from app.models.user_photo import UserPhoto
+from app.schemas.user import (
+    LoginRequest,
+    Token,
+    UserCreate,
+    UserPhotoCreate,
+    UserPhotoResponse,
+    UserResponse,
+    UserUpdate,
+)
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
@@ -163,3 +172,62 @@ def update_me(
     db.refresh(current_user)
     return current_user
 
+
+LIMITE_FOTOS = 6
+
+
+@router.get(
+    "/me/fotos",
+    response_model=list[UserPhotoResponse],
+    summary="Listar o álbum de fotos do tutor autenticado",
+)
+def list_my_photos(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return db.query(UserPhoto).filter(UserPhoto.user_id == current_user.id).order_by(UserPhoto.id).all()
+
+
+@router.post(
+    "/me/fotos",
+    response_model=UserPhotoResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Adicionar uma foto ao álbum",
+)
+def add_my_photo(
+    photo_in: UserPhotoCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Trava a linha do tutor para dois envios ao mesmo tempo não passarem do limite.
+    db.query(User.id).filter(User.id == current_user.id).with_for_update().first()
+    total = db.query(UserPhoto).filter(UserPhoto.user_id == current_user.id).count()
+    if total >= LIMITE_FOTOS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Seu álbum já tem {LIMITE_FOTOS} fotos. Apague uma para colocar outra.",
+        )
+
+    photo = UserPhoto(user_id=current_user.id, foto=photo_in.foto)
+    db.add(photo)
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+@router.delete(
+    "/me/fotos/{foto_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Apagar uma foto do álbum",
+)
+def delete_my_photo(
+    foto_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    photo = (
+        db.query(UserPhoto)
+        .filter(UserPhoto.id == foto_id, UserPhoto.user_id == current_user.id)
+        .first()
+    )
+    if not photo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Foto não encontrada.")
+    db.delete(photo)
+    db.commit()

@@ -100,3 +100,27 @@ class LoginRequest(BaseModel):
     """Schema para login via JSON."""
     email: EmailStr
     senha: str = Field(..., min_length=1)
+
+
+MAX_FOTO_ALBUM_CHARS = 1_500_000
+
+
+class UserPhotoCreate(BaseModel):
+    """Foto nova do álbum: só imagem enviada pelo próprio tutor, nunca link externo."""
+    foto: str
+
+    @field_validator("foto")
+    def check_foto(cls, v: str) -> str:
+        if not v.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")):
+            raise ValueError("Envie uma imagem em JPG, PNG ou WEBP.")
+        if len(v) > MAX_FOTO_ALBUM_CHARS:
+            raise ValueError("A foto ficou grande demais. Escolha outra imagem.")
+        return v
+
+
+class UserPhotoResponse(BaseModel):
+    id: int
+    foto: str
+    criado_em: datetime
+
+    model_config = ConfigDict(from_attributes=True)
