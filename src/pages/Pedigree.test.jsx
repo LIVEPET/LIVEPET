@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Pedigree from "./Pedigree";
+import { priceFor } from "@/components/pedigree/officialData";
 import { lineageService, petsService } from "@/services/api";
 
 vi.mock("@/services/api", () => ({
@@ -57,7 +58,8 @@ beforeEach(() => {
 describe("Pedigree", () => {
   it("mostra a árvore com código LivePet e sem barra de categorias", async () => {
     renderizar();
-    expect(await screen.findByText("Zeus")).toBeInTheDocument();
+    await abrir("Árvore");
+    expect(screen.getByText("Zeus")).toBeInTheDocument();
     expect(screen.getByText("LP-1234ABCD")).toBeInTheDocument();
     expect(screen.getByText("LP-AB12CD34")).toBeInTheDocument();
     expect(screen.getByText("Aprovado")).toBeInTheDocument();
@@ -68,7 +70,8 @@ describe("Pedigree", () => {
 
   it("leva ao cadastro pelo espaço vazio e salva sem alterar o vínculo aprovado", async () => {
     renderizar();
-    await userEvent.click(await screen.findByRole("button", { name: /Adicionar Mãe/ }));
+    await abrir("Árvore");
+    await userEvent.click(screen.getByRole("button", { name: /Adicionar Mãe/ }));
     await userEvent.type(screen.getByLabelText("Nome da mãe"), "Luna");
     await userEvent.click(screen.getByRole("button", { name: "Salvar família" }));
     expect(lineageService.updateLineage).toHaveBeenCalledWith(
@@ -82,7 +85,7 @@ describe("Pedigree", () => {
     lineageService.searchByToken.mockResolvedValue({ id: 40, nome: "Luna", raca: "Golden", tutor_nome: "Pessoa Exemplo", tutor_cidade: "Cidade Exemplo" });
     lineageService.createRequest.mockResolvedValue({});
     renderizar();
-    await abrir("Cadastrar");
+    await abrir("Família");
     const mae = screen.getByRole("group", { name: "Mãe" });
     await userEvent.click(within(mae).getByRole("button", { name: "Tenho o código" }));
     await userEvent.type(within(mae).getByLabelText(/Código LivePet/), "lp-99aa88bb");
@@ -107,12 +110,49 @@ describe("Pedigree", () => {
     expect(lineageService.approveRequest).toHaveBeenCalledWith(5);
   });
 
-  it("explica o documento oficial com sites, conforme a espécie", async () => {
+  it("abre no pedido e monta a ficha sem salvar nada nem fingir validação", async () => {
+    window.print = vi.fn();
+    renderizar();
+    expect(await screen.findByRole("tab", { name: /Certificado/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("button", { name: /Filhote de pais com pedigree/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^CBKC/ }));
+    expect(screen.getByLabelText("Nome", { selector: "#ficha_nome" })).toHaveValue("Thor");
+    expect(screen.getByLabelText("Registro", { selector: "#ficha_pai_registro" })).toHaveValue("LP-1234ABCD");
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    // Thor nasceu em 2023: a tabela da CBKC vai só até 180 dias.
+    expect(screen.getByText("Valor não publicado: consulte o clube.")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Achar um Kennel Club/ })[0]).toHaveAttribute("href", "https://cbkc.org/clubes");
+    expect(screen.getByRole("list", { name: "Andamento" })).toHaveTextContent("O envio automático ainda não existe");
+    await userEvent.click(screen.getByRole("button", { name: "Imprimir ficha" }));
+    expect(window.print).toHaveBeenCalled();
+    expect(screen.getByTestId("ficha-impressa")).toHaveTextContent("não é um pedigree nem um certificado");
+    expect(lineageService.updateLineage).not.toHaveBeenCalled();
+    expect(petsService.update).not.toHaveBeenCalled();
+  });
+
+  it("guarda o número de um pedigree que já existe, mexendo só no registro", async () => {
     renderizar("/pedigree?petId=8");
-    await abrir("Oficial");
-    expect(screen.getByRole("button", { name: "Gato" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("link", { name: /Clubes filiados/ })).toHaveAttribute("href", "https://www.fifebrasil.com.br/clubes-afiliados");
-    await userEvent.click(screen.getByRole("button", { name: "Cachorro" }));
-    expect(screen.getByRole("link", { name: /Achar um Kennel Club/ })).toHaveAttribute("href", "https://cbkc.org/clubes");
+    await userEvent.click(await screen.findByRole("button", { name: "Já tenho" }));
+    await userEvent.type(screen.getByLabelText(/Número do registro/), "12345");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar número" }));
+    expect(lineageService.updateLineage).toHaveBeenCalledWith(8, { registro: "Clube do Gato 12345" });
+  });
+});
+
+describe("preço pela idade", () => {
+  const hoje = new Date(2026, 11, 14);
+  const valores = (orgao, nascimento) => priceFor(orgao, "ninhada", nascimento, hoje).rows.map(([, valor]) => valor);
+
+  it("segue as faixas publicadas", () => {
+    expect(valores("cbkc", "2026-09-15")).toEqual(["R$ 70,00", "R$ 140,00"]); // 90 dias
+    expect(valores("cbkc", "2026-09-14")).toEqual(["R$ 81,00", "R$ 162,00"]); // 91 dias
+    expect(valores("cbkc", "2026-06-16")).toEqual([]); // 181 dias
+    expect(valores("sobraci", "2026-05-18")).toEqual(["R$ 70,00"]); // 210 dias
+    expect(valores("sobraci", "2026-05-17")).toEqual(["R$ 79,00"]); // 211 dias
+    expect(valores("cgrm", "2026-09-14")).toEqual(["R$ 30,00"]); // 3 meses no dia
+    expect(valores("cgrm", "2026-09-13")).toEqual(["R$ 45,00"]);
+    expect(valores("cbg", "2026-08-15")).toEqual(["R$ 42,00"]); // ainda não completou 4 meses
+    expect(valores("cbg", "2026-08-14")).toEqual(["R$ 84,00"]);
+    expect(valores("cbkc", "")).toEqual([]);
   });
 });
