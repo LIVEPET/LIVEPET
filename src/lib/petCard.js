@@ -11,7 +11,7 @@ export const buildPetTags = (pet) => {
   return [...new Set(tags)];
 };
 
-const formatarPeso = (peso) =>
+export const formatarPeso = (peso) =>
   `${Number(peso).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} kg`;
 
 /**

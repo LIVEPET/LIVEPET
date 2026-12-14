@@ -11,7 +11,6 @@ export const publicNavItems = [
 export const memberNavItems = [
   { label: "Início", to: "/" },
   { label: "Pets", to: "/pets" },
-  { label: "Saúde", to: "/saude" },
   // Curtidas e mensagens ainda não existem, por isso o aviso.
   { label: "MatchPet", to: "/matchpet", soon: true },
   { label: "Vitrine Pet", to: "/vitrine-pet" },
@@ -23,13 +22,12 @@ export const isActivePath = (pathname, to) => {
   if (to === "/pets") {
     return (
       pathname.startsWith("/pets") ||
+      pathname.startsWith("/saude") ||
+      pathname.startsWith("/historico-medico") ||
       pathname === "/tasks" ||
       pathname === "/cartao" ||
       pathname.startsWith("/pedigree")
     );
-  }
-  if (to === "/saude") {
-    return pathname.startsWith("/saude") || pathname.startsWith("/historico-medico");
   }
   if (to === "/vitrine-pet") {
     return pathname.startsWith("/vitrine-pet") || pathname.startsWith("/filhotes");

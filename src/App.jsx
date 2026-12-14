@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import HistoryRedirect from "./components/saude/HistoryRedirect";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,7 +14,6 @@ import PedigreeRoute from "./pages/PedigreeRoute";
 import Tasks from "./pages/Tasks";
 import NewTask from "./pages/NewTask";
 import Partnerships from "./pages/Partnerships";
-import MedicalHistory from "./pages/MedicalHistory";
 import NewMedicalRecord from "./pages/NewMedicalRecord";
 import PetRegister from "./pages/PetRegister";
 import MatchPet from "./pages/MatchPet";
@@ -95,7 +95,7 @@ const App = () => (
               <Route path="/pets/:id/editar" element={<PetRegister />} />
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/tasks/nova" element={<NewTask />} />
-              <Route path="/historico-medico" element={<MedicalHistory />} />
+              <Route path="/historico-medico" element={<HistoryRedirect />} />
               <Route path="/historico-medico/novo" element={<NewMedicalRecord />} />
               <Route path="/matchpet" element={<MatchPet />} />
               <Route path="/saude" element={<PetHealth />} />

@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import NewMedicalRecord from "./NewMedicalRecord";
-import MedicalHistory from "./MedicalHistory";
 import { petsService } from "@/services/api";
 
 vi.mock("@/services/api", () => ({
@@ -31,7 +30,6 @@ const renderPage = (initialEntry = "/historico-medico/novo?petId=1") =>
   render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
-        <Route path="/historico-medico" element={<MedicalHistory />} />
         <Route path="/historico-medico/novo" element={<NewMedicalRecord />} />
       </Routes>
     </MemoryRouter>,
