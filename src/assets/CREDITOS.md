@@ -21,3 +21,16 @@
 - Autora ou autor: Anna Tarazevich (no Pexels)
 - Licença: Pexels License (https://www.pexels.com/license/)
 - Recorte quadrado de 1000 px. Não dizer que são mãe e filhote: a foto não informa o parentesco.
+
+`parceria-veterinario.webp` e `parceria-exemplo-clinica.webp`
+
+- Fotos: https://www.pexels.com/photo/a-veterinarian-using-a-stethoscope-on-a-dog-6235648/ e https://www.pexels.com/photo/people-holding-a-pomeranian-dog-6234598/
+- Autora ou autor: Tima Miroshnichenko (https://www.pexels.com/@tima-miroshnichenko/)
+- Licença: Pexels License (https://www.pexels.com/license/)
+- Não apresentar a pessoa como cliente, parceiro, depoimento ou alguém que recomenda o produto.
+
+`parceria-exemplo-petshop.webp`
+
+- Foto: https://www.pexels.com/photo/close-up-photo-of-a-dog-being-groomed-6816850/
+- Autora ou autor: Gustavo Fring (https://www.pexels.com/@gustavo-fring/)
+- Licença: Pexels License (https://www.pexels.com/license/)
