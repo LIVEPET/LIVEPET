@@ -180,9 +180,15 @@ class TestPetsCRUD(unittest.TestCase):
         pub_data = resp_public.json()
         self.assertEqual(pub_data["nome"], "Thor")
         self.assertEqual(pub_data["especie"], "Cachorro")
-        self.assertEqual(pub_data["tutor_nome"], "Carlos Silva")
         self.assertEqual(pub_data["tutor_telefone"], "(62) 98888-1111")
-        self.assertIn("Alérgico severo a Dipirona", pub_data["avisos_medicos"])
+        # LGPD: a rota pública devolve só estes campos
+        self.assertEqual(
+            set(pub_data),
+            {"nome", "especie", "foto_url", "tutor_telefone", "vacinas_principais"},
+        )
+        self.assertNotIn("Dipirona", resp_public.text)
+        self.assertNotIn("Carlos Silva", resp_public.text)
+        self.assertEqual(set(pub_data["vacinas_principais"][0]), {"nome", "data_aplicacao"})
         self.assertEqual(len(pub_data["vacinas_principais"]), 1)
         self.assertEqual(pub_data["vacinas_principais"][0]["nome"], "Vacina Antirrábica")
 
@@ -216,10 +222,11 @@ class TestPetsCRUD(unittest.TestCase):
         self.assertEqual(resp_cc_list.status_code, 200)
         self.assertEqual(len(resp_cc_list.json()), 1)
 
-        # Verifica se aparece no QR code público
+        # Contatos de terceiros não saem na rota pública do QR Code
         resp_pub_with_cc = self.client.get(f"/api/v1/public/pet/{token_publico}")
         self.assertEqual(resp_pub_with_cc.status_code, 200)
-        self.assertEqual(len(resp_pub_with_cc.json()["contatos_emergencia"]), 1)
+        self.assertNotIn("Renata", resp_pub_with_cc.text)
+        self.assertNotIn("99999-8888", resp_pub_with_cc.text)
 
         # Deleta o contato de emergência
         resp_del_cc = self.client.delete(f"/api/v1/pets/{pet1_id}/care-contacts/{cc_id}", headers=headers1)

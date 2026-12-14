@@ -389,8 +389,8 @@ def get_public_pet_emergency(
 ):
     """
     Rota pública aberta (sem necessidade de login) para leitura do QR Code.
-    Retorna apenas os dados de emergência do animal:
-    nome, foto, espécie, raça, porte, cor, telefone do tutor para contato e avisos médicos.
+    Devolve só o básico (LGPD): foto, nome, espécie, vacinas e o telefone do tutor,
+    usado nos botões de ligar e WhatsApp.
     Protegido por rate limiting para mitigar abusos e web scraping automatizado.
     """
     client_ip = get_client_ip(request)
@@ -407,42 +407,14 @@ def get_public_pet_emergency(
             detail="Animal não encontrado para o código de QR Code fornecido.",
         )
 
-    # Coleta vacinas registradas para comprovação de imunização (ex: raiva / antirrábica)
-    vacinas = []
-    if pet.vaccines:
-        for v in pet.vaccines:
-            vacinas.append({
-                "nome": v.nome,
-                "data_aplicacao": v.data_aplicacao,
-                "proxima_dose": v.proxima_dose,
-            })
-
-    # Coleta exclusivamente avisos médicos vitais ou alergias críticas
-    avisos = []
-    if pet.medical_records:
-        for r in pet.medical_records:
-            tipo_lower = (r.tipo or "").lower()
-            if any(term in tipo_lower for term in ["alergia", "doença crônica", "crônica", "cronica", "alerta", "urgente"]):
-                avisos.append(f"{r.tipo}: {r.descricao}")
-
-    avisos_str = " | ".join(avisos) if avisos else "Nenhum alerta médico crítico registrado."
-
     return {
         "nome": pet.nome,
         "especie": pet.especie,
-        "raca": pet.raca,
-        "porte": pet.porte,
-        "sexo": pet.sexo,
-        "cor": pet.cor,
-        "peso": pet.peso,
         "foto_url": pet.foto_url,
-        "microchip": pet.microchip,
-        "token_publico": pet.token_publico,
-        "tutor_nome": pet.tutor.nome if pet.tutor else "Tutor não identificado",
         "tutor_telefone": pet.tutor.telefone if pet.tutor else None,
-        "vacinas_principais": vacinas,
-        "avisos_medicos": avisos_str,
-        "contatos_emergencia": [c for c in (pet.care_contacts or []) if c.categoria == "emergency"],
+        "vacinas_principais": [
+            {"nome": v.nome, "data_aplicacao": v.data_aplicacao} for v in (pet.vaccines or [])
+        ],
     }
 
 
