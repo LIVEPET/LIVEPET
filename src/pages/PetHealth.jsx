@@ -215,14 +215,14 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
                   Cartão do Pet
                 </Link>
               </Button>
+              {/* Único botão de "registrar vacina" da tela (antes eram 4) */}
               <Button
                 asChild
-                size="sm"
-                className="rounded-full bg-warm text-foreground shadow-soft hover:bg-warm/90"
+                className="min-h-[44px] rounded-full bg-primary px-5 text-primary-foreground shadow-soft hover:bg-primary/90"
               >
                 <Link to={`/saude/vacinas/nova${pet ? `?petId=${pet.id}` : ""}`}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
-                  Registrar Vacina
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Registrar vacina
                 </Link>
               </Button>
             </div>
@@ -247,17 +247,6 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
           >
             <History className="h-4 w-4" /> Ver histórico completo
           </Link>
-
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="rounded-full"
-          >
-            <Link to={`/saude/vacinas/nova${pet ? `?petId=${pet.id}` : ""}`}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> Adicionar Dose
-            </Link>
-          </Button>
         </div>
 
         {/* Seletor de pets do tutor */}
@@ -437,16 +426,6 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
                   <CalendarCheck className="h-3.5 w-3.5 text-primary" />
                   {comStatus.length} registros
                 </span>
-                <Button
-                  asChild
-                  size="sm"
-                  className="rounded-full gradient-primary text-primary-foreground"
-                >
-                  <Link to={`/saude/vacinas/nova${pet ? `?petId=${pet.id}` : ""}`}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
-                    Nova Vacina
-                  </Link>
-                </Button>
               </div>
             </div>
 
@@ -459,12 +438,11 @@ const PetHealth = ({ pets: initialPets, petInicial }) => {
                 <Button
                   asChild
                   variant="outline"
-                  size="sm"
-                  className="mt-4 rounded-full"
+                  className="mt-4 min-h-[44px] rounded-full"
                 >
                   <Link to={`/saude/vacinas/nova${pet ? `?petId=${pet.id}` : ""}`}>
                     <Plus className="mr-1.5 h-3.5 w-3.5" />
-                    Registrar Primeira Vacina
+                    Registrar primeira vacina
                   </Link>
                 </Button>
               </div>

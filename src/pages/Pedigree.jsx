@@ -282,7 +282,7 @@ const Pedigree = () => {
           <h1 className="mt-5 max-w-3xl font-display text-4xl font-bold leading-[1.05] sm:text-5xl">
             Registre e veja a{" "}
             <span className="italic text-warm">árvore genealógica</span> do seu
-            cão.
+            pet.
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-primary-foreground/75">
             Linhagem informada pelos tutores. O LivePet não confere registros
@@ -330,7 +330,7 @@ const Pedigree = () => {
                     {filtered.length}
                   </p>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    cães encontrados
+                    {filtered.length === 1 ? "pet encontrado" : "pets encontrados"}
                   </p>
                 </div>
               </div>
@@ -465,6 +465,12 @@ const Pedigree = () => {
                 {selected && (
                   <DigitalCertificate
                     dog={selected}
+                    onAddParents={() => {
+                      setCurrentTab("cadastro");
+                      requestAnimationFrame(() =>
+                        window.scrollTo({ top: 0, behavior: "smooth" }),
+                      );
+                    }}
                   />
                 )}
 
@@ -477,7 +483,7 @@ const Pedigree = () => {
                         Catálogo
                       </span>
                       <h2 className="mt-2 font-display text-xl font-bold text-foreground sm:text-2xl">
-                        Cães com pedigree disponível
+                        Pets com pedigree disponível
                       </h2>
                       <p className="text-xs text-muted-foreground">
                         Toque em um card para abrir a ficha completa.
@@ -523,7 +529,7 @@ const Pedigree = () => {
                     </Card>
                   ) : filtered.length === 0 ? (
                     <Card className="p-10 text-center text-muted-foreground">
-                      Nenhum cão encontrado com esses filtros.
+                      Nenhum pet encontrado com esses filtros.
                     </Card>
                   ) : (
                     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -825,7 +831,7 @@ const FilterChips = ({ label, options, value, onChange }) => (
   </div>
 );
 
-const DigitalCertificate = ({ dog }) => {
+const DigitalCertificate = ({ dog, onAddParents }) => {
   return (
     <Card className="relative overflow-hidden border-2 border-warm/30 bg-card p-0 shadow-glow">
       {/* decorative top stripe */}
@@ -913,12 +919,12 @@ const DigitalCertificate = ({ dog }) => {
       </div>
 
       {/* Animated Family Tree — full width */}
-      <FamilyTree dog={dog} />
+      <FamilyTree dog={dog} onAddParents={onAddParents} />
     </Card>
   );
 };
 
-const FamilyTree = ({ dog }) => {
+const FamilyTree = ({ dog, onAddParents }) => {
   const [active, setActive] = useState("self");
   const [lineageView, setLineageView] = useState("all");
 
@@ -1181,6 +1187,49 @@ const FamilyTree = ({ dog }) => {
       </div>
     );
   };
+
+  // Sem pais nem avós informados: em vez de 7 cards com "—", um aviso só
+  // e um caminho direto para o cadastro da linhagem.
+  const hasAncestors = [father, mother, pGrandpa, pGrandma, mGrandpa, mGrandma]
+    .some((n) => Boolean(n.name));
+
+  if (!hasAncestors) {
+    return (
+      <div
+        id="family-tree"
+        className="border-t-2 border-dashed border-border bg-card p-6 md:p-10 scroll-mt-24"
+      >
+        <h3 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
+          Árvore genealógica
+        </h3>
+        <div className="mt-4 flex flex-col items-start gap-4 rounded-2xl border border-border bg-primary-soft/40 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Dna className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-semibold text-foreground">
+                Ainda não há pais nem avós cadastrados para {dog.name}.
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Informe o pai e a mãe para montar a árvore. Os avós são opcionais.
+              </p>
+            </div>
+          </div>
+          {onAddParents && (
+            <Button
+              type="button"
+              onClick={onAddParents}
+              className="min-h-[44px] shrink-0 rounded-full bg-primary px-5 text-primary-foreground hover:bg-primary/90"
+            >
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Cadastrar pais
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

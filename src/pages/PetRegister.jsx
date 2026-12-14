@@ -352,7 +352,7 @@ const PetRegister = () => {
         <div className="mb-8">
           <Link
             to="/pets"
-            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
+            className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
           >
             <ArrowLeft className="h-4 w-4" /> Voltar para Meus Pets
           </Link>
@@ -435,21 +435,22 @@ const PetRegister = () => {
             <Card className="border-border/60 p-6 shadow-card sm:p-8">
               <SectionTitle icon={Tag} title="Identificação" />
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Nome do pet *" error={errors.name} icon={Heart}>
+                <Field id="pet-nome" label="Nome do pet *" error={errors.name} icon={Heart}>
                   <Input
+                    id="pet-nome"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="Ex.: Thor"
                     maxLength={60}
                   />
                 </Field>
-                <Field label="Espécie *" error={errors.species} icon={Dog}>
+                <Field id="pet-especie" label="Espécie *" error={errors.species} icon={Dog}>
                   <Select
                     value={form.species}
                     onValueChange={(v) => setForm({ ...form, species: v })}
                   >
-                    <SelectTrigger>
-                      <SelectValue />
+                    <SelectTrigger id="pet-especie">
+                      <SelectValue placeholder="Selecione a espécie" />
                     </SelectTrigger>
                     <SelectContent>
                       {speciesOptions.map((s) => (
@@ -460,8 +461,9 @@ const PetRegister = () => {
                     </SelectContent>
                   </Select>
                 </Field>
-                <Field label="Raça" error={errors.breed} icon={PawPrint}>
+                <Field id="pet-raca" label="Raça" error={errors.breed} icon={PawPrint}>
                   <Input
+                    id="pet-raca"
                     value={form.breed}
                     onChange={(e) =>
                       setForm({ ...form, breed: e.target.value })
@@ -470,12 +472,12 @@ const PetRegister = () => {
                     maxLength={60}
                   />
                 </Field>
-                <Field label="Sexo *" error={errors.gender}>
+                <Field id="pet-sexo" label="Sexo *" error={errors.gender}>
                   <Select
                     value={form.gender}
                     onValueChange={(v) => setForm({ ...form, gender: v })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="pet-sexo">
                       <SelectValue placeholder="Selecione" />
                     </SelectTrigger>
                     <SelectContent>
@@ -485,11 +487,13 @@ const PetRegister = () => {
                   </Select>
                 </Field>
                 <Field
+                  id="pet-microchip"
                   label="Microchip (opcional)"
                   error={errors.microchip}
                   icon={Cpu}
                 >
                   <Input
+                    id="pet-microchip"
                     value={form.microchip}
                     onChange={(e) =>
                       setForm({ ...form, microchip: e.target.value })
@@ -504,8 +508,9 @@ const PetRegister = () => {
             <Card className="border-border/60 p-6 shadow-card sm:p-8">
               <SectionTitle icon={Activity} title="Características físicas" />
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Data de nascimento" error={errors.data_nascimento} icon={Calendar}>
+                <Field id="pet-nascimento" label="Data de nascimento" error={errors.data_nascimento} icon={Calendar}>
                   <Input
+                    id="pet-nascimento"
                     type="date"
                     value={form.data_nascimento}
                     max={new Date().toISOString().split("T")[0]}
@@ -514,12 +519,12 @@ const PetRegister = () => {
                     }
                   />
                 </Field>
-                <Field label="Porte *" error={errors.size} icon={Ruler}>
+                <Field id="pet-porte" label="Porte *" error={errors.size} icon={Ruler}>
                   <Select
                     value={form.size}
                     onValueChange={(v) => setForm({ ...form, size: v })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="pet-porte">
                       <SelectValue placeholder="Selecione o porte" />
                     </SelectTrigger>
                     <SelectContent>
@@ -530,11 +535,13 @@ const PetRegister = () => {
                   </Select>
                 </Field>
                 <Field
+                  id="pet-peso"
                   label="Peso (kg)"
                   error={errors.weight}
                   icon={WeightIcon}
                 >
                   <Input
+                    id="pet-peso"
                     value={form.weight}
                     onChange={(e) =>
                       setForm({ ...form, weight: e.target.value })
@@ -549,8 +556,9 @@ const PetRegister = () => {
             <Card className="border-border/60 p-6 shadow-card sm:p-8">
               <SectionTitle icon={Phone} title="Contato do tutor" />
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Telefone do tutor (emergência) *" error={errors.tutorPhone} icon={Phone}>
+                <Field id="pet-telefone" label="Telefone do tutor (emergência) *" error={errors.tutorPhone} icon={Phone}>
                   <Input
+                    id="pet-telefone"
                     value={form.tutorPhone}
                     onChange={(e) => setForm({ ...form, tutorPhone: formatPhone(e.target.value) })}
                     placeholder="(62) 91234-5678"
@@ -566,12 +574,14 @@ const PetRegister = () => {
               <SectionTitle icon={Stethoscope} title="Saúde e cuidados" />
               <div className="mt-4">
                 <Field
+                  id="pet-alergias"
                   label="Alergias / Cuidados médicos"
                   counter={`${(form.allergies || "").length}/500`}
                   error={errors.allergies}
                   icon={Stethoscope}
                 >
                   <Textarea
+                    id="pet-alergias"
                     value={form.allergies}
                     onChange={(e) => setForm({ ...form, allergies: e.target.value.slice(0, 500) })}
                     placeholder="Ex.: alérgico a frango, toma medicação diária, evitar ração X..."
@@ -587,7 +597,7 @@ const PetRegister = () => {
               <Button
                 type="button"
                 variant="outline"
-                className="rounded-full"
+                className="min-h-[44px] rounded-full"
                 onClick={() => navigate("/pets")}
                 disabled={saving}
               >
@@ -595,7 +605,7 @@ const PetRegister = () => {
               </Button>
               <Button
                 type="submit"
-                className="rounded-full gradient-primary px-8 text-primary-foreground shadow-soft hover:shadow-glow"
+                className="min-h-[44px] rounded-full gradient-primary px-8 text-primary-foreground shadow-soft hover:shadow-glow"
                 disabled={saving}
               >
                 {saving ? (
@@ -623,11 +633,14 @@ const SectionTitle = ({ icon: Icon, title }) => (
   </div>
 );
 
-const Field = ({ label, counter, error, icon: Icon, children }) => (
-  <div className="space-y-1.5">
+const Field = ({ id, label, counter, error, icon: Icon, children }) => (
+  <div className="space-y-1.5 [&_button[role=combobox]]:h-11 [&_input]:h-11">
     <div className="flex items-center justify-between">
-      <Label className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        {Icon && <Icon className="h-3.5 w-3.5 text-primary" />}
+      <Label
+        htmlFor={id}
+        className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+      >
+        {Icon && <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />}
         {label}
       </Label>
       {counter && <span className="text-[11px] text-muted-foreground">{counter}</span>}

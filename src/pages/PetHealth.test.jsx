@@ -193,8 +193,25 @@ describe("<PetHealth />", () => {
   it("oferece link para página dedicada de cadastro de vacina sem modais", () => {
     renderizar();
 
-    const linkNovaVacina = screen.getByRole("link", { name: /Nova Vacina/i });
+    const linkNovaVacina = screen.getByRole("link", { name: /Registrar vacina/i });
     expect(linkNovaVacina).toHaveAttribute("href", "/saude/vacinas/nova?petId=thor");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("tem um só botão de registrar vacina quando o pet já tem vacinas", () => {
+    renderizar();
+
+    const links = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("href")?.startsWith("/saude/vacinas/nova"));
+    expect(links).toHaveLength(1);
+  });
+
+  it("no estado vazio mostra também o botão de primeira vacina", () => {
+    renderizar({ pets: [{ ...PETS[0], vacinas: [] }] });
+
+    expect(
+      screen.getByRole("link", { name: /Registrar primeira vacina/i }),
+    ).toHaveAttribute("href", "/saude/vacinas/nova?petId=thor");
   });
 });
