@@ -14,3 +14,10 @@
 - Licença: Pexels License (https://www.pexels.com/license/)
 - Recorte quadrado de 1200 px.
 - Não apresentar a pessoa como cliente, depoimento ou alguém que recomenda o produto.
+
+`pedigree-adulto-filhote.webp`
+
+- Foto real: https://www.pexels.com/photo/photograph-of-a-puppy-on-top-of-a-golden-retriever-dog-5763583/
+- Autora ou autor: Anna Tarazevich (no Pexels)
+- Licença: Pexels License (https://www.pexels.com/license/)
+- Recorte quadrado de 1000 px. Não dizer que são mãe e filhote: a foto não informa o parentesco.

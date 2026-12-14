@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   Ellipsis,
+  GitBranch,
   Handshake,
   Heart,
   House,
@@ -26,7 +27,7 @@ import { authService } from "@/services/api";
 
 const visitorTabs = [
   { label: "Início", to: "/", icon: House },
-  { label: "Vitrine Pet", to: "/vitrine-pet", icon: Store },
+  { label: "Pedigree", to: "/pedigree", icon: GitBranch },
   { label: "Parcerias", to: "/parcerias", icon: Handshake },
   { label: "Entrar", to: "/login", icon: LogIn },
 ];
