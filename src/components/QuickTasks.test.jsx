@@ -17,12 +17,12 @@ describe("<QuickTasks />", () => {
       [/Cuidar das vacinas/, "/saude"],
       [/Montar o pedigree/, "/pedigree"],
       [/Fazer o Cartão Animal/, "/cartao"],
-      [/Adotar um pet/, "/vitrine-pet"],
       [/Achar uma clínica/, "/parcerias"],
     ];
 
     for (const [nome, rota] of destinos) {
       expect(screen.getByRole("link", { name: nome })).toHaveAttribute("href", rota);
     }
+    expect(screen.queryByRole("link", { name: /Adotar um pet/ })).toBeNull();
   });
 });

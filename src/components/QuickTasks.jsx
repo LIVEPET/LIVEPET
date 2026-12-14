@@ -8,6 +8,7 @@ import {
   Stethoscope,
   Syringe,
 } from "lucide-react";
+import { VITRINE_ATIVA } from "@/lib/navigation";
 
 // Cada item leva direto à tela onde a tarefa é feita. Os que pedem conta
 // passam pelo login e voltam para o destino (ver ProtectedRoute e Login).
@@ -16,7 +17,9 @@ const TASKS = [
   { to: "/saude", icon: Syringe, title: "Cuidar das vacinas", text: "Veja o que está atrasado" },
   { to: "/pedigree", icon: GitBranch, title: "Montar o pedigree", text: "Pais e avós do seu pet" },
   { to: "/cartao", icon: QrCode, title: "Fazer o Cartão Animal", text: "Ajuda se o pet se perder" },
-  { to: "/vitrine-pet", icon: Heart, title: "Adotar um pet", text: "Anúncios de tutores", open: true },
+  ...(VITRINE_ATIVA
+    ? [{ to: "/vitrine-pet", icon: Heart, title: "Adotar um pet", text: "Anúncios de tutores", open: true }]
+    : []),
   { to: "/parcerias", icon: Stethoscope, title: "Achar uma clínica", text: "Telefone ou WhatsApp", open: true },
 ];
 

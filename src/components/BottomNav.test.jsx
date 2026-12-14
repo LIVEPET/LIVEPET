@@ -40,14 +40,23 @@ describe("BottomNav", () => {
     expect(screen.getByRole("link", { name: "Pets" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Mais" }));
     const dialog = screen.getByRole("dialog", { name: "Mais opções" });
-    expect(within(dialog).getByRole("link", { name: "Vitrine Pet" })).toHaveAttribute("href", "/vitrine-pet");
+    expect(within(dialog).getByRole("link", { name: "Parcerias" })).toHaveAttribute("href", "/parcerias");
+    // Vitrine congelada; Tarefas já é aberta por dentro de Pets.
+    expect(within(dialog).queryByRole("link", { name: "Vitrine Pet" })).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Tarefas" })).toBeNull();
     expect(within(dialog).getByRole("link", { name: "Adicionar pet" })).toHaveAttribute("href", "/pets/novo");
     expect(within(dialog).getByRole("button", { name: "Fechar mais opções" })).toBeInTheDocument();
   });
 
   it("acende só o Mais quando a página está dentro dele", () => {
     signIn();
-    show("/tasks");
+    show("/perfil");
     expect(screen.getByRole("link", { name: "Pets" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("acende Pets na tela de Tarefas", () => {
+    signIn();
+    show("/tasks");
+    expect(screen.getByRole("link", { name: "Pets" })).toHaveAttribute("aria-current", "page");
   });
 });
