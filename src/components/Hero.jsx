@@ -5,7 +5,8 @@ import RotatingTip from "@/components/RotatingTip";
 import { PET_TIPS } from "@/lib/petTips";
 import heroPets from "@/assets/hero-tutora-golden.webp";
 
-const Hero = () => {
+// `children` troca o texto e o botão abaixo do título (usado por quem já entrou na conta).
+const Hero = ({ children }) => {
   return (
     <section className="relative overflow-hidden gradient-soft">
       {/* No celular: título, foto e botão. No computador: texto à esquerda e foto à direita. */}
@@ -20,32 +21,36 @@ const Hero = () => {
         </div>
 
         <div className="order-last flex flex-col gap-5 animate-fade-up lg:order-none lg:col-start-1 lg:row-start-2 lg:self-start">
-          <p className="max-w-lg text-base text-muted-foreground sm:text-lg">
-            Guarde as vacinas e o pedigree do seu pet num lugar só, com um QR
-            Code para quem encontrar o bichinho falar com você.
-          </p>
+          {children ?? (
+            <>
+              <p className="max-w-lg text-base text-muted-foreground sm:text-lg">
+                Guarde as vacinas e o pedigree do seu pet num lugar só, com um QR
+                Code para quem encontrar o bichinho falar com você.
+              </p>
 
-          {/* CTA group — destaque máximo */}
-          <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <div className="w-full sm:w-auto">
-              <Button
-                asChild
-                size="lg"
-                className="shine group h-14 w-full rounded-full px-8 text-base font-bold shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow sm:h-16 sm:w-auto sm:px-10 sm:text-lg [@media(max-height:760px)]:lg:h-14"
-              >
-                <Link to="/login?tab=signup">
-                  Criar conta grátis
-                  <ArrowRight className="ml-2 h-5 w-5 transition-smooth group-hover:translate-x-1" />
-                </Link>
-              </Button>
-            </div>
-            <a
-              href="#features"
-              className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
-            >
-              Ver o que dá para fazer <span aria-hidden="true">→</span>
-            </a>
-          </div>
+              {/* CTA group — destaque máximo */}
+              <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:gap-5">
+                <div className="w-full sm:w-auto">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="shine group h-14 w-full rounded-full px-8 text-base font-bold shadow-soft transition-smooth hover:-translate-y-0.5 hover:shadow-glow sm:h-16 sm:w-auto sm:px-10 sm:text-lg [@media(max-height:760px)]:lg:h-14"
+                  >
+                    <Link to="/login?tab=signup">
+                      Criar conta grátis
+                      <ArrowRight className="ml-2 h-5 w-5 transition-smooth group-hover:translate-x-1" />
+                    </Link>
+                  </Button>
+                </div>
+                <a
+                  href="#features"
+                  className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
+                >
+                  Ver o que dá para fazer <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Foto principal: tutora e cachorro (foto real, ver src/assets/CREDITOS.md) */}

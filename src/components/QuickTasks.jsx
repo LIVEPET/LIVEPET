@@ -20,18 +20,21 @@ const TASKS = [
   { to: "/parcerias", icon: Stethoscope, title: "Achar uma clínica", text: "Telefone ou WhatsApp", open: true },
 ];
 
-const QuickTasks = () => (
+// Quem já entrou na conta não precisa ler sobre criar conta.
+const QuickTasks = ({ member = false }) => (
   <section id="features" aria-labelledby="tarefas-titulo" className="container px-4 py-6 sm:px-8 sm:py-8">
     <div className="mx-auto max-w-5xl">
       <h2
         id="tarefas-titulo"
         className="font-display text-2xl font-bold text-foreground text-balance sm:text-3xl"
       >
-        O que você quer fazer?
+        {member ? "O que você quer fazer hoje?" : "O que você quer fazer?"}
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        As marcadas “sem conta” são livres. Para as outras, a conta é grátis.
-      </p>
+      {!member && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          As marcadas “sem conta” são livres. Para as outras, a conta é grátis.
+        </p>
+      )}
 
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
         {TASKS.map(({ to, icon: Icon, title, text, open }) => (
@@ -49,7 +52,7 @@ const QuickTasks = () => (
                 </span>
                 <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
                   {text}
-                  {open && <span className="font-semibold text-primary"> · sem conta</span>}
+                  {open && !member && <span className="font-semibold text-primary"> · sem conta</span>}
                 </span>
               </span>
               <ChevronRight
