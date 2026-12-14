@@ -76,30 +76,23 @@ class PetExploreResponse(BaseModel):
 
 
 class VaccinePublicSummary(BaseModel):
-    """Resumo de vacinação para comprovação em resgate ou emergência."""
+    """Vacina mostrada a quem lê o QR Code: só nome e data."""
     nome: str
     data_aplicacao: Optional[date] = None
-    proxima_dose: Optional[date] = None
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class PetPublicResponse(BaseModel):
-    """Schema de resposta pública de emergência para leitura de QR Code."""
+    """
+    Resposta pública do QR Code. LGPD (Lei 13.709/2018): só o básico do animal
+    e o telefone usado nos botões de contato. Não acrescente nome do tutor,
+    endereço, e-mail, microchip, prontuário nem outros contatos.
+    """
     nome: str
     especie: str
-    raca: Optional[str] = None
-    porte: Optional[str] = None
-    sexo: Optional[str] = None
-    cor: Optional[str] = None
-    peso: Optional[float] = None
     foto_url: Optional[str] = None
-    microchip: Optional[str] = None
-    token_publico: str
-    tutor_nome: str
     tutor_telefone: Optional[str] = None
     vacinas_principais: list[VaccinePublicSummary] = []
-    avisos_medicos: Optional[str] = None
-    contatos_emergencia: list[CareContactResponse] = []
 
     model_config = ConfigDict(from_attributes=True)

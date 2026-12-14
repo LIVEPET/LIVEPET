@@ -1,0 +1,166 @@
+import { useState } from "react";
+import { ChevronDown, Loader2, Phone, Plus, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { petsService } from "@/services/api";
+import { formatPhone, onlyDigits } from "@/lib/phone";
+
+const EMPTY = { nome: "", funcao: "", telefone: "" };
+
+// Contatos que só o tutor vê. Não entram no QR Code.
+const SupportContacts = ({ pet, onChange }) => {
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(null);
+  const contacts = pet.care_contacts || [];
+
+  const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (!form.nome.trim() || onlyDigits(form.telefone).length < 8) {
+      toast.error("Informe o nome e o telefone com DDD.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const created = await petsService.addCareContact(pet.id, {
+        nome: form.nome.trim(),
+        funcao: form.funcao.trim() || "Contato de apoio",
+        categoria: "care",
+        telefone: form.telefone.trim(),
+      });
+      onChange([...contacts, created]);
+      setForm(EMPTY);
+      setAdding(false);
+      toast.success("Contato salvo.");
+    } catch (err) {
+      toast.error(err.message || "Não foi possível salvar o contato.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id) => {
+    setBusy(true);
+    try {
+      await petsService.deleteCareContact(pet.id, id);
+      onChange(contacts.filter((c) => c.id !== id));
+      setRemoving(null);
+      toast.success("Contato removido.");
+    } catch (err) {
+      toast.error(err.message || "Não foi possível remover o contato.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="rounded-3xl border border-border bg-card shadow-card">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-[56px] w-full items-center gap-3 rounded-3xl px-4 py-3 text-left sm:px-5"
+      >
+        <Users className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-display text-base font-extrabold text-foreground">
+            Contatos de apoio{contacts.length ? ` (${contacts.length})` : ""}
+          </span>
+          <span className="block text-xs text-muted-foreground">Só você vê. Não aparecem no QR Code.</span>
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="space-y-3 border-t border-border p-4 sm:px-5">
+          {contacts.length > 0 && (
+            <ul className="divide-y divide-border">
+              {contacts.map((c) => (
+                <li key={c.id} className="flex items-center gap-2 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-foreground">{c.nome}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {[c.funcao, c.telefone].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  {removing === c.id ? (
+                    <>
+                      <Button type="button" variant="destructive" className="h-11 rounded-full" disabled={busy} onClick={() => remove(c.id)}>
+                        Remover
+                      </Button>
+                      <Button type="button" variant="ghost" className="h-11 rounded-full" onClick={() => setRemoving(null)}>
+                        Voltar
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button asChild variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full">
+                        <a href={`tel:${onlyDigits(c.telefone)}`} aria-label={`Ligar para ${c.nome}`}>
+                          <Phone className="h-4 w-4 text-primary" aria-hidden="true" />
+                        </a>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-11 w-11 shrink-0 rounded-full"
+                        aria-label={`Remover ${c.nome}`}
+                        onClick={() => setRemoving(c.id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      </Button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {adding ? (
+            <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <Label htmlFor="apoio-nome">Nome</Label>
+                <Input id="apoio-nome" value={form.nome} onChange={set("nome")} maxLength={150} className="mt-1 h-11" />
+              </div>
+              <div>
+                <Label htmlFor="apoio-funcao">Quem é (opcional)</Label>
+                <Input id="apoio-funcao" value={form.funcao} onChange={set("funcao")} maxLength={100} className="mt-1 h-11" />
+              </div>
+              <div>
+                <Label htmlFor="apoio-telefone">Telefone</Label>
+                <Input
+                  id="apoio-telefone"
+                  type="tel"
+                  inputMode="tel"
+                  value={form.telefone}
+                  onChange={(e) => setForm((prev) => ({ ...prev, telefone: formatPhone(e.target.value) }))}
+                  className="mt-1 h-11"
+                />
+              </div>
+              <div className="flex gap-2 sm:col-span-3">
+                <Button type="submit" disabled={busy} className="h-11 rounded-full px-6 gradient-primary text-primary-foreground">
+                  {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />} Salvar
+                </Button>
+                <Button type="button" variant="ghost" className="h-11 rounded-full" onClick={() => setAdding(false)}>
+                  Cancelar
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button type="button" variant="outline" className="h-11 rounded-full" onClick={() => setAdding(true)}>
+              <Plus className="mr-1.5 h-4 w-4 text-primary" aria-hidden="true" /> Adicionar contato
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};
+
+export default SupportContacts;

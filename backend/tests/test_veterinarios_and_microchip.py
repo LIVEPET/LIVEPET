@@ -83,7 +83,7 @@ def test_pet_microchip_crud(client):
     # 5. Consultar rota pública do QR Code
     res = client.get(f"/api/v1/public/pet/{token_publico}")
     assert res.status_code == 200
-    assert res.json()["microchip"] == "999000111222333"
+    assert "999000111222333" not in res.text  # microchip não é público
 
 
 def test_veterinarios_crud_flow(client):
