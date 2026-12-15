@@ -1,10 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Pedigree from "./Pedigree";
 import { priceFor } from "@/components/pedigree/officialData";
 import { lineageService, petsService } from "@/services/api";
+import { downloadRequestSheetPdf } from "@/components/pedigree/requestSheetPdf";
 
 vi.mock("@/services/api", () => ({
   petsService: { list: vi.fn(), update: vi.fn() },
@@ -19,6 +20,8 @@ vi.mock("@/services/api", () => ({
   },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// O teste do arquivo em si fica em requestSheetPdf.test.js; aqui só o botão.
+vi.mock("@/components/pedigree/requestSheetPdf", () => ({ downloadRequestSheetPdf: vi.fn() }));
 
 // Dados de exemplo.
 const PETS = [
@@ -146,6 +149,36 @@ describe("Pedigree", () => {
     await userEvent.click(screen.getByRole("button", { name: "Imprimir ficha" }));
     expect(window.print).toHaveBeenCalled();
     expect(screen.getByTestId("ficha-impressa")).toHaveTextContent("não é um pedigree nem um certificado");
+    expect(lineageService.updateLineage).not.toHaveBeenCalled();
+    expect(petsService.update).not.toHaveBeenCalled();
+  });
+
+  it("baixa o PDF da ficha com o mesmo conteúdo da ficha impressa, sem salvar nada", async () => {
+    renderizar();
+    await userEvent.click(await screen.findByRole("button", { name: /Filhote de pais com pedigree/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^CBKC/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
+
+    await waitFor(() => expect(downloadRequestSheetPdf).toHaveBeenCalledTimes(1));
+    const [ficha, nome] = downloadRequestSheetPdf.mock.calls[0];
+    expect(nome).toBe("Thor");
+    expect(ficha.situation).toMatch(/Filhote de pais com pedigree/);
+    expect(ficha.entity.name).toMatch(/^CBKC/);
+    expect(ficha.groups.map(([titulo]) => titulo)).toEqual(["Animal", "Pai", "Mãe"]);
+
+    // Tudo o que vai para o PDF está escrito na ficha impressa.
+    const impressa = screen.getByTestId("ficha-impressa");
+    expect(impressa).toHaveTextContent("não é um pedigree nem um certificado");
+    expect(impressa).toHaveTextContent(ficha.situation);
+    expect(impressa).toHaveTextContent(ficha.entity.name);
+    for (const [titulo, linhas] of ficha.groups) {
+      expect(impressa).toHaveTextContent(titulo);
+      for (const [rotulo, valor] of linhas) {
+        expect(impressa).toHaveTextContent(rotulo);
+        if (valor) expect(impressa).toHaveTextContent(valor);
+      }
+    }
     expect(lineageService.updateLineage).not.toHaveBeenCalled();
     expect(petsService.update).not.toHaveBeenCalled();
   });

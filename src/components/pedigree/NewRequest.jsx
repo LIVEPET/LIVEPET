@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, ChevronRight, ClipboardCheck, ExternalLink, FileText, PawPrint, Printer, Users } from "lucide-react";
+import { ArrowLeft, ChevronRight, ClipboardCheck, Download, ExternalLink, FileText, PawPrint, Printer, Users } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ const NewRequest = ({ pet, lineage, species }) => {
   const [step, setStep] = useState(0);
   const [situation, setSituation] = useState(null);
   const [entity, setEntity] = useState(null);
+  const [savingPdf, setSavingPdf] = useState(false);
   const [form, setForm] = useState(() => ({
     nome: pet.nome || "",
     raca: pet.raca || "",
@@ -76,6 +78,28 @@ const NewRequest = ({ pet, lineage, species }) => {
   const groups = situation ? groupsFor(situation) : [];
   const missing = groups.flatMap(([, fields]) => fields).filter(([key]) => !form[key]?.trim()).length;
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  // O que vai para o papel e para o PDF: só o que está na tela.
+  const sheetGroups = groups.map(([title, fields]) => [
+    title,
+    fields.map(([key, label, type]) => [label, printed(form[key], type) || ""]),
+  ]);
+
+  const downloadPdf = async () => {
+    setSavingPdf(true);
+    try {
+      // A biblioteca de PDF só é baixada quando o tutor pede o arquivo.
+      const { downloadRequestSheetPdf } = await import("./requestSheetPdf");
+      downloadRequestSheetPdf(
+        { entity, situation: chosen.title, price, groups: sheetGroups },
+        form.nome || pet.nome,
+      );
+      toast.success("PDF da ficha baixado.");
+    } catch {
+      toast.error("Não deu para gerar o PDF. Tente de novo ou use Imprimir ficha.");
+    } finally {
+      setSavingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -193,11 +217,14 @@ const NewRequest = ({ pet, lineage, species }) => {
 
           <PriceBox title="Quanto custa" price={price} table={entity.table} deadline={entity.deadline} />
 
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2 [&>button]:px-2">
             <Button type="button" onClick={() => window.print()} className="h-12 rounded-full gradient-primary text-base font-bold text-primary-foreground">
               <Printer className="mr-2 h-5 w-5" aria-hidden="true" /> Imprimir ficha
             </Button>
-            <Button asChild variant="outline" className="h-12 rounded-full text-base font-bold">
+            <Button type="button" variant="outline" onClick={downloadPdf} disabled={savingPdf} className="h-12 rounded-full text-base font-bold">
+              <Download className="mr-2 h-5 w-5 text-primary" aria-hidden="true" /> Baixar PDF
+            </Button>
+            <Button asChild variant="outline" className="col-span-2 h-12 rounded-full text-base font-bold">
               <a href={entity.site[1]} target="_blank" rel="noreferrer">
                 {entity.site[0]}
                 <ExternalLink className="ml-2 h-4 w-4" aria-hidden="true" />
@@ -222,7 +249,7 @@ const NewRequest = ({ pet, lineage, species }) => {
             entity={entity}
             situation={chosen.title}
             price={price}
-            groups={groups.map(([title, fields]) => [title, fields.map(([key, label, type]) => [label, printed(form[key], type) || ""])])}
+            groups={sheetGroups}
           />
         </>
       )}

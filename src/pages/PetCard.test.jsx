@@ -1,9 +1,16 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PetCard from "./PetCard";
 import { getStoredUser, petsService } from "@/services/api";
+import { PET_CARD_TEXT, downloadPetCardPdf } from "@/components/petcard/petCardPdf";
+
+// O teste do arquivo em si fica em petCardPdf.test.js; aqui só o botão.
+vi.mock("@/components/petcard/petCardPdf", async (importOriginal) => ({
+  ...(await importOriginal()),
+  downloadPetCardPdf: vi.fn(),
+}));
 
 vi.mock("@/services/api", () => ({
   getStoredUser: vi.fn(),
@@ -95,6 +102,28 @@ describe("Cartão Animal: tela do tutor", () => {
     expect(screen.getByRole("button", { name: /Copiar link/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Ampliar QR Code/ }));
     expect(await screen.findByRole("dialog", { name: "QR Code de Thor" })).toBeInTheDocument();
+  });
+
+  it("baixa o PDF com o mesmo conteúdo do cartão impresso, sem dados do tutor", async () => {
+    const user = userEvent.setup();
+    downloadPetCardPdf.mockResolvedValue();
+    abrir("/cartao?id=1");
+    await user.click(await screen.findByRole("button", { name: /Baixar PDF/ }));
+
+    await waitFor(() => expect(downloadPetCardPdf).toHaveBeenCalledTimes(1));
+    const pedido = downloadPetCardPdf.mock.calls[0][0];
+    expect(Object.keys(pedido).sort()).toEqual(["name", "photoUrl", "qrSvg", "summary"]);
+    expect(pedido.name).toBe("Thor");
+    expect(pedido.summary).toBe("Cachorro · Golden Retriever");
+    expect(JSON.stringify([pedido.name, pedido.summary])).not.toMatch(/Mariana|99999/);
+
+    // O QR Code e os textos são os do cartão impresso.
+    const impresso = screen.getByTestId("cartao-impresso");
+    expect(pedido.qrSvg).toBe(impresso.querySelector("svg"));
+    expect(impresso.querySelector("img")).toHaveAttribute("src", pedido.photoUrl);
+    expect(impresso).toHaveTextContent(PET_CARD_TEXT.brand);
+    expect(impresso).toHaveTextContent(PET_CARD_TEXT.hint);
+    expect(impresso).toHaveTextContent(pedido.summary);
   });
 
   it("o cartão impresso não leva dados do tutor", async () => {

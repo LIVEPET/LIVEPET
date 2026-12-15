@@ -32,6 +32,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { dateBR, phoneBR } from "@/lib/clinicFormat";
+import {
+  createPdfFlow,
+  drawColumns,
+  drawSignatures,
+  drawTopBand,
+  drawWrapped,
+  measureColumns,
+  wrapText,
+} from "@/lib/pdfLayout";
 
 const getTodayBR = () => {
   const [y, m, d] = new Date().toISOString().split("T")[0].split("-");
@@ -54,6 +63,7 @@ export const generateDischargeBulletinPdf = ({
 }) => {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const flow = createPdfFlow(doc, { onNewPage: () => drawTopBand(doc) });
 
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv || "CRMV não informado";
@@ -61,87 +71,104 @@ export const generateDischargeBulletinPdf = ({
   const clinicPhone = phoneBR(profile?.phone || profile?.whatsapp) || "Telefone não informado";
   const vetName = occupant?.vet || "Equipe da clínica";
 
-  // Cabeçalho Timbrado
-  doc.setFillColor(21, 128, 61);
-  doc.rect(0, 0, pageWidth, 8, "F");
+  // Cabeçalho Timbrado (textos longos descem para a linha de baixo)
+  drawTopBand(doc);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(21, 128, 61);
-  doc.text(clinicName, 15, 19);
+  let top = drawWrapped(doc, clinicName, 15, 19, 180, 7);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(80, 90, 85);
-  doc.text(`Registro / CRMV: ${clinicCrmv}`, 15, 25);
-  doc.text(`Endereço: ${clinicAddress}  |  Tel: ${clinicPhone}`, 15, 30);
+  top += drawWrapped(doc, `Registro / CRMV: ${clinicCrmv}`, 15, 25 + top, 180, 4.5);
+  top += drawWrapped(doc, `Endereço: ${clinicAddress}  |  Tel: ${clinicPhone}`, 15, 30 + top, 180, 4.5);
 
   doc.setDrawColor(21, 128, 61);
   doc.setLineWidth(0.5);
-  doc.line(15, 34, pageWidth - 15, 34);
+  doc.line(15, 34 + top, pageWidth - 15, 34 + top);
 
   // Título Oficial
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(20, 30, 25);
-  doc.text("BOLETIM DE ALTA HOSPITALAR VETERINÁRIA", pageWidth / 2, 43, {
+  doc.text("BOLETIM DE ALTA HOSPITALAR VETERINÁRIA", pageWidth / 2, 43 + top, {
     align: "center",
   });
 
   // Quadro de Identificação
-  doc.setFillColor(246, 250, 247);
-  doc.roundedRect(15, 48, 180, 28, 2, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 40, 35);
-  doc.text(`Paciente: ${occupant?.petName || "—"}`, 20, 55);
-  doc.text(`Tutor(a): ${occupant?.tutor || "—"}`, 110, 55);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(70, 80, 75);
-  doc.text(
-    `Espécie / Raça: ${occupant?.species || "—"} · ${occupant?.breed || "—"}`,
-    20,
-    62,
+  const boldRow = () => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(30, 40, 35);
+  };
+  const plainRow = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(70, 80, 75);
+  };
+  const box = measureColumns(
+    doc,
+    [
+      {
+        y: 55 + top,
+        step: 4.5,
+        style: boldRow,
+        cells: [`Paciente: ${occupant?.petName || "—"}`, `Tutor(a): ${occupant?.tutor || "—"}`],
+      },
+      {
+        y: 62 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [
+          `Espécie / Raça: ${occupant?.species || "—"} · ${occupant?.breed || "—"}`,
+          `Leito / Setor: ${bed?.name || "—"} (${bed?.sector || "—"})`,
+        ],
+      },
+      {
+        y: 69 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [`Admissão: ${dateBR(occupant?.admittedAt) || "Hoje"}`, `Data da Alta: ${getTodayBR()}`],
+      },
+    ],
+    [85, 80],
   );
-  doc.text(`Leito / Setor: ${bed?.name || "—"} (${bed?.sector || "—"})`, 110, 62);
-  doc.text(`Admissão: ${dateBR(occupant?.admittedAt) || "Hoje"}`, 20, 69);
-  doc.text(`Data da Alta: ${getTodayBR()}`, 110, 69);
+  doc.setFillColor(246, 250, 247);
+  doc.roundedRect(15, 48 + top, 180, 28 + box.extra, 2, 2, "F");
+  drawColumns(doc, box.placed, [20, 110]);
 
-  let y = 85;
+  let y = 85 + top + box.extra;
+
+  const heading = (text) => {
+    // O título fica junto da primeira linha do bloco.
+    y = flow.fit(y, 10);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(21, 128, 61);
+    doc.text(text, 15, y);
+  };
 
   // Motivo e Conduta na Internação
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(21, 128, 61);
-  doc.text("RESUMO DA INTERNAÇÃO", 15, y);
+  heading("RESUMO DA INTERNAÇÃO");
   y += 6;
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(35, 45, 40);
-  doc.text(`Motivo da Internação: ${occupant?.reason || "—"}`, 15, y);
-  y += 5;
-  doc.text(`Dieta Hospitalar: ${occupant?.diet || "—"}`, 15, y);
-  y += 5;
-  const prescLines = doc.splitTextToSize(
-    `Prescrição no Leito: ${occupant?.prescription || "—"}`,
-    180,
-  );
-  doc.text(prescLines, 15, y);
-  y += prescLines.length * 5 + 4;
+  const summary = { size: 9.5, advance: 5 };
+  y = flow.lines(wrapText(doc, `Motivo da Internação: ${occupant?.reason || "—"}`, 180), 15, y, summary);
+  y = flow.lines(wrapText(doc, `Dieta Hospitalar: ${occupant?.diet || "—"}`, 180), 15, y, summary);
+  const prescLines = wrapText(doc, `Prescrição no Leito: ${occupant?.prescription || "—"}`, 180);
+  y = flow.lines(prescLines, 15, y, summary) + 4;
 
   // Mapa de Aprazamento / Medicações Administradas
   const schedule = Array.isArray(occupant?.medicationSchedule)
     ? occupant.medicationSchedule
     : [];
   if (schedule.length > 0) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(21, 128, 61);
-    doc.text("MAPA DE APRAZAMENTO E MEDICAÇÕES NO LEITO", 15, y);
+    heading("MAPA DE APRAZAMENTO E MEDICAÇÕES NO LEITO");
     y += 5;
 
     doc.setFont("helvetica", "normal");
@@ -153,8 +180,7 @@ export const generateDischargeBulletinPdf = ({
           ? `Administrado (${med.administeredAt || med.scheduledTime})`
           : "Pendente";
       const line = `• [${med.scheduledTime}] ${med.medication} (${med.dosage}) — ${statusLabel}`;
-      doc.text(line, 18, y);
-      y += 5;
+      y = flow.lines(wrapText(doc, line, 175), 18, y, { size: 9, advance: 5 });
     });
     y += 3;
   }
@@ -162,10 +188,7 @@ export const generateDischargeBulletinPdf = ({
   // Evoluções Clínicas no Leito
   const evolutions = Array.isArray(occupant?.evolutions) ? occupant.evolutions : [];
   if (evolutions.length > 0) {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(21, 128, 61);
-    doc.text("HISTÓRICO DE EVOLUÇÕES E SINAIS VITAIS", 15, y);
+    heading("HISTÓRICO DE EVOLUÇÕES E SINAIS VITAIS");
     y += 5;
 
     doc.setFont("helvetica", "normal");
@@ -173,21 +196,14 @@ export const generateDischargeBulletinPdf = ({
     doc.setTextColor(50, 60, 55);
     evolutions.forEach((ev) => {
       const tempText = ev.temperature ? ` | Temp: ${ev.temperature} °C` : "";
-      const evoLines = doc.splitTextToSize(
-        `• [${ev.time} - ${ev.vet}${tempText}]: ${ev.note}`,
-        175,
-      );
-      doc.text(evoLines, 18, y);
-      y += evoLines.length * 4.5 + 1;
+      const evoLines = wrapText(doc, `• [${ev.time} - ${ev.vet}${tempText}]: ${ev.note}`, 175);
+      y = flow.lines(evoLines, 18, y, { size: 9, advance: 4.5 }) + 1;
     });
     y += 3;
   }
 
   // Recomendações de Alta
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(21, 128, 61);
-  doc.text("RECOMENDAÇÕES DE ALTA E CUIDADOS DOMICILIARES", 15, y);
+  heading("RECOMENDAÇÕES DE ALTA E CUIDADOS DOMICILIARES");
   y += 5;
 
   doc.setFont("helvetica", "normal");
@@ -196,27 +212,24 @@ export const generateDischargeBulletinPdf = ({
   const finalNote =
     String(dischargeNote || "").trim() ||
     "Manter observação domiciliar, oferecer água fresca e alimentação conforme orientação médica, e retornar para reavaliação clínica ou em caso de sinais de alerta.";
-  const noteLines = doc.splitTextToSize(finalNote, 180);
-  doc.text(noteLines, 15, y);
-  y += noteLines.length * 5 + 12;
+  const noteLines = wrapText(doc, finalNote, 180);
+  y = flow.lines(noteLines, 15, y, { size: 9.5, advance: 5 }) + 12;
 
-  // Assinatura
-  const sigY = Math.min(Math.max(y + 15, 255), 270);
-  doc.setDrawColor(120, 130, 125);
-  doc.line(60, sigY, 150, sigY);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 40, 35);
-  doc.text(vetName, pageWidth / 2, sigY + 5, { align: "center" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(100, 110, 105);
-  doc.text(
-    `Médico(a) Veterinário(a) Responsável — ${clinicCrmv}`,
-    pageWidth / 2,
-    sigY + 10,
-    { align: "center" },
-  );
+  // Assinatura (inteira: se não cabe, vai para a página seguinte)
+  drawSignatures(doc, flow, y, {
+    columns: [
+      {
+        from: 60,
+        to: 150,
+        name: vetName,
+        role: `Médico(a) Veterinário(a) Responsável — ${clinicCrmv}`,
+      },
+    ],
+    nameSize: 10,
+    gap: 15,
+    floor: 255,
+    width: 150,
+  });
 
   const safeSlug = String(occupant?.petName || "paciente")
     .toLowerCase()
