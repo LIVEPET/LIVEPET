@@ -36,6 +36,16 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { phoneBR } from "@/lib/clinicFormat";
+import {
+  PAGE_BOTTOM,
+  createPdfFlow,
+  drawColumns,
+  drawSignatures,
+  drawTopBand,
+  drawWrapped,
+  measureColumns,
+  wrapText,
+} from "@/lib/pdfLayout";
 
 export const ADMINISTRATION_ROUTES = [
   "Uso Oral",
@@ -113,6 +123,7 @@ export const formatDateBR = (dateStr) => {
 
 export const generatePrescriptionPdf = ({ appointment, profile }) => {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const flow = createPdfFlow(doc, { onNewPage: () => drawTopBand(doc) });
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv ? `CRMV: ${profile.crmv}` : "CRMV Institucional";
   const clinicAddress = profile?.address || "Endereço não informado no perfil";
@@ -120,20 +131,19 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
   const vetName = appointment?.vet || "Equipe da clínica";
   const vetCrmv = resolveVetCrmv(vetName, profile);
 
-  // Cabeçalho Timbrado
-  doc.setFillColor(21, 128, 61);
-  doc.rect(0, 0, 210, 8, "F");
+  // Cabeçalho Timbrado (textos longos descem para a linha de baixo)
+  drawTopBand(doc);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
   doc.setTextColor(20, 40, 30);
-  doc.text(clinicName, 15, 20);
+  let top = drawWrapped(doc, clinicName, 15, 20, 115, 7);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(90, 100, 95);
-  doc.text(`${clinicCrmv}  |  Tel: ${clinicPhone}`, 15, 26);
-  doc.text(clinicAddress, 15, 31);
+  top += drawWrapped(doc, `${clinicCrmv}  |  Tel: ${clinicPhone}`, 15, 26 + top, 145, 4.5);
+  top += drawWrapped(doc, clinicAddress, 15, 31 + top, 180, 4.5);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
@@ -146,66 +156,88 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
   doc.text(`Data: ${formatDateBR(appointment?.date)}`, 195, 26, { align: "right" });
 
   doc.setDrawColor(210, 220, 215);
-  doc.line(15, 36, 195, 36);
+  doc.line(15, 36 + top, 195, 36 + top);
 
   // Identificação do Paciente e Tutor
-  doc.setFillColor(246, 250, 247);
-  doc.roundedRect(15, 41, 180, 26, 2, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 40, 35);
-  doc.text(`Paciente: ${appointment?.petName || "—"}`, 20, 49);
-  doc.text(`Tutor(a): ${appointment?.tutor || "—"}`, 110, 49);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(70, 80, 75);
+  const boldRow = () => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(30, 40, 35);
+  };
+  const plainRow = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(70, 80, 75);
+  };
   const speciesBreed = `${appointment?.species || "—"} · ${appointment?.breed || "—"}`;
   const weightText = appointment?.peso ? `${appointment.peso} kg` : "Não aferido";
-  doc.text(`Espécie / Raça: ${speciesBreed}`, 20, 56);
-  doc.text(`Peso: ${weightText}`, 20, 62);
-  doc.text(`Telefone: ${phoneBR(appointment?.phone) || "—"}`, 110, 56);
-  doc.text(`Veterinário(a): ${vetName}`, 110, 62);
+  const box = measureColumns(
+    doc,
+    [
+      {
+        y: 49 + top,
+        step: 4.5,
+        style: boldRow,
+        cells: [`Paciente: ${appointment?.petName || "—"}`, `Tutor(a): ${appointment?.tutor || "—"}`],
+      },
+      {
+        y: 56 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [`Espécie / Raça: ${speciesBreed}`, `Telefone: ${phoneBR(appointment?.phone) || "—"}`],
+      },
+      {
+        y: 62 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [`Peso: ${weightText}`, `Veterinário(a): ${vetName}`],
+      },
+    ],
+    [85, 80],
+  );
+  doc.setFillColor(246, 250, 247);
+  doc.roundedRect(15, 41 + top, 180, 26 + box.extra, 2, 2, "F");
+  drawColumns(doc, box.placed, [20, 110]);
 
-  let y = 78;
+  let y = 78 + top + box.extra;
 
   // Itens estruturados por via de administração
   const groups = groupPrescriptionByRoute(appointment?.prescricao_itens);
   if (groups.length > 0) {
     groups.forEach((group) => {
-      if (y > 245) {
-        doc.addPage();
-        y = 20;
-      }
+      if (y > 245) y = flow.newPage();
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10.5);
       doc.setTextColor(21, 128, 61);
-      doc.text(group.route.toUpperCase(), 15, y);
+      y += drawWrapped(doc, group.route.toUpperCase(), 15, y, 180, 5);
       y += 2;
       doc.setDrawColor(21, 128, 61);
       doc.line(15, y, 65, y);
       y += 6;
 
       group.items.forEach((item) => {
-        if (y > 250) {
-          doc.addPage();
-          y = 20;
-        }
+        const titleLine = `${item.number}. ${item.nome}${item.concentracao ? ` (${item.concentracao})` : ""}`;
+        const posologyLine = `Posologia: ${item.posologia || "Conforme orientação"}   |   Duração: ${item.duracao || "Uso contínuo / até retorno"}`;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10.5);
+        const titleLines = wrapText(doc, titleLine, 177);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.5);
+        const wrapped = wrapText(doc, posologyLine, 170);
+
+        // O nome do remédio e a posologia ficam juntos na mesma página.
+        const needed = (titleLines.length + wrapped.length) * 5;
+        if (y > 250 || (y + needed > PAGE_BOTTOM && needed < 200)) y = flow.newPage();
+
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10.5);
         doc.setTextColor(25, 35, 30);
-        const titleLine = `${item.number}. ${item.nome}${item.concentracao ? ` (${item.concentracao})` : ""}`;
-        doc.text(titleLine, 18, y);
-        y += 5;
+        y = flow.lines(titleLines, 18, y, { size: 10.5, advance: 5 });
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9.5);
         doc.setTextColor(65, 75, 70);
-        const posologyLine = `Posologia: ${item.posologia || "Conforme orientação"}   |   Duração: ${item.duracao || "Uso contínuo / até retorno"}`;
-        const wrapped = doc.splitTextToSize(posologyLine, 170);
-        doc.text(wrapped, 23, y);
-        y += wrapped.length * 5 + 4;
+        y = flow.lines(wrapped, 23, y, { size: 9.5, advance: 5 }) + 4;
       });
 
       y += 3;
@@ -214,10 +246,7 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
 
   // Observações / Prescrição livre
   if (appointment?.prescricao && String(appointment.prescricao).trim()) {
-    if (y > 240) {
-      doc.addPage();
-      y = 20;
-    }
+    if (y > 240) y = flow.newPage();
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(30, 40, 35);
@@ -227,26 +256,18 @@ export const generatePrescriptionPdf = ({ appointment, profile }) => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(65, 75, 70);
-    const notesLines = doc.splitTextToSize(String(appointment.prescricao).trim(), 175);
-    doc.text(notesLines, 15, y);
-    y += notesLines.length * 5 + 6;
+    const notesLines = wrapText(doc, String(appointment.prescricao).trim(), 175);
+    y = flow.lines(notesLines, 15, y, { size: 9.5, advance: 5 }) + 6;
   }
 
-  // Assinatura no rodapé
-  const sigY = Math.max(y + 20, 255);
-  const finalSigY = sigY > 275 ? 270 : sigY;
-  doc.setDrawColor(120, 130, 125);
-  doc.line(65, finalSigY, 145, finalSigY);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 40, 35);
-  doc.text(vetName, 105, finalSigY + 5, { align: "center" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(100, 110, 105);
-  doc.text(`Médico(a) Veterinário(a) — ${vetCrmv}`, 105, finalSigY + 10, { align: "center" });
+  // Assinatura no rodapé (inteira: se não cabe, vai para a página seguinte)
+  drawSignatures(doc, flow, y, {
+    columns: [{ from: 65, to: 145, name: vetName, role: `Médico(a) Veterinário(a) — ${vetCrmv}` }],
+    nameSize: 10,
+    gap: 20,
+    floor: 255,
+    width: 150,
+  });
 
   const safeSlug = String(appointment?.petName || "paciente")
     .toLowerCase()

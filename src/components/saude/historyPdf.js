@@ -22,15 +22,24 @@ export const downloadHistoryPdf = (pet, entries) => {
     }
   };
 
-  doc.setFillColor(14, 103, 61);
-  doc.rect(0, 0, width, 34, "F");
-  doc.setTextColor(255);
+  // Nome longo: o título ocupa mais linhas e a faixa verde cresce junto.
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.text(`LivePet · Saúde de ${pet.nome}`, margin, 17);
+  const titleLines = doc.splitTextToSize(`LivePet · Saúde de ${pet.nome}`, width - margin * 2);
+  const extra = (titleLines.length - 1) * 7.5;
+  y += extra;
+
+  doc.setFillColor(14, 103, 61);
+  doc.rect(0, 0, width, 34 + extra, "F");
+  doc.setTextColor(255);
+  titleLines.forEach((line, index) => doc.text(line, margin, 17 + index * 7.5));
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text(`Emitido em ${new Date().toLocaleDateString("pt-BR")} · Número do pet na LivePet: ${pet.id}`, margin, 26);
+  doc.text(
+    `Emitido em ${new Date().toLocaleDateString("pt-BR")} · Número do pet na LivePet: ${pet.id}`,
+    margin,
+    26 + extra,
+  );
 
   const details = [pet.especie, pet.raca, pet.sexo].filter(Boolean).join(" · ");
   if (details) write(details, { size: 11 });

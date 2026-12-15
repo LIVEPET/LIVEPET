@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -8,6 +8,7 @@ import {
   Check,
   ClipboardList,
   Copy,
+  Download,
   Eye,
   HeartPulse,
   Loader2,
@@ -48,6 +49,8 @@ const TutorPetCard = () => {
   const [pets, setPets] = useState([]);
   const [status, setStatus] = useState("loading");
   const [bigQr, setBigQr] = useState(false);
+  const [savingPdf, setSavingPdf] = useState(false);
+  const printedCard = useRef(null);
   const user = getStoredUser();
   const logged = Boolean(user);
 
@@ -131,6 +134,26 @@ const TutorPetCard = () => {
     }
   };
 
+  // O PDF leva o mesmo que o cartão impresso: foto, nome, resumo e QR Code.
+  const downloadPdf = async () => {
+    setSavingPdf(true);
+    try {
+      // A biblioteca de PDF só é baixada quando o tutor pede o arquivo.
+      const { downloadPetCardPdf } = await import("@/components/petcard/petCardPdf");
+      await downloadPetCardPdf({
+        name: pet.nome,
+        summary,
+        photoUrl: photo,
+        qrSvg: printedCard.current?.querySelector("svg"),
+      });
+      toast.success("PDF do cartão baixado.");
+    } catch {
+      toast.error("Não deu para gerar o PDF. Tente de novo ou use Imprimir.");
+    } finally {
+      setSavingPdf(false);
+    }
+  };
+
   const updateContacts = (contacts) =>
     setPets((prev) => prev.map((p) => (p.id === pet.id ? { ...p, care_contacts: contacts } : p)));
 
@@ -202,12 +225,15 @@ const TutorPetCard = () => {
             )}
 
             {url && (
-              <div className="mt-4 grid grid-cols-2 gap-2 [&>button]:px-2">
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 [&>button]:px-2">
                 <Button type="button" onClick={() => window.print()} className="h-12 rounded-full gradient-primary text-base font-bold text-primary-foreground">
                   <Printer className="mr-2 h-5 w-5" aria-hidden="true" /> Imprimir
                   <span className="hidden sm:inline">&nbsp;cartão</span>
                 </Button>
-                <Button type="button" variant="outline" onClick={copyLink} className="h-12 rounded-full text-base font-bold">
+                <Button type="button" variant="outline" onClick={downloadPdf} disabled={savingPdf} className="h-12 rounded-full text-base font-bold">
+                  <Download className="mr-2 h-5 w-5 text-primary" aria-hidden="true" /> Baixar PDF
+                </Button>
+                <Button type="button" variant="outline" onClick={copyLink} className="col-span-2 h-12 rounded-full text-base font-bold sm:col-span-1">
                   <Copy className="mr-2 h-5 w-5 text-primary" aria-hidden="true" /> Copiar link
                 </Button>
               </div>
@@ -278,7 +304,7 @@ const TutorPetCard = () => {
 
           {/* Só sai no papel: o cartão para levar junto com o animal, sem dados do tutor. */}
           {createPortal(
-            <div className="print-card hidden print:flex" data-testid="cartao-impresso">
+            <div ref={printedCard} className="print-card hidden print:flex" data-testid="cartao-impresso">
               <img src={photo} alt="" className="print-photo" />
               <div className="print-text">
                 <p className="print-brand">LivePet · Cartão Animal</p>

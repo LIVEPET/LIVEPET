@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { READ_ON } from "./officialData";
+import { SHEET_TEXT } from "./sheetText";
 
 const Rows = ({ title, rows }) => (
   <>
@@ -21,19 +21,21 @@ const Rows = ({ title, rows }) => (
 const RequestSheet = ({ entity, situation, groups, price }) =>
   createPortal(
     <div className="request-sheet hidden print:block" data-testid="ficha-impressa">
-      <p className="brand">LivePet · Ficha para pedir pedigree</p>
+      <p className="brand">{SHEET_TEXT.brand}</p>
       <h1>{situation}</h1>
-      <p className="warning">Este papel não é um pedigree nem um certificado. Quem emite é o órgão.</p>
+      <p className="warning">{SHEET_TEXT.warning}</p>
       <p>
-        <strong>Órgão escolhido:</strong> {entity.name}
+        <strong>{SHEET_TEXT.entity}</strong> {entity.name}
       </p>
       {groups.map(([title, rows]) => (
         <Rows key={title} title={title} rows={rows} />
       ))}
-      {price.rows.length > 0 && <Rows title={`Valor na tabela (lido em ${READ_ON})`} rows={price.rows} />}
-      <p className="sign">Nome e telefone do responsável:</p>
-      <p className="sign">Assinatura:</p>
-      <p className="foot">Informações preenchidas pelo tutor. Site do órgão: {entity.site[1]}</p>
+      {price.rows.length > 0 && <Rows title={SHEET_TEXT.price} rows={price.rows} />}
+      <p className="sign">{SHEET_TEXT.signer}</p>
+      <p className="sign">{SHEET_TEXT.signature}</p>
+      <p className="foot">
+        {SHEET_TEXT.foot} {entity.site[1]}
+      </p>
       <style>{`
         @media print {
           @page { margin: 14mm; }

@@ -31,6 +31,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { buildVitals, formatNumber } from "@/lib/clinicVitals";
 import { formatDateBR, resolveVetCrmv } from "./ClinicPrescription";
 import { phoneBR } from "@/lib/clinicFormat";
+import {
+  createPdfFlow,
+  drawColumns,
+  drawSignatures,
+  drawTopBand,
+  drawWrapped,
+  measureColumns,
+  wrapText,
+} from "@/lib/pdfLayout";
 
 export const CLINICAL_DOCUMENT_TEMPLATES = [
   {
@@ -161,6 +170,7 @@ export const generateClinicalDocumentPdf = ({
   extraNotes,
 }) => {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const flow = createPdfFlow(doc, { onNewPage: () => drawTopBand(doc) });
   const clinicName = profile?.name || "Clínica Veterinária LivePet";
   const clinicCrmv = profile?.crmv ? `CRMV: ${profile.crmv}` : "CRMV Institucional";
   const clinicAddress = profile?.address || "Endereço não informado no perfil";
@@ -169,20 +179,19 @@ export const generateClinicalDocumentPdf = ({
   const vetCrmv = resolveVetCrmv(resolvedVet, profile);
 
   // Faixa superior
-  doc.setFillColor(21, 128, 61);
-  doc.rect(0, 0, 210, 8, "F");
+  drawTopBand(doc);
 
-  // Cabeçalho Timbrado da Clínica
+  // Cabeçalho Timbrado da Clínica (textos longos descem para a linha de baixo)
   doc.setFont("helvetica", "bold");
   doc.setFontSize(15);
   doc.setTextColor(20, 40, 30);
-  doc.text(clinicName, 15, 20);
+  let top = drawWrapped(doc, clinicName, 15, 20, 140, 6.5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(90, 100, 95);
-  doc.text(`${clinicCrmv}  |  Tel: ${clinicPhone}`, 15, 26);
-  doc.text(clinicAddress, 15, 31);
+  top += drawWrapped(doc, `${clinicCrmv}  |  Tel: ${clinicPhone}`, 15, 26 + top, 180, 4.5);
+  top += drawWrapped(doc, clinicAddress, 15, 31 + top, 180, 4.5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
@@ -190,37 +199,57 @@ export const generateClinicalDocumentPdf = ({
   doc.text(`Emissão: ${formatDateBR(subject?.date)}`, 195, 20, { align: "right" });
 
   doc.setDrawColor(210, 220, 215);
-  doc.line(15, 36, 195, 36);
+  doc.line(15, 36 + top, 195, 36 + top);
 
   // Título Oficial do Documento
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.setTextColor(21, 128, 61);
-  doc.text(template.officialTitle, 105, 46, { align: "center" });
+  doc.text(template.officialTitle, 105, 46 + top, { align: "center" });
 
   // Quadro de Identificação Paciente / Tutor
-  doc.setFillColor(246, 250, 247);
-  doc.roundedRect(15, 52, 180, 26, 2, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.setTextColor(30, 40, 35);
-  doc.text(`Paciente: ${subject?.petName || "—"}`, 20, 60);
-  doc.text(`Tutor(a): ${subject?.tutor || "—"}`, 110, 60);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9.5);
-  doc.setTextColor(70, 80, 75);
-  doc.text(
-    `Espécie / Raça: ${subject?.species || "—"} · ${subject?.breed || "—"}`,
-    20,
-    67,
+  const boldRow = () => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(30, 40, 35);
+  };
+  const plainRow = () => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(70, 80, 75);
+  };
+  const box = measureColumns(
+    doc,
+    [
+      {
+        y: 60 + top,
+        step: 4.5,
+        style: boldRow,
+        cells: [`Paciente: ${subject?.petName || "—"}`, `Tutor(a): ${subject?.tutor || "—"}`],
+      },
+      {
+        y: 67 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [
+          `Espécie / Raça: ${subject?.species || "—"} · ${subject?.breed || "—"}`,
+          `Telefone: ${phoneBR(subject?.phone) || "—"}`,
+        ],
+      },
+      {
+        y: 73 + top,
+        step: 4.5,
+        style: plainRow,
+        cells: [`Peso: ${vitals?.peso || "—"}`, `Veterinário(a): ${resolvedVet}`],
+      },
+    ],
+    [85, 80],
   );
-  doc.text(`Peso: ${vitals?.peso || "—"}`, 20, 73);
-  doc.text(`Telefone: ${phoneBR(subject?.phone) || "—"}`, 110, 67);
-  doc.text(`Veterinário(a): ${resolvedVet}`, 110, 73);
+  doc.setFillColor(246, 250, 247);
+  doc.roundedRect(15, 52 + top, 180, 26 + box.extra, 2, 2, "F");
+  drawColumns(doc, box.placed, [20, 110]);
 
-  let y = 88;
+  let y = 88 + top + box.extra;
 
   // Sinais Vitais Aferidos (quando aplicável)
   if (template.showVitals && vitals?.hasAny) {
@@ -233,10 +262,13 @@ export const generateClinicalDocumentPdf = ({
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(60, 70, 65);
-    doc.text(
+    y += drawWrapped(
+      doc,
       `Peso: ${vitals.peso}   |   Temp.: ${vitals.temperatura}   |   FC: ${vitals.fc}   |   FR: ${vitals.fr}   |   Mucosas: ${vitals.mucosas}`,
       15,
       y,
+      180,
+      4.5,
     );
     y += 10;
   }
@@ -245,12 +277,12 @@ export const generateClinicalDocumentPdf = ({
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10.5);
   doc.setTextColor(30, 40, 35);
-  const bodyLines = doc.splitTextToSize(String(bodyText || "").trim(), 180);
-  doc.text(bodyLines, 15, y);
-  y += bodyLines.length * 5.5 + 8;
+  const bodyLines = wrapText(doc, String(bodyText || "").trim(), 180);
+  y = flow.lines(bodyLines, 15, y, { size: 10.5, advance: 5.5 }) + 8;
 
   // Observações Complementares
   if (extraNotes && String(extraNotes).trim()) {
+    y = flow.fit(y, 10);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(30, 40, 35);
@@ -260,50 +292,36 @@ export const generateClinicalDocumentPdf = ({
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(65, 75, 70);
-    const noteLines = doc.splitTextToSize(String(extraNotes).trim(), 180);
-    doc.text(noteLines, 15, y);
-    y += noteLines.length * 5 + 8;
+    const noteLines = wrapText(doc, String(extraNotes).trim(), 180);
+    y = flow.lines(noteLines, 15, y, { size: 9.5, advance: 5 }) + 8;
   }
 
-  // Bloco de Assinaturas
-  const sigY = Math.max(y + 25, 250);
-  const finalSigY = sigY > 272 ? 268 : sigY;
-  doc.setDrawColor(120, 130, 125);
-
+  // Bloco de Assinaturas (inteiro: se não cabe, vai para a página seguinte)
+  const vetRole = `Médico(a) Veterinário(a) — ${vetCrmv}`;
   if (template.requiresTutorSignature) {
     // Duas assinaturas lado a lado: Veterinário e Tutor
-    doc.line(20, finalSigY, 95, finalSigY);
-    doc.line(115, finalSigY, 190, finalSigY);
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(30, 40, 35);
-    doc.text(resolvedVet, 57.5, finalSigY + 5, { align: "center" });
-    doc.text(subject?.tutor || "Tutor(a) Responsável", 152.5, finalSigY + 5, {
-      align: "center",
-    });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 110, 105);
-    doc.text(`Médico(a) Veterinário(a) — ${vetCrmv}`, 57.5, finalSigY + 10, {
-      align: "center",
-    });
-    doc.text("Assinatura do(a) Tutor(a) / Responsável Legal", 152.5, finalSigY + 10, {
-      align: "center",
+    drawSignatures(doc, flow, y, {
+      columns: [
+        { from: 20, to: 95, name: resolvedVet, role: vetRole },
+        {
+          from: 115,
+          to: 190,
+          name: subject?.tutor || "Tutor(a) Responsável",
+          role: "Assinatura do(a) Tutor(a) / Responsável Legal",
+        },
+      ],
+      nameSize: 9.5,
+      gap: 25,
+      floor: 250,
+      width: 82,
     });
   } else {
-    doc.line(65, finalSigY, 145, finalSigY);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
-    doc.setTextColor(30, 40, 35);
-    doc.text(resolvedVet, 105, finalSigY + 5, { align: "center" });
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 110, 105);
-    doc.text(`Médico(a) Veterinário(a) — ${vetCrmv}`, 105, finalSigY + 10, {
-      align: "center",
+    drawSignatures(doc, flow, y, {
+      columns: [{ from: 65, to: 145, name: resolvedVet, role: vetRole }],
+      nameSize: 10,
+      gap: 25,
+      floor: 250,
+      width: 150,
     });
   }
 
