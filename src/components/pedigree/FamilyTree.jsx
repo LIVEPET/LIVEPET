@@ -56,7 +56,7 @@ const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
       { key: `avo_${branch}_f`, role: male ? "Avó paterna" : "Avó materna" },
     ];
     return (
-      <li className="relative flex min-w-0 flex-col items-center gap-2 pt-3 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-px before:bg-border">
+      <li className="relative flex min-w-0 flex-col items-center gap-2 pt-3 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-0.5 before:-translate-x-1/2 before:bg-primary/60">
         <Slot
           role={male ? "Pai" : "Mãe"}
           name={lineage?.[`${side}_nome`]}
@@ -65,7 +65,7 @@ const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
           fallback={status === "pending" ? "Pedido enviado" : "Pet do LivePet"}
           onAdd={onAdd}
         />
-        <ul className="grid w-full grid-cols-1 gap-2 border-t border-border pt-2 sm:grid-cols-2">
+        <ul className="grid w-full grid-cols-1 gap-2 border-t-2 border-primary/60 pt-2 sm:grid-cols-2">
           {grand.map(({ key, role }) => (
             <li key={key} className="min-w-0">
               <Slot
@@ -90,9 +90,9 @@ const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           <PawPrint className="h-3 w-3" aria-hidden="true" /> {pet.raca || "Raça não informada"}
         </p>
-        <span className="h-3 w-px bg-border" aria-hidden="true" />
+        <span className="h-3 w-0.5 bg-primary/60" aria-hidden="true" />
       </div>
-      <ul className="relative grid grid-cols-2 gap-2 before:absolute before:left-1/4 before:right-1/4 before:top-0 before:h-px before:bg-border sm:gap-4">
+      <ul className="relative grid grid-cols-2 gap-2 before:absolute before:left-[calc(25%-2px)] before:right-[calc(25%-2px)] before:top-0 before:h-0.5 before:bg-primary/60 sm:gap-4 sm:before:left-[calc(25%-4px)] sm:before:right-[calc(25%-4px)]">
         {column("pai")}
         {column("mae")}
       </ul>
