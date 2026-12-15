@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { SIGNUP_PATH } from "@/lib/navigation";
 import fotoAbertura from "@/assets/pedigree-abertura.webp";
+import CuriosidadesPedigree from "@/components/pedigree/CuriosidadesPedigree";
 
 // Página de apresentação do pedigree para quem ainda não entrou na conta.
 // Os selos repetem os três estados que a tela de quem está logado já mostra.
@@ -100,7 +101,7 @@ const Abertura = () => (
         </div>
       </div>
 
-      <figure className="mx-auto w-full max-w-[560px] lg:max-w-[max(400px,min(560px,calc((100vh-15rem)*0.857)))] rounded-b-3xl rounded-t-[45%] bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] p-2 shadow-glow animate-fade-up dark:from-[#1a3327] dark:to-[#10211a] sm:p-3">
+      <figure className="mx-auto w-full max-w-[560px] lg:max-w-[max(400px,min(560px,calc((100vh-24rem)*0.857)))] rounded-b-3xl rounded-t-[45%] bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] p-2 shadow-glow animate-fade-up dark:from-[#1a3327] dark:to-[#10211a] sm:p-3">
         <img
           src={fotoAbertura}
           alt="Mãe e filha sorrindo, sentadas na grama de um parque com o cão golden retriever deles"
@@ -112,6 +113,8 @@ const Abertura = () => (
           Foto: RDNE Stock project, Pexels
         </figcaption>
       </figure>
+
+      <CuriosidadesPedigree />
     </div>
   </section>
 );
