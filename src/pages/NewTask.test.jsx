@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,8 +33,9 @@ const renderPage = (entry = "/tasks") =>
   render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
-        <Route path="/tasks" element={<Tasks />} />
-        <Route path="/tasks/nova" element={<NewTask />} />
+        <Route path="/tasks" element={<Tasks />}>
+          <Route path="nova" element={<NewTask />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   );
@@ -54,17 +55,21 @@ describe("Nova tarefa", () => {
   it("agenda uma atividade e já oferece o lembrete", async () => {
     const user = userEvent.setup();
     renderPage("/tasks/nova?atividade=passeio&pet=Thor");
-    await screen.findByRole("button", { name: "Thor" });
+    const dialog = within(screen.getByRole("dialog", { name: "Nova tarefa" }));
+    expect(await dialog.findByRole("radio", { name: "Thor" })).toBeChecked();
 
-    expect(screen.getByRole("radio", { name: "Passeio" })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Almoço 12:00" }));
-    await user.click(screen.getByRole("button", { name: "Todo dia" }));
+    expect(dialog.getByRole("radio", { name: "Passeio" })).toBeChecked();
+    await user.click(dialog.getByRole("radio", { name: "Almoço 12:00" }));
+    await user.click(dialog.getByRole("radio", { name: "Todo dia" }));
     await user.click(screen.getByRole("button", { name: /Agendar/ }));
 
     expect(store).toEqual([
       expect.objectContaining({ label: "Passeio", petName: "Thor", time: "12:00", date: todayISO(), repeat: "daily" }),
     ]);
+    // A janela fecha e a lista atrás já mostra a tarefa nova, com os lembretes abertos.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Tarefas" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Passeio/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Alarme na agenda/ })).toBeInTheDocument();
     const whats = screen.getByRole("link", { name: /Abrir no WhatsApp/ }).getAttribute("href");
     expect(whats).toContain("https://wa.me/5562988880000?text=");
@@ -74,7 +79,7 @@ describe("Nova tarefa", () => {
   it("mostra só atividades que combinam com o pet", async () => {
     const user = userEvent.setup();
     renderPage("/tasks/nova");
-    await user.click(await screen.findByRole("button", { name: "Mia" }));
+    await user.click(await screen.findByRole("radio", { name: "Mia" }));
 
     expect(screen.getByRole("radio", { name: "Brincar de varinha" })).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Passeio" })).not.toBeInTheDocument();
@@ -86,7 +91,32 @@ describe("Nova tarefa", () => {
     await user.click(await screen.findByRole("button", { name: /Agendar/ }));
 
     expect(toast.error).toHaveBeenCalledWith("Escolha o que vocês vão fazer");
-    expect(writeUserJSON).not.toHaveBeenCalled();
+    expect(store).toEqual([]);
+    expect(screen.getByRole("dialog", { name: "Nova tarefa" })).toBeInTheDocument();
+  });
+
+  it("fecha a janela sem salvar e volta para o mesmo pet e dia", async () => {
+    const user = userEvent.setup();
+    renderPage(`/tasks/nova?pet=Mia&dia=${addDays(todayISO(), 1)}`);
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Amanhã" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Ideias para fazer com Mia" })).toBeInTheDocument();
+    expect(store).toEqual([]);
+  });
+
+  it("aceita outro dia e outro horário", async () => {
+    const user = userEvent.setup();
+    const later = addDays(todayISO(), 5);
+    renderPage("/tasks/nova?atividade=carinho");
+    await user.click(within(screen.getByRole("radiogroup", { name: "Dia" })).getByRole("radio", { name: "Outro" }));
+    fireEvent.change(screen.getByLabelText("Escolha o dia"), { target: { value: later } });
+    await user.click(within(screen.getByRole("radiogroup", { name: "Horário" })).getByRole("radio", { name: "Outro" }));
+    fireEvent.change(screen.getByLabelText("Escolha o horário"), { target: { value: "15:30" } });
+    await user.click(screen.getByRole("button", { name: /Agendar/ }));
+
+    expect(store[0]).toMatchObject({ date: later, time: "15:30", petName: "Todos os Pets" });
   });
 
   it("aceita uma atividade escrita pela pessoa, sem campo de remédio", async () => {

@@ -118,7 +118,7 @@ describe("Cartão Animal: tela do tutor", () => {
     await user.click(screen.getByRole("button", { name: /Adicionar contato/ }));
     await user.type(screen.getByLabelText("Nome"), "Pedro");
     await user.type(screen.getByLabelText("Telefone"), "62988887777");
-    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await user.click(screen.getByRole("button", { name: "Adicionar" }));
     expect(petsService.addCareContact).toHaveBeenCalledWith(1, expect.objectContaining({ categoria: "care" }));
     const secao = screen.getByRole("button", { name: /Contatos de apoio \(1\)/ }).closest("section");
     expect(within(secao).getByText("Pedro")).toBeInTheDocument();

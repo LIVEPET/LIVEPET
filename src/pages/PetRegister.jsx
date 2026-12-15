@@ -1,43 +1,33 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-  ArrowLeft,
-  PawPrint,
-  Camera,
-  Dog,
-  Heart,
-  Weight as WeightIcon,
-  Ruler,
-  Tag,
-  Activity,
-  Loader2,
-  X,
-  CheckCircle2,
-  Phone,
-  Calendar,
-  Cpu,
-} from "lucide-react";
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Camera, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import fotoCadastro from "@/assets/pedigree-adulto-filhote.webp";
+import FormPopup from "@/components/form/FormPopup";
+import {
+  Chips,
+  InfoTip,
+  PopupField,
+  inputClass,
+  linkButtonClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { authService, petsService } from "@/services/api";
 import { compressImage } from "@/lib/image";
-import { loadPetExtras, savePetExtras } from "@/lib/petExtras";
+import { loadPetExtras } from "@/lib/petExtras";
+import { formatPhone } from "@/lib/phone";
+import { getPetPhoto } from "@/lib/petPlaceholder";
 
+// Só o que ajuda a cuidar do pet. Porte e peso ficam de fora: quem mede é o veterinário.
 export const petSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome do pet").max(60),
   species: z.string().trim().min(1, "Selecione a espécie").max(40),
   breed: z.string().trim().max(60).optional().or(z.literal("")),
+  color: z.string().trim().max(80).optional().or(z.literal("")),
   microchip: z
     .string()
     .trim()
@@ -47,158 +37,145 @@ export const petSchema = z.object({
   data_nascimento: z.string().optional().or(z.literal("")),
   // zod 4: o antigo `errorMap` foi substituído por `error`. Sem isso a tela
   // mostraria a mensagem padrão em inglês no lugar do texto abaixo.
-  size: z.enum(["Pequeno", "Médio", "Grande"], {
-    error: () => "Selecione o porte",
-  }),
   gender: z.enum(["Macho", "Fêmea"], {
     error: () => "Selecione o sexo",
   }),
+  // Vazio quando o tutor já tem telefone no perfil; a tela exige quando ele não tem.
   tutorPhone: z
     .string()
     .trim()
-    .min(1, "Informe o telefone do tutor")
-    .refine((v) => [10, 11].includes(v.replace(/\D/g, "").length), {
+    .refine((v) => !v || [10, 11].includes(v.replace(/\D/g, "").length), {
       message: "Telefone inválido. Use DDD + número, ex.: (62) 91234-5678",
-    }),
-  weight: z
-    .string()
-    .trim()
-    .optional()
-    .refine(
-      (v) =>
-        !v ||
-        (!isNaN(Number(v.replace(",", "."))) &&
-          Number(v.replace(",", ".")) > 0),
-      {
-        message: "Peso inválido",
-      },
-    ),
+    })
+    .optional(),
 });
 
 const SPECIES = ["Cachorro", "Gato", "Ave", "Roedor", "Réptil", "Outro"];
+// "Cão" e "Cachorro" são o mesmo bicho: aparece uma opção só.
+const sameSpecies = (name) => (name === "Cão" ? "Cachorro" : name);
+const speciesList = (extra) => [...new Set([...SPECIES.slice(0, -1), ...extra.map(sameSpecies), "Outro"])];
+const BIRTH_SOURCE = "Resolução CFMV 1.321/2020, art. 3º, VI · Decreto 12.439/2025, art. 9º";
+const COLOR_SOURCE = "Resolução CFMV 1.321/2020, art. 3º, VI";
 
-// Máscara de telefone brasileiro: (62) 91234-5678 ou (62) 1234-5678
-const formatPhone = (value) => {
-  const d = value.replace(/\D/g, "").slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+const EMPTY = {
+  name: "",
+  species: "Cachorro",
+  breed: "",
+  color: "",
+  microchip: "",
+  data_nascimento: "",
+  gender: "",
+  tutorPhone: "",
 };
 
-const PetRegister = () => {
+const article = (gender) => (gender === "Fêmea" ? "a" : "o");
+
+const readAsDataURL = (file) =>
+  new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => resolve(e.target?.result || "");
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+
+const fieldErrorsOf = (parsed) =>
+  Object.fromEntries((parsed.error?.issues || []).map((issue) => [issue.path[0], issue.message]));
+
+// Cadastro em 2 passos; edição em uma janela só. Abre por cima de "Meus pets".
+const PetForm = ({ editId }) => {
   const navigate = useNavigate();
-  const { id: paramId } = useParams();
-  const [searchParams] = useSearchParams();
-  const editId = paramId || searchParams.get("id") || searchParams.get("edit");
+  const location = useLocation();
+  const outlet = useOutletContext();
   const isEditing = Boolean(editId);
   const fileInputRef = useRef(null);
 
-  const [userId, setUserId] = useState(null);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [step, setStep] = useState(1);
   const [saving, setSaving] = useState(false);
   const [loadingPet, setLoadingPet] = useState(isEditing);
-  const [photoFile, setPhotoFile] = useState(null);
-  const [photoPreview, setPhotoPreview] = useState("");
-
-  const [form, setForm] = useState({
-    name: "",
-    species: "Cachorro",
-    breed: "",
-    microchip: "",
-    data_nascimento: "",
-    size: "",
-    gender: "",
-    weight: "",
-    tutorPhone: "",
-  });
-  const [errors, setErrors] = useState({});
-  // O que já está gravado, para trocar só o que mudou
-  const savedExtras = useRef(undefined);
+  const [photo, setPhoto] = useState("");
+  const [photoChanged, setPhotoChanged] = useState(false);
+  const [askPhone, setAskPhone] = useState(() => !authService.getCurrentUser()?.telefone);
+  const [monthOnly, setMonthOnly] = useState(false);
+  const [showExtras, setShowExtras] = useState(Boolean(location.state?.extras));
+  const [created, setCreated] = useState(null);
   const [speciesOptions, setSpeciesOptions] = useState(SPECIES);
 
-  // Carrega dados do pet quando estiver em modo edição
+  const set = (field) => (value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
   useEffect(() => {
-    if (!editId) return;
-    let isMounted = true;
-    setLoadingPet(true);
+    if (!authService.isAuthenticated() || !authService.getCurrentUser()) {
+      toast.error("Você precisa estar logado para cadastrar um pet.");
+      navigate("/login");
+      return undefined;
+    }
+    let mounted = true;
+    // O telefone guardado no aparelho pode estar velho: confere no servidor.
+    authService
+      .getMe?.()
+      ?.then((user) => mounted && user && setAskPhone(!user.telefone))
+      .catch(() => {});
+    const unsubscribe = authService.onAuthStateChange?.((user) => {
+      if (!user) {
+        toast.error("Sessão expirada. Faça login novamente.");
+        navigate("/login");
+      }
+    });
+    return () => {
+      mounted = false;
+      unsubscribe?.();
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!editId) return undefined;
+    let mounted = true;
     petsService
       .get(editId)
       .then((pet) => {
-        if (!isMounted || !pet) return;
-        const extras = loadPetExtras(pet);
-        savedExtras.current = extras;
-        setForm((prev) => ({
-          ...prev,
+        if (!mounted || !pet) return;
+        const oldPhone = loadPetExtras(pet).phone;
+        setForm({
           name: pet.nome || "",
-          species: pet.especie || "Cachorro",
+          species: sameSpecies(pet.especie || "Cachorro"),
           breed: pet.raca || "",
+          color: pet.cor || "",
           microchip: pet.microchip || "",
-          data_nascimento: pet.data_nascimento || "",
-          size: pet.porte || "Médio",
-          gender: pet.sexo || "Macho",
-          weight: pet.peso ? String(pet.peso) : "",
-          tutorPhone: extras.phone ? formatPhone(extras.phone) : prev.tutorPhone,
-        }));
-        if (pet.foto_url) {
-          setPhotoPreview(pet.foto_url);
-        }
+          data_nascimento: (pet.data_nascimento || "").split("T")[0],
+          gender: pet.sexo || "",
+          tutorPhone: oldPhone ? formatPhone(oldPhone) : "",
+        });
+        setPhoto(pet.foto_url || "");
+        if (pet.microchip) setShowExtras(true);
       })
       .catch((err) => {
         console.error("Erro ao carregar dados do pet para edição:", err);
         toast.error("Não foi possível carregar os dados do pet para edição.");
+        navigate("/pets");
       })
-      .finally(() => {
-        if (isMounted) setLoadingPet(false);
-      });
+      .finally(() => mounted && setLoadingPet(false));
     return () => {
-      isMounted = false;
+      mounted = false;
     };
-  }, [editId]);
+  }, [editId, navigate]);
 
-  // Sincroniza espécies cadastradas no banco de dados
   useEffect(() => {
-    let isMounted = true;
+    let mounted = true;
     petsService
-      .getSpecies()
-      .then((data) => {
-        if (isMounted && Array.isArray(data) && data.length > 0) {
-          setSpeciesOptions(data);
-        }
-      })
+      .getSpecies?.()
+      ?.then((data) => mounted && Array.isArray(data) && data.length > 0 && setSpeciesOptions(speciesList(data)))
       .catch(() => {});
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, []);
 
-  useEffect(() => {
-    const user = authService.getCurrentUser();
-    if (!authService.isAuthenticated() || !user) {
-      toast.error("Você precisa estar logado para cadastrar um pet.");
-      navigate("/login");
-      return;
-    }
-    setUserId(user.id);
-    setCheckingAuth(false);
-
-    const unsubscribe = authService.onAuthStateChange((newUser) => {
-      if (!newUser) {
-        toast.error("Sessão expirada. Faça login novamente.");
-        navigate("/login");
-      } else {
-        setUserId(newUser.id);
-      }
-    });
-    return unsubscribe;
-  }, [navigate]);
-
   const handlePhoto = async (file) => {
-    if (!file) {
-      setPhotoFile(null);
-      setPhotoPreview("");
-      return;
-    }
+    if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("Selecione um arquivo de imagem.");
       return;
@@ -207,418 +184,382 @@ const PetRegister = () => {
       toast.error("A imagem deve ter no máximo 10MB.");
       return;
     }
-    setPhotoFile(file);
+    let data = "";
     try {
-      let compressed = await compressImage(file, 600, 600, 0.75);
-      if (!compressed) {
-        compressed = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (e) => resolve(e.target?.result);
-          reader.onerror = () => resolve("");
-          reader.readAsDataURL(file);
-        });
-      }
-      setPhotoPreview(compressed || URL.createObjectURL(file));
+      data = await compressImage(file, 600, 600, 0.75);
     } catch (err) {
       console.error("Erro ao comprimir foto:", err);
-      const reader = new FileReader();
-      reader.onload = (e) => setPhotoPreview(e.target?.result);
-      reader.readAsDataURL(file);
     }
+    data = data || (await readAsDataURL(file));
+    if (!data) {
+      toast.error("Não foi possível abrir essa foto.");
+      return;
+    }
+    setPhoto(data);
+    setPhotoChanged(true);
   };
 
-  const reset = () => {
-    setForm({
-      name: "",
-      species: "Cachorro",
-      breed: "",
-      microchip: "",
-      data_nascimento: "",
-      size: "",
-      gender: "",
-      weight: "",
-      tutorPhone: "",
-    });
-    setPhotoFile(null);
-    setPhotoPreview("");
+  const removePhoto = () => {
+    setPhoto("");
+    setPhotoChanged(true);
+  };
+
+  const close = () => {
+    const id = editId || created?.id;
+    navigate(id ? `/pets?pet=${id}` : "/pets");
+  };
+
+  const goNext = (e) => {
+    e.preventDefault();
+    const { name, species } = fieldErrorsOf(petSchema.safeParse(form));
+    if (name || species) {
+      setErrors({ name, species });
+      return;
+    }
     setErrors({});
+    setStep(2);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!userId) {
-      toast.error("Sessão expirada. Faça login novamente.");
-      navigate("/login");
-      return;
-    }
-
     const parsed = petSchema.safeParse(form);
-    if (!parsed.success) {
-      const fieldErrors = {};
-      // zod 4: `error.errors` foi removido e virou `error.issues`.
-      parsed.error.issues.forEach((err) => {
-        if (err.path[0]) fieldErrors[err.path[0]] = err.message;
-      });
-      setErrors(fieldErrors);
-      toast.error("Verifique os campos obrigatórios.");
+    const found = fieldErrorsOf(parsed);
+    if (askPhone && !isEditing && !form.tutorPhone.trim()) found.tutorPhone = "Informe o telefone do tutor";
+    if (Object.keys(found).length) {
+      setErrors(found);
       return;
     }
-    setErrors({});
     setSaving(true);
 
+    // Porte e peso não vão no envio: o que já estiver gravado continua.
+    const payload = {
+      nome: parsed.data.name,
+      especie: parsed.data.species,
+      raca: parsed.data.breed || null,
+      cor: parsed.data.color || null,
+      sexo: parsed.data.gender,
+      data_nascimento: form.data_nascimento || null,
+      microchip: parsed.data.microchip || null,
+      ...(!isEditing || photoChanged ? { foto_url: photo || null } : {}),
+    };
+
     try {
-      let foto_url = null;
-      if (
-        photoPreview &&
-        (photoPreview.startsWith("data:image/") ||
-          photoPreview.startsWith("http"))
-      ) {
-        foto_url = photoPreview;
-      } else if (photoFile) {
-        // Fallback garantido se a foto foi selecionada mas photoPreview era blob ou atrasou
-        foto_url = await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (e) => resolve(e.target?.result);
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(photoFile);
-        });
-      }
-
-      const payload = {
-        nome: parsed.data.name,
-        especie: parsed.data.species,
-        raca: parsed.data.breed || null,
-        data_nascimento: form.data_nascimento || null,
-        porte: parsed.data.size,
-        sexo: parsed.data.gender,
-        peso: parsed.data.weight
-          ? Number(parsed.data.weight.replace(",", "."))
-          : null,
-        foto_url,
-        microchip: parsed.data.microchip?.trim() || null,
-      };
-
       const saved = isEditing
         ? await petsService.update(editId, payload)
         : await petsService.create(payload);
-      const failed = await savePetExtras(
-        isEditing ? editId : saved?.id,
-        { phone: parsed.data.tutorPhone },
-        savedExtras.current,
-      );
 
-      if (failed.length) {
-        toast.warning(`${parsed.data.name} foi salvo, mas faltou gravar: ${failed.join(" e ")}.`, {
-          description: "Abra a edição do pet e salve de novo.",
-        });
-      } else if (isEditing) {
-        toast.success(`${parsed.data.name} foi atualizado(a) com sucesso!`, {
-          description: "Dados do pet salvos com sucesso!",
-          icon: <CheckCircle2 className="h-4 w-4" />,
-        });
-      } else {
-        toast.success(`${parsed.data.name} foi cadastrado(a) com sucesso!`, {
-          description: "Pet adicionado com sucesso ao seu perfil!",
-          icon: <CheckCircle2 className="h-4 w-4" />,
-        });
+      // O telefone fica no perfil: é ele que aparece para quem lê o QR Code.
+      let phoneFailed = false;
+      if (askPhone && parsed.data.tutorPhone) {
+        try {
+          await authService.updateMe({ telefone: formatPhone(parsed.data.tutorPhone) });
+          setAskPhone(false);
+        } catch {
+          phoneFailed = true;
+          toast.warning(`${payload.nome} foi salvo, mas o telefone não.`, {
+            description: "Adicione o telefone em Editar perfil.",
+          });
+        }
       }
-      reset();
-      setTimeout(() => navigate("/pets"), 900);
+      outlet?.reload?.();
+
+      if (isEditing) {
+        if (!phoneFailed) toast.success(`Dados de ${payload.nome} salvos.`);
+        navigate(`/pets?pet=${editId}`);
+      } else {
+        setCreated({ id: saved?.id, nome: payload.nome, sexo: payload.sexo, foto: photo });
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro ao salvar";
-      toast.error(isEditing ? "Não foi possível atualizar o pet." : "Não foi possível cadastrar o pet.", { description: msg });
+      toast.error(isEditing ? "Não foi possível atualizar o pet." : "Não foi possível cadastrar o pet.", {
+        description: msg,
+      });
     } finally {
       setSaving(false);
     }
   };
 
-  if (checkingAuth || loadingPet) {
+  const another = () => {
+    setForm(EMPTY);
+    setErrors({});
+    setPhoto("");
+    setPhotoChanged(false);
+    setMonthOnly(false);
+    setCreated(null);
+    setStep(1);
+  };
+
+  const name = form.name.trim() || "seu pet";
+  const options = speciesOptions.includes(form.species) ? speciesOptions : [...speciesOptions, form.species];
+
+  const speciesField = (
+    <Chips label="Que bichinho é?" options={options} value={form.species} onChange={set("species")} error={errors.species} />
+  );
+
+  const nameField = (
+    <PopupField id="pet-nome" label="Como ele se chama?" error={errors.name}>
+      <Input
+        id="pet-nome"
+        className={inputClass}
+        value={form.name}
+        onChange={(e) => set("name")(e.target.value)}
+        placeholder="Ex.: Thor"
+        maxLength={60}
+        aria-invalid={Boolean(errors.name)}
+      />
+    </PopupField>
+  );
+
+  const photoField = (
+    <div className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-primary/30 p-2.5">
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 text-left text-sm font-extrabold text-primary"
+      >
+        {photo ? (
+          <img src={photo} alt="Pré-visualização" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+        ) : (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-soft">
+            <Camera className="h-6 w-6" aria-hidden="true" />
+          </span>
+        )}
+        <span>{photo ? "Trocar foto" : "Colocar uma foto (se quiser)"}</span>
+      </button>
+      {photo && (
+        <button type="button" onClick={removePhoto} className={linkButtonClass}>
+          Remover foto
+        </button>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        data-testid="pet-foto-input"
+        onChange={(e) => {
+          handlePhoto(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+
+  const today = new Date().toLocaleDateString("sv-SE");
+  const detailFields = (
+    <>
+      <Chips label="Sexo" options={["Macho", "Fêmea"]} value={form.gender} onChange={set("gender")} error={errors.gender} />
+
+      <PopupField
+        id="pet-nascimento"
+        label="Quando nasceu?"
+        hint="opcional"
+        info={
+          <InfoTip label="nascimento" source={BIRTH_SOURCE}>
+            A idade, certa ou aproximada, é um dos dados que identificam o animal nos documentos do veterinário.
+          </InfoTip>
+        }
+      >
+        <Input
+          id="pet-nascimento"
+          className={inputClass}
+          type={monthOnly ? "month" : "date"}
+          value={monthOnly ? form.data_nascimento.slice(0, 7) : form.data_nascimento}
+          max={monthOnly ? today.slice(0, 7) : today}
+          // Sem o dia, guardamos o dia 1º do mês escolhido.
+          onChange={(e) =>
+            set("data_nascimento")(monthOnly && e.target.value ? `${e.target.value}-01` : e.target.value)
+          }
+        />
+        <button type="button" className={linkButtonClass} aria-pressed={monthOnly} onClick={() => setMonthOnly((v) => !v)}>
+          {monthOnly ? "Sei o dia" : "Não sei o dia"}
+        </button>
+      </PopupField>
+
+      <PopupField id="pet-raca" label="Raça" hint="opcional">
+        <Input
+          id="pet-raca"
+          className={inputClass}
+          value={form.breed}
+          onChange={(e) => set("breed")(e.target.value)}
+          placeholder="Sem raça definida"
+          maxLength={60}
+        />
+      </PopupField>
+
+      <PopupField
+        id="pet-cor"
+        label="Cor"
+        hint="opcional"
+        info={
+          <InfoTip label="cor" source={COLOR_SOURCE}>
+            A cor da pelagem ou da plumagem é um dos dados que identificam o animal nos documentos do veterinário.
+          </InfoTip>
+        }
+      >
+        <Input
+          id="pet-cor"
+          className={inputClass}
+          value={form.color}
+          onChange={(e) => set("color")(e.target.value)}
+          placeholder="Ex.: preta e branca"
+          maxLength={80}
+        />
+      </PopupField>
+
+      {askPhone && (
+        <PopupField
+          id="pet-telefone"
+          label={`Seu telefone, caso ${name} se perca`}
+          hint="só na 1ª vez"
+          error={errors.tutorPhone}
+          info={
+            <InfoTip label="telefone">
+              É o número que aparece para quem ler o QR Code, para ligar para você. Fica no seu perfil.
+            </InfoTip>
+          }
+        >
+          <Input
+            id="pet-telefone"
+            className={inputClass}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={form.tutorPhone}
+            onChange={(e) => set("tutorPhone")(formatPhone(e.target.value))}
+            placeholder="(62) 90000-0000"
+            maxLength={15}
+            aria-invalid={Boolean(errors.tutorPhone)}
+          />
+        </PopupField>
+      )}
+    </>
+  );
+
+  const submitButton = (label) => (
+    <Button type="submit" disabled={saving} className={primaryButtonClass}>
+      {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+      {saving ? "Salvando..." : label}
+    </Button>
+  );
+
+  if (created) {
+    const art = article(created.sexo);
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-      </div>
+      <FormPopup
+        onClose={close}
+        title={`${art.toUpperCase()} ${created.nome} chegou!`}
+        subtitle={`O Cartão Animal ${art === "a" ? "dela" : "dele"} já está pronto.`}
+      >
+        <div className="flex flex-col items-center gap-3 text-center">
+          <img
+            src={getPetPhoto(created.foto)}
+            alt={`Foto de ${created.nome}`}
+            className="h-32 w-32 rounded-full border-[6px] border-yellow object-cover"
+          />
+          <p className="text-sm text-muted-foreground">O resto você completa quando quiser.</p>
+          <Button asChild className={primaryButtonClass}>
+            <Link to={`/cartao?id=${created.id}`}>Ver o Cartão Animal</Link>
+          </Button>
+          <Button type="button" variant="outline" className={secondaryButtonClass} onClick={another}>
+            Cadastrar outro pet
+          </Button>
+          <Link to={`/pets/${created.id}/editar`} state={{ extras: true }} className={linkButtonClass}>
+            + Microchip e mais dados
+          </Link>
+        </div>
+      </FormPopup>
+    );
+  }
+
+  if (isEditing) {
+    return (
+      <FormPopup onClose={close} title={`Editar ${form.name || "pet"}`} subtitle="Só o que ajuda a cuidar do seu pet.">
+        {loadingPet ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Carregando" />
+          </div>
+        ) : (
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
+            {speciesField}
+            {nameField}
+            {photoField}
+            {detailFields}
+            {showExtras ? (
+              <PopupField id="pet-microchip" label="Microchip" hint="opcional" error={errors.microchip}>
+                <Input
+                  id="pet-microchip"
+                  className={inputClass}
+                  value={form.microchip}
+                  onChange={(e) => set("microchip")(e.target.value)}
+                  placeholder="Número do microchip"
+                  maxLength={50}
+                />
+              </PopupField>
+            ) : (
+              <button type="button" className={linkButtonClass} onClick={() => setShowExtras(true)}>
+                + Microchip e mais dados
+              </button>
+            )}
+            {submitButton("Salvar")}
+          </form>
+        )}
+      </FormPopup>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-secondary via-background to-primary-soft">
-      <main className="container py-10">
-        <div className="mb-8">
-          <Link
-            to="/pets"
-            className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="h-4 w-4" /> Voltar para Meus Pets
-          </Link>
-          <div className="mt-3 flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl gradient-primary text-primary-foreground shadow-soft">
-              <PawPrint className="h-6 w-6" />
-            </span>
-            <div>
-              <h1 className="font-display text-3xl font-bold text-foreground sm:text-4xl">
-                {isEditing ? `Editar ${form.name || "pet"}` : "Cadastrar novo pet"}
-              </h1>
-              <p className="text-muted-foreground">
-                {isEditing
-                  ? "Atualize as informações do seu animal abaixo. Campos com * são obrigatórios."
-                  : "Preencha as informações abaixo. Campos com * são obrigatórios."}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]"
-        >
-          {/* PHOTO CARD */}
-          <Card className="border-border/60 p-6 shadow-card">
-            <SectionTitle icon={Camera} title="Foto do pet" />
-            <div className="mt-4">
-              {photoPreview ? (
-                <div className="relative overflow-hidden rounded-2xl">
-                  <img
-                    src={photoPreview}
-                    alt="Pré-visualização"
-                    className="aspect-square w-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handlePhoto(null)}
-                    className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-soft hover:bg-destructive hover:text-destructive-foreground"
-                    aria-label="Remover foto"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex aspect-square w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-secondary/40 p-6 text-center text-muted-foreground transition-smooth hover:border-primary hover:bg-primary-soft/40 hover:text-primary"
-                >
-                  <Camera className="mb-3 h-10 w-10" />
-                  <p className="text-sm font-semibold">Adicionar foto</p>
-                  <p className="text-xs">JPG ou PNG, até 10MB</p>
-                </button>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handlePhoto(e.target.files?.[0] ?? null)}
-              />
-
-              {photoPreview && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 w-full rounded-full"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Trocar foto
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          {/* FIELDS */}
-          <div className="space-y-6">
-            <Card className="border-border/60 p-6 shadow-card sm:p-8">
-              <SectionTitle icon={Tag} title="Identificação" />
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field id="pet-nome" label="Nome do pet *" error={errors.name} icon={Heart}>
-                  <Input
-                    id="pet-nome"
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="Ex.: Thor"
-                    maxLength={60}
-                  />
-                </Field>
-                <Field id="pet-especie" label="Espécie *" error={errors.species} icon={Dog}>
-                  <Select
-                    value={form.species}
-                    onValueChange={(v) => setForm({ ...form, species: v })}
-                  >
-                    <SelectTrigger id="pet-especie">
-                      <SelectValue placeholder="Selecione a espécie" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {speciesOptions.map((s) => (
-                        <SelectItem key={s} value={s}>
-                          {s}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field id="pet-raca" label="Raça" error={errors.breed} icon={PawPrint}>
-                  <Input
-                    id="pet-raca"
-                    value={form.breed}
-                    onChange={(e) =>
-                      setForm({ ...form, breed: e.target.value })
-                    }
-                    placeholder="Ex.: Golden Retriever"
-                    maxLength={60}
-                  />
-                </Field>
-                <Field id="pet-sexo" label="Sexo *" error={errors.gender}>
-                  <Select
-                    value={form.gender}
-                    onValueChange={(v) => setForm({ ...form, gender: v })}
-                  >
-                    <SelectTrigger id="pet-sexo">
-                      <SelectValue placeholder="Selecione" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Macho">Macho</SelectItem>
-                      <SelectItem value="Fêmea">Fêmea</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field
-                  id="pet-microchip"
-                  label="Microchip (opcional)"
-                  error={errors.microchip}
-                  icon={Cpu}
-                >
-                  <Input
-                    id="pet-microchip"
-                    value={form.microchip}
-                    onChange={(e) =>
-                      setForm({ ...form, microchip: e.target.value })
-                    }
-                    placeholder="Ex.: 981098109810981"
-                    maxLength={50}
-                  />
-                </Field>
-              </div>
-            </Card>
-
-            <Card className="border-border/60 p-6 shadow-card sm:p-8">
-              <SectionTitle icon={Activity} title="Características físicas" />
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field id="pet-nascimento" label="Data de nascimento" error={errors.data_nascimento} icon={Calendar}>
-                  <Input
-                    id="pet-nascimento"
-                    type="date"
-                    value={form.data_nascimento}
-                    max={new Date().toISOString().split("T")[0]}
-                    onChange={(e) =>
-                      setForm({ ...form, data_nascimento: e.target.value })
-                    }
-                  />
-                </Field>
-                <Field id="pet-porte" label="Porte *" error={errors.size} icon={Ruler}>
-                  <Select
-                    value={form.size}
-                    onValueChange={(v) => setForm({ ...form, size: v })}
-                  >
-                    <SelectTrigger id="pet-porte">
-                      <SelectValue placeholder="Selecione o porte" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Pequeno">Pequeno</SelectItem>
-                      <SelectItem value="Médio">Médio</SelectItem>
-                      <SelectItem value="Grande">Grande</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field
-                  id="pet-peso"
-                  label="Peso (kg)"
-                  error={errors.weight}
-                  icon={WeightIcon}
-                >
-                  <Input
-                    id="pet-peso"
-                    value={form.weight}
-                    onChange={(e) =>
-                      setForm({ ...form, weight: e.target.value })
-                    }
-                    placeholder="Ex.: 12.5"
-                    inputMode="decimal"
-                  />
-                </Field>
-              </div>
-            </Card>
-
-            <Card className="border-border/60 p-6 shadow-card sm:p-8">
-              <SectionTitle icon={Phone} title="Contato do tutor" />
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field id="pet-telefone" label="Telefone do tutor (emergência) *" error={errors.tutorPhone} icon={Phone}>
-                  <Input
-                    id="pet-telefone"
-                    value={form.tutorPhone}
-                    onChange={(e) => setForm({ ...form, tutorPhone: formatPhone(e.target.value) })}
-                    placeholder="(62) 91234-5678"
-                    inputMode="tel"
-                    maxLength={15}
-                  />
-                  <p className="text-xs text-muted-foreground">Aparece para quem escanear o QR Code do pet.</p>
-                </Field>
-              </div>
-            </Card>
-
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-[44px] rounded-full"
-                onClick={() => navigate("/pets")}
-                disabled={saving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                className="min-h-[44px] rounded-full gradient-primary px-8 text-primary-foreground shadow-soft hover:shadow-glow"
-                disabled={saving}
-              >
-                {saving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" /> {isEditing ? "Salvando..." : "Cadastrando..."}
-                  </>
-                ) : (
-                  <>{isEditing ? "Salvar alterações" : "Salvar Cadastro"}</>
-                )}
-              </Button>
-            </div>
+    <FormPopup
+      onClose={close}
+      step={step}
+      steps={2}
+      title={step === 1 ? "Vamos conhecer seu pet" : `Como é ${name}?`}
+      subtitle={step === 1 ? "Leva menos de um minuto." : "Só o que ajuda no cuidado."}
+      aside={
+        step === 1 ? (
+          <>
+            <img
+              src={fotoCadastro}
+              alt="Filhote em cima de um cachorro adulto"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <p className="absolute inset-x-4 bottom-4 rounded-2xl bg-white/95 p-3.5 text-sm font-extrabold text-foreground">
+              Com o pet cadastrado, você já tem o Cartão Animal e os lembretes.
+            </p>
+          </>
+        ) : undefined
+      }
+    >
+      {step === 1 ? (
+        <form key="passo-1" noValidate onSubmit={goNext} className="space-y-4">
+          {speciesField}
+          {nameField}
+          {photoField}
+          <Button type="submit" className={primaryButtonClass}>
+            Continuar
+          </Button>
+        </form>
+      ) : (
+        <form key="passo-2" noValidate onSubmit={handleSubmit} className="space-y-4">
+          {detailFields}
+          {submitButton(`Cadastrar ${name}`)}
+          <div className="text-center">
+            <button type="button" className={linkButtonClass} onClick={() => setStep(1)}>
+              Voltar
+            </button>
           </div>
         </form>
-      </main>
-    </div>
+      )}
+    </FormPopup>
   );
 };
 
-const SectionTitle = ({ icon: Icon, title }) => (
-  <div className="flex items-center gap-2">
-    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-soft text-primary">
-      <Icon className="h-4 w-4" />
-    </span>
-    <h2 className="font-display text-lg font-bold text-foreground">{title}</h2>
-  </div>
-);
-
-const Field = ({ id, label, counter, error, icon: Icon, children }) => (
-  <div className="space-y-1.5 [&_button[role=combobox]]:h-11 [&_input]:h-11">
-    <div className="flex items-center justify-between">
-      <Label
-        htmlFor={id}
-        className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
-      >
-        {Icon && <Icon className="h-3.5 w-3.5 text-primary" aria-hidden="true" />}
-        {label}
-      </Label>
-      {counter && <span className="text-[11px] text-muted-foreground">{counter}</span>}
-    </div>
-    {children}
-    {error && <p className="text-xs font-medium text-destructive">{error}</p>}
-  </div>
-);
+const PetRegister = () => {
+  const { id } = useParams();
+  const [searchParams] = useSearchParams();
+  const editId = id || searchParams.get("id") || searchParams.get("edit");
+  // A chave remonta o formulário ao passar do cadastro para a edição.
+  return <PetForm key={editId || "novo"} editId={editId} />;
+};
 
 export default PetRegister;

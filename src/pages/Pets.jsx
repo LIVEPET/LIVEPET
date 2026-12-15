@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams, Outlet } from "react-router-dom";
 import {
   Stethoscope,
   Sparkles,
@@ -140,18 +140,23 @@ const Pets = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Também é chamado pelo pop-up de cadastro/edição, sem voltar a mostrar "Carregando".
+  const loadPets = useCallback(
+    () =>
+      petsService
+        .list()
+        .then((data) => {
+          if (Array.isArray(data)) setPets(data.map(toPet));
+        })
+        .catch((err) => console.error("Erro ao carregar pets:", err))
+        .finally(() => setLoading(false)),
+    [],
+  );
+
   useEffect(() => {
     let isMounted = true;
 
-    petsService
-      .list()
-      .then((data) => {
-        if (isMounted && Array.isArray(data)) setPets(data.map(toPet));
-      })
-      .catch((err) => console.error("Erro ao carregar pets:", err))
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
+    loadPets();
 
     petsService
       .listClinicLinkRequests()
@@ -165,7 +170,7 @@ const Pets = () => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadPets]);
 
   const handleRespondClinicRequest = async (requestId, action) => {
     try {
@@ -477,6 +482,8 @@ const Pets = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* Pop-up de cadastro e edição (/pets/novo e /pets/:id/editar) */}
+      <Outlet context={{ reload: loadPets }} />
     </div>
   );
 };

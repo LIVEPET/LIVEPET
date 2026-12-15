@@ -10,7 +10,7 @@ export const UFS = [
   "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
 ];
 
-export const LIMITES = { nome: 150, cidade: 100, bio: 500, nome_canil: 150 };
+export const LIMITES = { nome: 150, cidade: 100, nome_canil: 150 };
 
 const ate = (max, campo) =>
   z.string().trim().max(max, `${campo} pode ter no máximo ${max} caracteres.`);
@@ -32,7 +32,6 @@ export const profileSchema = z.object({
   estado: z
     .string()
     .refine((valor) => valor === "" || UFS.includes(valor), { message: "Escolha uma UF da lista." }),
-  bio: ate(LIMITES.bio, "A bio"),
   nome_canil: ate(LIMITES.nome_canil, "O nome do canil ou gatil"),
   foto_url: z.string(),
 });
@@ -49,13 +48,8 @@ export const passwordSchema = z
       .refine((valor) => /[A-Za-z]/.test(valor) && /\d/.test(valor), {
         message: "Use pelo menos uma letra e um número",
       }),
-    confirmacao: z.string(),
   })
   .refine((dados) => dados.senha === "" || dados.senha !== dados.senhaAtual, {
     message: "A nova senha precisa ser diferente da atual",
     path: ["senha"],
-  })
-  .refine((dados) => dados.senha === dados.confirmacao, {
-    message: "As senhas não conferem",
-    path: ["confirmacao"],
   });

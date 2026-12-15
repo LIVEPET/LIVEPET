@@ -57,7 +57,8 @@ export const iconFor = (task) =>
 /** Atividades que combinam com o pet escolhido (sem pet, todas). */
 export const activitiesFor = (pet) => {
   if (!pet) return ACTIVITIES;
-  const especie = String(pet.especie || "").trim().toLowerCase();
+  const informada = String(pet.especie || "").trim().toLowerCase();
+  const especie = informada === "cão" ? "cachorro" : informada;
   return ACTIVITIES.filter((a) => !a.species || a.species.includes(especie));
 };
 

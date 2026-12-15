@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { FileText, QrCode } from "lucide-react";
 import { toast } from "sonner";
+import FormPopup from "@/components/form/FormPopup";
+import { Chips, PopupField, inputClass, primaryButtonClass } from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { lineageService } from "@/services/api";
 import { showRegistry } from "./lineageData";
 import { ENTITIES, priceFor } from "./officialData";
@@ -24,6 +25,7 @@ const HaveRegistry = ({ pet, lineage, species, onSaved }) => {
   const [name, setName] = useState(initialName);
   const [number, setNumber] = useState(initialNumber);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
   const entity = entities.find((e) => e.name === name);
 
   const submit = async (e) => {
@@ -34,6 +36,7 @@ const HaveRegistry = ({ pet, lineage, species, onSaved }) => {
       const registro = name === "Outro" ? number.trim() : `${name} ${number.trim()}`;
       await lineageService.updateLineage(pet.id, { registro: registro.slice(0, 100) });
       toast.success("Número guardado.");
+      setOpen(false);
       await onSaved();
     } catch (err) {
       toast.error(err.message || "Não foi possível salvar.");
@@ -44,29 +47,36 @@ const HaveRegistry = ({ pet, lineage, species, onSaved }) => {
 
   return (
     <div className="space-y-3">
-      <form onSubmit={submit} className="space-y-2">
+      <div className="space-y-2">
         <h3 className="font-display text-lg font-extrabold text-foreground">Guardar o pedigree de {pet.nome}</h3>
-        <div role="group" aria-label="Quem emitiu" className="flex flex-wrap gap-1.5">
-          {names.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={name === n}
-              onClick={() => setName(n)}
-              className={`min-h-[44px] rounded-full border px-4 text-sm font-bold ${name === n ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-        <Label htmlFor="meu_registro" className="block text-xs font-bold text-muted-foreground">
-          Número do registro, como está no documento
-        </Label>
-        <Input id="meu_registro" className="h-11 rounded-xl" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={80} />
-        <Button type="submit" disabled={saving || !number.trim()} className="h-12 w-full rounded-full text-base font-extrabold">
-          {saving ? "Salvando..." : "Guardar número"}
+        <Button type="button" aria-haspopup="dialog" className={primaryButtonClass} onClick={() => setOpen(true)}>
+          {saved ? "Trocar o número" : "Informar o número"}
         </Button>
-      </form>
+      </div>
+
+      {open && (
+        <FormPopup onClose={() => setOpen(false)} title="Já tem registro?" subtitle="Copie como está no documento.">
+          <form onSubmit={submit} className="space-y-4">
+            <Chips label="Quem emitiu" options={names} value={name} onChange={setName} />
+            <PopupField id="meu_registro" label="Número do registro">
+              <Input
+                id="meu_registro"
+                className={inputClass}
+                placeholder="Como no documento"
+                value={number}
+                onChange={(e) => setNumber(e.target.value)}
+                maxLength={80}
+              />
+            </PopupField>
+            <p className="rounded-2xl bg-primary-soft p-3 text-xs text-secondary-foreground">
+              O LivePet guarda o número informado por você. Não é um pedigree oficial.
+            </p>
+            <Button type="submit" disabled={saving || !number.trim()} className={primaryButtonClass}>
+              {saving ? "Salvando..." : "Salvar"}
+            </Button>
+          </form>
+        </FormPopup>
+      )}
 
       <Track
         steps={[

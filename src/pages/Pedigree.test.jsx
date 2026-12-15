@@ -81,6 +81,26 @@ describe("Pedigree", () => {
     expect(petsService.update).not.toHaveBeenCalled();
   });
 
+  it("abre a família em janela enxuta, sem apagar o que não é perguntado", async () => {
+    renderizar();
+    await abrir("Família");
+    const janela = screen.getByRole("dialog", { name: "Pais do Thor" });
+    expect(within(janela).queryByLabelText(/Nascimento|Títulos/)).not.toBeInTheDocument();
+    await userEvent.click(within(janela).getByRole("button", { name: "Salvar família" }));
+    const [, enviado] = lineageService.updateLineage.mock.calls[0];
+    expect(enviado).not.toHaveProperty("registro");
+    expect(enviado).not.toHaveProperty("pai_titulos");
+    expect(enviado).toHaveProperty("avo_pat_m_nome", "Apolo");
+  });
+
+  it("os avós só aparecem quando pedidos", async () => {
+    renderizar("/pedigree?petId=8");
+    await abrir("Família");
+    expect(screen.queryByLabelText("Avô paterno")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "+ Adicionar avós" }));
+    expect(screen.getByLabelText("Avô paterno")).toBeInTheDocument();
+  });
+
   it("pede autorização pelo código, sem mostrar dados do outro tutor", async () => {
     lineageService.searchByToken.mockResolvedValue({ id: 40, nome: "Luna", raca: "Golden", tutor_nome: "Pessoa Exemplo", tutor_cidade: "Cidade Exemplo" });
     lineageService.createRequest.mockResolvedValue({});
@@ -133,9 +153,12 @@ describe("Pedigree", () => {
   it("guarda o número de um pedigree que já existe, mexendo só no registro", async () => {
     renderizar("/pedigree?petId=8");
     await userEvent.click(await screen.findByRole("button", { name: "Já tenho" }));
-    await userEvent.type(screen.getByLabelText(/Número do registro/), "12345");
-    await userEvent.click(screen.getByRole("button", { name: "Guardar número" }));
+    await userEvent.click(screen.getByRole("button", { name: "Informar o número" }));
+    const janela = screen.getByRole("dialog", { name: "Já tem registro?" });
+    await userEvent.type(within(janela).getByLabelText("Número do registro"), "12345");
+    await userEvent.click(within(janela).getByRole("button", { name: "Salvar" }));
     expect(lineageService.updateLineage).toHaveBeenCalledWith(8, { registro: "Clube do Gato 12345" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 

@@ -7,7 +7,6 @@ const VALIDO = {
   telefone: "(63) 99999-0000",
   cidade: "Palmas",
   estado: "TO",
-  bio: "",
   nome_canil: "",
   foto_url: "",
 };
@@ -23,7 +22,7 @@ describe("profileSchema", () => {
   });
 
   it("aceita os campos opcionais vazios", () => {
-    const vazio = { telefone: "", cidade: "", estado: "", bio: "", nome_canil: "" };
+    const vazio = { telefone: "", cidade: "", estado: "", nome_canil: "" };
     expect(profileSchema.safeParse({ ...VALIDO, ...vazio }).success).toBe(true);
   });
 
@@ -45,20 +44,18 @@ describe("profileSchema", () => {
     expect(erroDe({ estado: "Goiás" }, "estado")).toBe("Escolha uma UF da lista.");
   });
 
-  it("respeita os limites de cidade, bio e canil", () => {
+  it("respeita os limites de cidade e canil", () => {
     expect(erroDe({ cidade: "a".repeat(101) }, "cidade")).toMatch(/no máximo 100/);
-    expect(erroDe({ bio: "a".repeat(501) }, "bio")).toMatch(/no máximo 500/);
-    expect(erroDe({ bio: "a".repeat(500) }, "bio")).toBeUndefined();
     expect(erroDe({ nome_canil: "a".repeat(151) }, "nome_canil")).toMatch(/no máximo 150/);
   });
 });
 
 describe("passwordSchema", () => {
-  const erroSenha = (senha, confirmacao = senha, senhaAtual = "antiga1") => {
-    const resultado = passwordSchema.safeParse({ senhaAtual, senha, confirmacao });
+  const erroSenha = (senha, senhaAtual = "antiga1") => {
+    const resultado = passwordSchema.safeParse({ senhaAtual, senha });
     if (resultado.success) return undefined;
     const erros = resultado.error.flatten().fieldErrors;
-    return erros.senhaAtual?.[0] ?? erros.senha?.[0] ?? erros.confirmacao?.[0];
+    return erros.senhaAtual?.[0] ?? erros.senha?.[0];
   };
 
   it("aceita senha com letra, número e 6 a 100 caracteres", () => {
@@ -72,13 +69,9 @@ describe("passwordSchema", () => {
     expect(erroSenha("12345678")).toBe("Use pelo menos uma letra e um número");
   });
 
-  it("exige confirmação igual", () => {
-    expect(erroSenha("livepet1", "livepet2")).toBe("As senhas não conferem");
-  });
-
   it("exige a senha atual e que a nova seja diferente dela (#176)", () => {
-    expect(erroSenha("livepet1", "livepet1", "")).toBe("Informe sua senha atual");
-    expect(erroSenha("livepet1", "livepet1", "livepet1")).toBe("A nova senha precisa ser diferente da atual");
-    expect(erroSenha("livepet2", "livepet2", "livepet1")).toBeUndefined();
+    expect(erroSenha("livepet1", "")).toBe("Informe sua senha atual");
+    expect(erroSenha("livepet1", "livepet1")).toBe("A nova senha precisa ser diferente da atual");
+    expect(erroSenha("livepet2", "livepet1")).toBeUndefined();
   });
 });

@@ -72,11 +72,13 @@ const App = () => {
             <Route path="/pedigree" element={<PedigreeRoute />} />
 
             <Route element={<ProtectedRoute />}>
-              <Route path="/pets" element={<Pets />} />
-              <Route path="/pets/novo" element={<PetRegister />} />
-              <Route path="/pets/:id/editar" element={<PetRegister />} />
-              <Route path="/tasks" element={<Tasks />} />
-              <Route path="/tasks/nova" element={<NewTask />} />
+              <Route path="/pets" element={<Pets />}>
+                <Route path="novo" element={<PetRegister />} />
+                <Route path=":id/editar" element={<PetRegister />} />
+              </Route>
+              <Route path="/tasks" element={<Tasks />}>
+                <Route path="nova" element={<NewTask />} />
+              </Route>
               <Route path="/historico-medico" element={<HistoryRedirect />} />
               {/* Só o veterinário registra: os endereços antigos de formulário levam à consulta. */}
               <Route path="/historico-medico/novo" element={<HistoryRedirect />} />
@@ -84,8 +86,9 @@ const App = () => {
               <Route path="/saude" element={<PetHealth />} />
               <Route path="/saude/vacinas/nova" element={<HistoryRedirect />} />
               <Route path="/chat" element={<Navigate to="/vitrine-pet" replace />} />
-              <Route path="/perfil" element={<Profile />} />
-              <Route path="/perfil/editar" element={<EditProfile />} />
+              <Route path="/perfil" element={<Profile />}>
+                <Route path="editar" element={<EditProfile />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<NotFound />} />

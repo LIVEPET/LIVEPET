@@ -18,7 +18,6 @@ export const EMPTY_FORM = {
   cidade: "",
   estado: "",
   nome_canil: "",
-  bio: "",
   foto_url: "",
 };
 
@@ -31,6 +30,7 @@ export const formFromUser = (user) => {
 };
 
 // Monta o corpo enviado para authService.updateMe. Campos opcionais vazios viram null.
+// A bio não é mais perguntada: fica de fora do envio para não apagar a que já existe.
 // O telefone vai no formato da máscara, ex.: "(63) 99999-0000" (cabe nos 20 caracteres do back-end).
 export const buildUpdatePayload = (form) => {
   const opcional = (valor) => valor.trim() || null;
@@ -40,10 +40,6 @@ export const buildUpdatePayload = (form) => {
     cidade: opcional(form.cidade),
     estado: opcional(form.estado),
     nome_canil: opcional(form.nome_canil),
-    bio: opcional(form.bio),
     foto_url: form.foto_url || null,
   };
 };
-
-// Classe dos rótulos dos campos do modal de edição (antes repetida em cada Label).
-export const FIELD_LABEL_CLASS = "text-xs font-bold uppercase tracking-wider text-muted-foreground";
