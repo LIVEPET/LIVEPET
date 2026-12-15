@@ -7,6 +7,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" />
     <link rel="preconnect" href="https://livepet.onrender.com" crossorigin />
+    <script>
+      // Aplica o tema salvo antes de desenhar a página (a clínica fica sempre clara).
+      try {
+        var t = localStorage.getItem("livepet_tema");
+        if (location.pathname.indexOf("/clinica") !== 0 &&
+            (t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches))) {
+          document.documentElement.classList.add("dark");
+          document.documentElement.style.colorScheme = "dark";
+        }
+      } catch (e) {}
+    </script>
     <title>Live Pet — Sistema de gestão para pets</title>
     <meta name="description" content="Gerencie vacinas, consultas e alimentação do seu pet em um só lugar. Cuidar nunca foi tão fácil.">
     <meta name="author" content="Live Pet" />

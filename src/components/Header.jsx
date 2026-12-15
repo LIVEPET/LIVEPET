@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import Logo from "./Logo";
 import UserMenu from "./UserMenu";
+import BotoesDoTopo from "./acessibilidade/BotoesDoTopo";
 import { isActivePath, memberNavItems, publicNavItems } from "@/lib/navigation";
 import { authService } from "@/services/api";
 
@@ -73,7 +74,7 @@ const Header = () => {
               >
                 {item.label}
                 {item.soon && (
-                  <span className="ml-1.5 rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[10px] font-bold leading-none text-foreground">
+                  <span className="ml-1.5 rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[10px] font-bold leading-none text-foreground dark:text-[hsl(155_30%_8%)]">
                     Em breve
                   </span>
                 )}
@@ -101,6 +102,7 @@ const Header = () => {
               </Link>
             </Button>
           )}
+          <BotoesDoTopo />
           <UserMenu />
         </div>
       </div>

@@ -40,7 +40,7 @@ const PhotoViewerDialog = ({ photos, index, removing, onChange, onRemove, onClos
   };
 
   const seta =
-    "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full superficie-clara bg-white/90 text-foreground shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <Dialog open={Boolean(foto)} onOpenChange={(aberto) => !aberto && !removing && fechar()}>

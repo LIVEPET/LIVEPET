@@ -44,7 +44,7 @@ const CTABanner = () => {
 
   return (
     <section ref={ref} className="container py-8 sm:py-12" aria-labelledby="cta-titulo">
-      <div className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(135deg,hsl(155_70%_14%),hsl(152_76%_23%),hsl(150_72%_27%))] px-6 py-10 shadow-glow sm:px-10 md:px-14 md:py-14">
+      <div className="superficie-clara relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(135deg,hsl(155_70%_14%),hsl(152_76%_23%),hsl(150_72%_27%))] px-6 py-10 shadow-glow sm:px-10 md:px-14 md:py-14">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-white/10 blur-2xl motion-safe:animate-float-y" />
           <div className="absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-warm/25 blur-3xl motion-safe:animate-float-y [animation-delay:1.5s]" />
@@ -76,7 +76,7 @@ const CTABanner = () => {
             <Button
               asChild
               size="lg"
-              className="shine group mt-2 h-14 w-full rounded-full bg-white px-8 text-base font-bold text-primary shadow-soft transition-bounce hover:scale-[1.04] hover:bg-white focus-visible:ring-white sm:w-auto"
+              className="superficie-clara shine group mt-2 h-14 w-full rounded-full bg-white px-8 text-base font-bold text-primary shadow-soft transition-bounce hover:scale-[1.04] hover:bg-white focus-visible:ring-white sm:w-auto"
             >
               <Link to="/login?tab=signup">
                 Criar conta grátis
@@ -100,7 +100,7 @@ const CTABanner = () => {
                     index === 1 ? "lg:translate-x-6" : ""
                   }`}
                 >
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-primary transition-bounce group-hover:-rotate-6 group-hover:scale-110">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl superficie-clara bg-white text-primary transition-bounce group-hover:-rotate-6 group-hover:scale-110">
                     <Icon aria-hidden="true" className="h-6 w-6" />
                   </span>
                   <span className="text-primary-foreground">

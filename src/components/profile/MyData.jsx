@@ -4,12 +4,12 @@ import { formatTutorCity } from "@/lib/petBadges";
 // Uma linha dos dados. Se estiver vazia e der para completar aqui, oferece "Adicionar".
 const Linha = ({ Icone, rotulo, valor, onAdd, nomeDoBotao }) => (
   <div className="flex items-center gap-3 rounded-2xl border border-white/20 bg-black/15 p-3">
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary">
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl superficie-clara bg-white text-primary">
       <Icone className="h-5 w-5" aria-hidden="true" />
     </span>
     <div className="min-w-0 flex-1">
-      <dt className="text-sm text-white/85">{rotulo}</dt>
-      <dd className="break-words text-base font-bold text-white">
+      <p className="text-sm text-white/85">{rotulo}</p>
+      <div className="break-words text-base font-bold text-white">
         {valor || (onAdd ? null : "Não informado")}
         {!valor && onAdd && (
           <button
@@ -21,7 +21,7 @@ const Linha = ({ Icone, rotulo, valor, onAdd, nomeDoBotao }) => (
             Adicionar
           </button>
         )}
-      </dd>
+      </div>
     </div>
   </div>
 );
@@ -37,7 +37,7 @@ const MyData = ({ user, onComplete }) => (
     <h2 id="meus-dados" className="font-display text-xl font-extrabold text-white">
       Meus dados
     </h2>
-    <dl className="mt-3 space-y-2">
+    <div className="mt-3 space-y-2">
       {/* Sem botão aqui: quando falta telefone, o aviso no topo já tem o botão. */}
       <Linha Icone={Phone} rotulo="Telefone" valor={user?.telefone} />
       <Linha Icone={Mail} rotulo="E-mail" valor={user?.email} />
@@ -49,7 +49,7 @@ const MyData = ({ user, onComplete }) => (
         nomeDoBotao="Adicionar cidade"
       />
       {user?.nome_canil && <Linha Icone={Building2} rotulo="Canil ou gatil" valor={user.nome_canil} />}
-    </dl>
+    </div>
     <p className="mt-3 text-sm text-white">
       O telefone é o contato que aparece para quem ler o QR Code do seu pet.
     </p>

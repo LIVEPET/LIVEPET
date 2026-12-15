@@ -83,7 +83,7 @@ const Vaccines = ({ pets }) => {
               <Link to={`/saude?petId=${alert.petId}`} className={rowClass}>
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    alert.dias < 0 ? "bg-red-500/10 text-red-700" : "bg-amber-500/15 text-amber-800"
+                    alert.dias < 0 ? "bg-red-500/10 text-red-700 dark:text-red-300" : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
                   }`}
                 >
                   <AlertCircle aria-hidden="true" className="h-5 w-5" />
@@ -94,7 +94,7 @@ const Vaccines = ({ pets }) => {
                   </span>
                   <span
                     className={`mt-0.5 block text-[13px] font-semibold ${
-                      alert.dias < 0 ? "text-red-700" : "text-amber-800"
+                      alert.dias < 0 ? "text-red-700 dark:text-red-300" : "text-amber-800 dark:text-amber-300"
                     }`}
                   >
                     {alert.dias > 1

@@ -13,8 +13,8 @@ const situacaoDasVacinas = (pet) => {
   if (aviso) {
     const resto = outros.length ? ` (e mais ${outros.length})` : "";
     return aviso.dias < 0
-      ? { Icone: AlertCircle, cor: "bg-red-50 text-red-800", texto: `Reforço da ${aviso.vacina}: ${textoPrazo(aviso.dias)}${resto}` }
-      : { Icone: AlertCircle, cor: "bg-amber-50 text-amber-900", texto: `Reforço da ${aviso.vacina}: ${textoPrazo(aviso.dias)}${resto}` };
+      ? { Icone: AlertCircle, cor: "bg-red-50 text-red-800 dark:bg-red-500/15 dark:text-red-300", texto: `Reforço da ${aviso.vacina}: ${textoPrazo(aviso.dias)}${resto}` }
+      : { Icone: AlertCircle, cor: "bg-amber-50 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200", texto: `Reforço da ${aviso.vacina}: ${textoPrazo(aviso.dias)}${resto}` };
   }
   return pet.vaccines?.length
     ? { Icone: CheckCircle2, cor: "bg-primary-soft text-primary", texto: "Nenhum reforço atrasado ou perto de vencer" }

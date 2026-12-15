@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import logoImg from "@/assets/livepet-logo.webp";
+import logoEscuroImg from "@/assets/livepet-logo-escuro.webp";
 
 /**
  * Logo do LivePet. Sempre leva para a tela inicial ("/").
@@ -29,8 +30,19 @@ const Logo = forwardRef(({ variant = "default", className = "", onClick, ...prop
         alt="Live Pet — cuidando do seu pet"
         width={386}
         height={192}
-        className={`block h-11 w-auto object-contain lg:h-14 ${isLight ? "brightness-0 invert" : ""}`}
+        className={`block h-11 w-auto object-contain lg:h-14 ${isLight ? "brightness-0 invert" : "logo-claro"}`}
       />
+      {/* No tema escuro o desenho preto da logo sumiria: entra a versão de traço claro. */}
+      {!isLight && (
+        <img
+          src={logoEscuroImg}
+          alt=""
+          aria-hidden="true"
+          width={386}
+          height={192}
+          className="logo-escuro h-11 w-auto object-contain lg:h-14"
+        />
+      )}
     </Link>
   );
 });
