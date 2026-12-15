@@ -38,7 +38,7 @@ const PetSelector = ({
             <span className={`${CIRCLE} flex items-center justify-center rounded-full bg-white/15 ${selectedId == null ? "ring-4 ring-[hsl(var(--accent-yellow))]" : "ring-2 ring-white/50"}`}>
               <PawPrint className="h-7 w-7" aria-hidden="true" />
             </span>
-            <span className={`max-w-full truncate rounded-full px-1.5 text-sm ${selectedId == null ? "bg-white font-extrabold text-primary" : "font-semibold"}`}>
+            <span className={`max-w-full truncate rounded-full px-1.5 text-sm ${selectedId == null ? "superficie-clara bg-white font-extrabold text-primary" : "font-semibold"}`}>
               {allLabel}
             </span>
           </button>
@@ -66,7 +66,7 @@ const PetSelector = ({
                   </span>
                 )}
               </span>
-              <span className={`max-w-full truncate rounded-full px-1.5 text-sm ${selected ? "bg-white font-extrabold text-primary" : "font-semibold"}`}>
+              <span className={`max-w-full truncate rounded-full px-1.5 text-sm ${selected ? "superficie-clara bg-white font-extrabold text-primary" : "font-semibold"}`}>
                 {pet.name}
               </span>
               {alert && <span className="sr-only">, {text}</span>}

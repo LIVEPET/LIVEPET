@@ -10,9 +10,9 @@ const PhoneAlert = ({ user, onAdd }) => {
   return (
     <section
       aria-labelledby="aviso-telefone"
-      className="flex flex-col gap-4 rounded-2xl border border-amber-300 bg-card p-5 shadow-card sm:flex-row sm:items-center"
+      className="flex flex-col gap-4 rounded-2xl border border-amber-300 bg-card dark:border-amber-500/40 p-5 shadow-card sm:flex-row sm:items-center"
     >
-      <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 sm:flex">
+      <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 sm:flex">
         <Phone className="h-6 w-6" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">

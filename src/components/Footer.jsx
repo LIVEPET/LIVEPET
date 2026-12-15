@@ -45,7 +45,7 @@ const backToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
 const Footer = () => {
   return (
-    <footer className="relative isolate mt-16 overflow-hidden bg-foreground text-primary-foreground">
+    <footer className="rodape relative isolate mt-16 overflow-hidden bg-foreground text-primary-foreground">
       <div aria-hidden="true" className="h-1.5 bg-gradient-to-r from-primary via-[hsl(var(--accent-yellow))] to-warm animate-gradient" />
       <div aria-hidden="true" className="pointer-events-none absolute -right-10 bottom-10 -z-10">
         <PawPrint className="h-56 w-56 -rotate-12 text-white/[0.04]" />
@@ -54,7 +54,7 @@ const Footer = () => {
       <div className="container py-12 lg:py-16">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
           <div className="col-span-2 flex flex-col items-center gap-4 text-center lg:col-span-1 lg:items-start lg:text-left">
-            <Logo className="rounded-2xl bg-white px-4 py-2 shadow-soft transition-bounce hover:-translate-y-1" />
+            <Logo className="superficie-clara rounded-2xl bg-white px-4 py-2 shadow-soft transition-bounce hover:-translate-y-1" />
             <p className="max-w-xs text-base leading-relaxed text-primary-foreground/80">
               Cuidar nunca foi tão fácil. Toda a saúde do seu pet, organizada com carinho.
             </p>

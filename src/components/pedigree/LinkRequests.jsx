@@ -22,7 +22,7 @@ const LinkRequests = ({ received, sent, busy, onApprove, onReject }) => {
 
       <ul className="mt-2 space-y-2">
         {toAnswer.map((req) => (
-          <li key={req.id} className="rounded-2xl border border-amber-300 bg-amber-50 p-3">
+          <li key={req.id} className="rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10 p-3">
             <p className="text-sm font-bold text-foreground">{describe(req)}</p>
             <p className="text-xs text-muted-foreground">
               Pedido de {firstName(req.solicitante?.nome || req.solicitante_nome) || "outro tutor"}

@@ -523,7 +523,7 @@ const PetForm = ({ editId }) => {
               alt="Filhote em cima de um cachorro adulto"
               className="absolute inset-0 h-full w-full object-cover"
             />
-            <p className="absolute inset-x-4 bottom-4 rounded-2xl bg-white/95 p-3.5 text-sm font-extrabold text-foreground">
+            <p className="absolute inset-x-4 bottom-4 rounded-2xl superficie-clara bg-white/95 p-3.5 text-sm font-extrabold text-foreground">
               Com o pet cadastrado, você já tem o Cartão Animal e os lembretes.
             </p>
           </>

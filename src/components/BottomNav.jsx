@@ -52,7 +52,7 @@ const tabClass = (active) =>
 const TabContent = ({ icon: Icon, label, active, soon }) => (
   <>
     {soon && (
-      <span className="absolute left-1/2 top-0.5 ml-1 whitespace-nowrap rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[9px] font-bold leading-none text-foreground">
+      <span className="absolute left-1/2 top-0.5 ml-1 whitespace-nowrap rounded-full bg-[hsl(var(--accent-yellow))] px-1.5 py-0.5 text-[9px] font-bold leading-none text-foreground dark:text-[hsl(155_30%_8%)]">
         Em breve
       </span>
     )}

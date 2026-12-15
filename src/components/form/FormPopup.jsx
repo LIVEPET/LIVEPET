@@ -16,7 +16,7 @@ export const FormPopup = ({
 }) => (
   <Dialog.Root open={open} onOpenChange={(next) => !next && onClose?.()}>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/55 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+      <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/55 dark:bg-black/70 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
       <Dialog.Content
         // Um toque fora não pode apagar o que a pessoa já digitou: fecha no X ou no Esc.
         onInteractOutside={(e) => e.preventDefault()}
@@ -31,7 +31,7 @@ export const FormPopup = ({
       >
         {aside && <div className="relative hidden w-[320px] shrink-0 sm:block">{aside}</div>}
         <div className="flex min-h-0 flex-1 flex-col">
-          <header className="gradient-primary relative shrink-0 overflow-hidden px-6 pb-4 pt-5 text-primary-foreground">
+          <header className="superficie-clara gradient-primary relative shrink-0 overflow-hidden px-6 pb-4 pt-5 text-primary-foreground">
             <PawPrint aria-hidden="true" className="absolute -right-3 -top-3 h-28 w-28 rotate-[18deg] opacity-[0.13]" />
             <Dialog.Close
               aria-label="Fechar"

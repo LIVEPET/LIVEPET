@@ -73,7 +73,7 @@ const STATUS_STYLES = {
 const PRIORITY_STYLES = {
   Crítica: "bg-destructive text-destructive-foreground",
   Alta: "bg-accent-warm text-accent-warm-foreground",
-  Média: "bg-accent-yellow text-foreground",
+  Média: "bg-accent-yellow text-foreground dark:text-[hsl(155_30%_8%)]",
   Baixa: "bg-primary/10 text-primary",
 };
 

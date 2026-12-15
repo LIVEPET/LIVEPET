@@ -180,9 +180,9 @@ const TutorPetCard = () => {
                 <button
                   type="button"
                   onClick={() => setBigQr(true)}
-                  className="group mx-auto flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-white p-3 hover:border-primary"
+                  className="superficie-clara group mx-auto flex flex-col items-center gap-1.5 rounded-2xl border border-border bg-white p-3 hover:border-primary"
                 >
-                  <QRCodeSVG value={url} size={148} level="M" />
+                  <QRCodeSVG value={url} size={148} level="M" title="QR Code do cartão do pet" />
                   <span className="flex items-center gap-1 text-xs font-bold text-slate-700">
                     <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" /> Ampliar QR Code
                   </span>
@@ -193,7 +193,7 @@ const TutorPetCard = () => {
             </div>
 
             {!user.telefone && (
-              <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              <p className="mt-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
                 Falta o seu telefone: sem ele, quem achar {pet.nome} não consegue falar com você.{" "}
                 <Link to="/perfil/editar" className="font-extrabold underline">
                   Adicionar telefone
@@ -270,8 +270,8 @@ const TutorPetCard = () => {
                 <DialogTitle className="text-center font-display">QR Code de {pet.nome}</DialogTitle>
                 <DialogDescription className="text-center">Aponte a câmera do celular.</DialogDescription>
               </DialogHeader>
-              <div className="flex justify-center rounded-2xl bg-white p-4">
-                <QRCodeSVG value={url} size={264} level="M" />
+              <div className="flex justify-center rounded-2xl superficie-clara bg-white p-4">
+                <QRCodeSVG value={url} size={264} level="M" title="QR Code do cartão do pet" />
               </div>
             </DialogContent>
           </Dialog>

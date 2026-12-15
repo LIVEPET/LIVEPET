@@ -10,6 +10,8 @@ import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ProtectedClinicRoute from "./components/ProtectedClinicRoute";
 import PageBoundary from "./components/PageBoundary";
+import Aparencia from "./components/acessibilidade/Aparencia";
+import Acessibilidade from "./components/acessibilidade/Acessibilidade";
 import Index from "./pages/Index";
 import { authService } from "@/services/api";
 import { VITRINE_ATIVA } from "@/lib/navigation";
@@ -31,9 +33,11 @@ const App = () => {
   return (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
-        <Toaster />
-        <Sonner />
         <BrowserRouter>
+          <Aparencia>
+          <Toaster />
+          <Sonner />
+          <Acessibilidade />
           <PageBoundary>
           <Routes>
             <Route path="/login" element={<Login />} />
@@ -95,6 +99,7 @@ const App = () => {
           </Route>
         </Routes>
           </PageBoundary>
+          </Aparencia>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

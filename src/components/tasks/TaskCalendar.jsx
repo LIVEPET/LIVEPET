@@ -69,7 +69,7 @@ const TaskCalendar = ({ tasks, selected, today, onSelect }) => {
                       ? "bg-primary-soft text-primary"
                       : day.startsWith(month)
                         ? "text-foreground hover:bg-primary-soft"
-                        : "text-muted-foreground/60 hover:bg-primary-soft"
+                        : "text-muted-foreground/60 hover:bg-primary-soft dark:text-muted-foreground/80"
                 }`}
               >
                 {fromISO(day).getDate()}

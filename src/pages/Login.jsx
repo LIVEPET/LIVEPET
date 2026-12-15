@@ -150,7 +150,7 @@ const Login = () => {
   return (
     <div className="relative min-h-screen bg-background pt-[4.75rem] lg:pt-0 lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start">
       {/* Computador: painel verde com a foto, na altura toda da janela */}
-      <section className="relative mx-4 overflow-hidden rounded-3xl bg-primary shadow-card sm:mx-auto sm:max-w-[440px] lg:sticky lg:top-3 lg:mx-0 lg:ml-3 lg:mt-3 lg:flex lg:h-[calc(100vh-1.5rem)] lg:min-h-[560px] lg:max-w-none lg:flex-col lg:rounded-[1.75rem]">
+      <section className="superficie-clara relative mx-4 overflow-hidden rounded-3xl bg-primary shadow-card sm:mx-auto sm:max-w-[440px] lg:sticky lg:top-3 lg:mx-0 lg:ml-3 lg:mt-3 lg:flex lg:h-[calc(100vh-1.5rem)] lg:min-h-[560px] lg:max-w-none lg:flex-col lg:rounded-[1.75rem]">
         <div className="relative h-40 sm:h-52 lg:h-auto lg:min-h-0 lg:flex-1">
           <picture>
             <source media="(min-width: 1024px)" srcSet={loginDesktop} />
@@ -185,7 +185,7 @@ const Login = () => {
           <ul className="mt-5 hidden grid-cols-3 gap-3 lg:grid [@media(max-height:760px)]:mt-4 [@media(max-height:760px)]:gap-2 [@media(min-height:820px)]:mt-7">
             {BENEFITS.map(({ icon: Icon, title, text }) => (
               <li key={title} className="rounded-2xl border border-white/15 bg-white/10 p-3.5 [@media(max-height:760px)]:flex [@media(max-height:760px)]:items-center [@media(max-height:760px)]:gap-2 [@media(max-height:760px)]:p-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-primary [@media(max-height:760px)]:h-8 [@media(max-height:760px)]:w-8 [@media(max-height:760px)]:shrink-0">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl superficie-clara bg-white text-primary [@media(max-height:760px)]:h-8 [@media(max-height:760px)]:w-8 [@media(max-height:760px)]:shrink-0">
                   <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
                 </span>
                 <p className="mt-2.5 text-sm font-semibold [@media(max-height:760px)]:mt-0">{title}</p>
@@ -196,7 +196,7 @@ const Login = () => {
         </div>
 
         {/* Logo sobre a foto, só no computador */}
-        <div className="absolute left-8 top-7 hidden rounded-2xl bg-white/95 px-4 py-2 shadow-card lg:block xl:left-10">
+        <div className="absolute left-8 top-7 hidden rounded-2xl superficie-clara bg-white/95 px-4 py-2 shadow-card lg:block xl:left-10">
           <Logo />
         </div>
       </section>
@@ -386,7 +386,7 @@ const Login = () => {
                 type="submit"
                 disabled={loading}
                 aria-busy={loading}
-                className="mt-1 h-[3.25rem] gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
+                className="mt-1 h-[3.25rem] gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 dark:active:bg-primary-glow dark:disabled:bg-primary/70 [@media(hover:hover)]:dark:hover:bg-primary-glow [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
               >
                 {loading ? (
                   <>

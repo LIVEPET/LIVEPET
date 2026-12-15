@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SIGNUP_PATH } from "@/lib/navigation";
-import photo from "@/assets/pedigree-adulto-filhote.webp";
+import ArvoreViva, { Folha, NaArvore, Nome, Parentesco, PlacaDoPet } from "@/components/pedigree/ArvoreViva";
 
 // Página de apresentação do pedigree para quem ainda não entrou na conta.
 // Os selos repetem os três estados que a tela de quem está logado já mostra.
@@ -49,13 +49,13 @@ const seals = [
     icon: Clock,
     name: "Vínculo sob autorização",
     text: "O pedido foi enviado e espera a resposta do outro tutor.",
-    seal: "bg-[hsl(var(--accent-yellow))] text-foreground ring-[hsl(var(--accent-yellow))]/30",
+    seal: "bg-[hsl(var(--accent-yellow))] text-foreground dark:text-[hsl(155_30%_8%)] ring-[hsl(var(--accent-yellow))]/30",
   },
   {
     icon: FileText,
     name: "Registro declaratório",
     text: "Informação preenchida pelo próprio tutor, sem outra confirmação.",
-    seal: "bg-warm text-foreground ring-warm/25",
+    seal: "bg-warm text-foreground dark:text-[hsl(155_30%_8%)] ring-warm/25",
   },
 ];
 
@@ -70,6 +70,66 @@ const SignupButton = ({ className = "" }) => (
       <ArrowRight aria-hidden="true" className="ml-2 h-5 w-5 transition-smooth group-hover:translate-x-1" />
     </Link>
   </Button>
+);
+
+// Nomes inventados só para mostrar como a árvore fica (marcada como exemplo na tela).
+const familiaExemplo = [
+  { lugar: "avo_pat_m", nome: "Apolo", parentesco: "Avô paterno", tom: "pai" },
+  { lugar: "avo_pat_f", nome: "Mel", parentesco: "Avó paterna", tom: "pai" },
+  { lugar: "avo_mat_m", nome: "Zeus", parentesco: "Avô materno", tom: "mae" },
+  { lugar: "avo_mat_f", nome: "Nina", parentesco: "Avó materna", tom: "mae" },
+  { lugar: "pai", nome: "Thor", parentesco: "Pai", tom: "pai" },
+  { lugar: "mae", nome: "Luna", parentesco: "Mãe", tom: "mae" },
+];
+
+const Abertura = () => (
+  <section className="container py-4 sm:py-8">
+    <div className="superficie-clara relative isolate grid items-center gap-4 overflow-hidden rounded-[2rem] bg-[linear-gradient(150deg,hsl(155_70%_11%),hsl(152_72%_19%)_60%,hsl(150_66%_24%))] px-4 pb-4 pt-8 text-white shadow-card sm:px-8 sm:pt-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:px-12 lg:py-8">
+      <PawPrint aria-hidden="true" className="absolute -left-8 -top-8 -z-10 h-40 w-40 rotate-[-24deg] text-white/[0.06]" />
+
+      <div className="flex flex-col items-center gap-5 text-center animate-fade-up lg:items-start lg:text-left">
+        <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em]">
+          <PawPrint aria-hidden="true" className="h-4 w-4 text-[hsl(var(--accent-yellow))]" />
+          Pedigree LivePet
+        </span>
+        <h1 className="font-display text-4xl font-black leading-[1.05] text-balance sm:text-5xl lg:text-[3.4rem]">
+          Toda família tem raízes. <span className="text-[hsl(var(--accent-yellow))]">A do seu pet também.</span>
+        </h1>
+        <p className="max-w-lg text-base text-white/90 sm:text-lg">
+          Anote quem são os pais e os avós e veja cada um virar uma folha na árvore dele.
+        </p>
+        <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-5 lg:justify-start">
+          <SignupButton className="bg-white text-primary hover:bg-white" />
+          <Link
+            to="/login"
+            state={backToPedigree}
+            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-white underline underline-offset-4 hover:text-[hsl(var(--accent-yellow))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Já tenho conta
+          </Link>
+        </div>
+      </div>
+
+      <figure className="mx-auto w-full max-w-[560px] lg:max-w-[max(400px,min(560px,calc((100vh-15rem)*0.857)))] rounded-b-3xl rounded-t-[45%] bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] px-1 pb-3 pt-4 shadow-glow animate-fade-up dark:from-[#1a3327] dark:to-[#10211a] sm:px-4">
+        <ArvoreViva rotulo="Exemplo de árvore genealógica da Amora">
+          {familiaExemplo.map((f) => (
+            <NaArvore key={f.lugar} lugar={f.lugar}>
+              <Folha tom={f.tom}>
+                <Parentesco>{f.parentesco}</Parentesco>
+                <Nome>{f.nome}</Nome>
+              </Folha>
+            </NaArvore>
+          ))}
+          <NaArvore lugar="pet">
+            <PlacaDoPet nome="Amora" detalhe="Seu pet" />
+          </NaArvore>
+        </ArvoreViva>
+        <figcaption className="mt-1 text-center text-xs font-bold text-[#3d5347] dark:text-[#b9cec2]">
+          Exemplo ilustrativo: os nomes são inventados
+        </figcaption>
+      </figure>
+    </div>
+  </section>
 );
 
 const SectionTitle = ({ id, children }) => (
@@ -135,43 +195,7 @@ const ExampleTree = () => (
 
 const PedigreeInfo = () => (
   <div className="bg-background">
-    <section className="relative overflow-hidden gradient-soft">
-      <div className="container grid items-center gap-8 py-8 sm:py-12 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
-        <div className="flex flex-col items-start gap-5 animate-fade-up">
-          <span className="inline-flex items-center gap-2 rounded-full bg-primary-soft px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-primary">
-            <PawPrint aria-hidden="true" className="h-4 w-4" />
-            Pedigree LivePet
-          </span>
-          <h1 className="font-display text-4xl font-bold leading-[1.05] text-foreground text-balance sm:text-5xl">
-            A família do seu pet <span className="text-primary">em uma árvore só.</span>
-          </h1>
-          <p className="max-w-lg text-base text-muted-foreground sm:text-lg">
-            Anote quem são os pais e os avós e veja a linhagem de um jeito simples.
-          </p>
-          <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:gap-5">
-            <SignupButton />
-            <Link
-              to="/login"
-              state={backToPedigree}
-              className="inline-flex min-h-[44px] items-center text-sm font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline"
-            >
-              Já tenho conta
-            </Link>
-          </div>
-        </div>
-
-        {/* Foto real com licença livre, ver src/assets/CREDITOS.md */}
-        <div className="mx-auto w-full max-w-md animate-fade-up" style={{ animationDelay: "120ms" }}>
-          <img
-            src={photo}
-            alt="Filhote de golden retriever apoiado na cabeça de um cachorro adulto, na grama"
-            width={1000}
-            height={1000}
-            className="aspect-[6/5] w-full rounded-3xl object-cover shadow-card sm:aspect-square"
-          />
-        </div>
-      </div>
-    </section>
+    <Abertura />
 
     <section className="container py-10 sm:py-14" aria-labelledby="pedigree-serve">
       <SectionTitle id="pedigree-serve">Para que serve</SectionTitle>
