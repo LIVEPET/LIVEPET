@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SIGNUP_PATH } from "@/lib/navigation";
-import ArvoreViva, { Folha, NaArvore, Nome, Parentesco, PlacaDoPet } from "@/components/pedigree/ArvoreViva";
+import fotoAbertura from "@/assets/pedigree-abertura.webp";
 
 // Página de apresentação do pedigree para quem ainda não entrou na conta.
 // Os selos repetem os três estados que a tela de quem está logado já mostra.
@@ -72,16 +72,6 @@ const SignupButton = ({ className = "" }) => (
   </Button>
 );
 
-// Nomes inventados só para mostrar como a árvore fica (marcada como exemplo na tela).
-const familiaExemplo = [
-  { lugar: "avo_pat_m", nome: "Apolo", parentesco: "Avô paterno", tom: "pai" },
-  { lugar: "avo_pat_f", nome: "Mel", parentesco: "Avó paterna", tom: "pai" },
-  { lugar: "avo_mat_m", nome: "Zeus", parentesco: "Avô materno", tom: "mae" },
-  { lugar: "avo_mat_f", nome: "Nina", parentesco: "Avó materna", tom: "mae" },
-  { lugar: "pai", nome: "Thor", parentesco: "Pai", tom: "pai" },
-  { lugar: "mae", nome: "Luna", parentesco: "Mãe", tom: "mae" },
-];
-
 const Abertura = () => (
   <section className="container py-4 sm:py-8">
     <div className="superficie-clara relative isolate grid items-center gap-4 overflow-hidden rounded-[2rem] bg-[linear-gradient(150deg,hsl(155_70%_11%),hsl(152_72%_19%)_60%,hsl(150_66%_24%))] px-4 pb-4 pt-8 text-white shadow-card sm:px-8 sm:pt-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10 lg:px-12 lg:py-8">
@@ -96,7 +86,7 @@ const Abertura = () => (
           Toda família tem raízes. <span className="text-[hsl(var(--accent-yellow))]">A do seu pet também.</span>
         </h1>
         <p className="max-w-lg text-base text-white/90 sm:text-lg">
-          Anote quem são os pais e os avós e veja cada um virar uma folha na árvore dele.
+          Anote quem são os pais e os avós e acompanhe a linhagem do seu pet em um só lugar.
         </p>
         <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-5 lg:justify-start">
           <SignupButton className="bg-white text-primary hover:bg-white" />
@@ -110,22 +100,16 @@ const Abertura = () => (
         </div>
       </div>
 
-      <figure className="mx-auto w-full max-w-[560px] lg:max-w-[max(400px,min(560px,calc((100vh-15rem)*0.857)))] rounded-b-3xl rounded-t-[45%] bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] px-1 pb-3 pt-4 shadow-glow animate-fade-up dark:from-[#1a3327] dark:to-[#10211a] sm:px-4">
-        <ArvoreViva rotulo="Exemplo de árvore genealógica da Amora">
-          {familiaExemplo.map((f) => (
-            <NaArvore key={f.lugar} lugar={f.lugar}>
-              <Folha tom={f.tom}>
-                <Parentesco>{f.parentesco}</Parentesco>
-                <Nome>{f.nome}</Nome>
-              </Folha>
-            </NaArvore>
-          ))}
-          <NaArvore lugar="pet">
-            <PlacaDoPet nome="Amora" detalhe="Seu pet" />
-          </NaArvore>
-        </ArvoreViva>
-        <figcaption className="mt-1 text-center text-xs font-bold text-[#3d5347] dark:text-[#b9cec2]">
-          Exemplo ilustrativo: os nomes são inventados
+      <figure className="mx-auto w-full max-w-[560px] lg:max-w-[max(400px,min(560px,calc((100vh-15rem)*0.857)))] rounded-b-3xl rounded-t-[45%] bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] p-2 shadow-glow animate-fade-up dark:from-[#1a3327] dark:to-[#10211a] sm:p-3">
+        <img
+          src={fotoAbertura}
+          alt="Mãe e filha sorrindo, sentadas na grama de um parque com o cão golden retriever deles"
+          width="1067"
+          height="1067"
+          className="aspect-square w-full rounded-b-2xl rounded-t-[42%] object-cover"
+        />
+        <figcaption className="mt-2 text-center text-xs font-bold text-[#3d5347] dark:text-[#b9cec2]">
+          Foto: RDNE Stock project, Pexels
         </figcaption>
       </figure>
     </div>

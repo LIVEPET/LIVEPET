@@ -41,3 +41,10 @@
 - Autora ou autor: Samson Katt (no Pexels)
 - Licença: Pexels License (https://www.pexels.com/license/)
 - Recorte 4:3 de 960 px. Não apresentar a pessoa como cliente, depoimento ou alguém que recomenda o produto.
+
+`pedigree-abertura.webp`
+
+- Foto real: https://www.pexels.com/photo/woman-and-a-girl-sitting-on-grass-with-a-dog-7516164/
+- Autora ou autor: RDNE Stock project (no Pexels)
+- Licença: Pexels License (https://www.pexels.com/license/), lida na página da foto em 15/12/2026
+- Recorte quadrado de 1067 px. Usada na abertura do Pedigree para quem não entrou na conta. Não apresentar as pessoas como clientes, depoimento ou alguém que recomenda o produto.
