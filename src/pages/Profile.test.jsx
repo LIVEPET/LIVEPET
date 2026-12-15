@@ -54,8 +54,9 @@ const renderizar = (initialEntries = ["/perfil"]) =>
   render(
     <MemoryRouter initialEntries={initialEntries}>
       <Routes>
-        <Route path="/perfil" element={<Profile />} />
-        <Route path="/perfil/editar" element={<EditProfile />} />
+        <Route path="/perfil" element={<Profile />}>
+          <Route path="editar" element={<EditProfile />} />
+        </Route>
         <Route path="/login" element={<p>Tela de entrar</p>} />
       </Routes>
     </MemoryRouter>,
@@ -110,10 +111,10 @@ describe("<Profile />", () => {
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoNome = await screen.findByLabelText(/Nome Completo/i);
+    const campoNome = await screen.findByLabelText("Nome");
     await user.clear(campoNome);
     await user.type(campoNome, "Yasmim Lima");
-    await user.click(screen.getByRole("button", { name: /Salvar Alterações/i }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(authService.updateMe).toHaveBeenCalledTimes(1);
     expect(authService.updateMe).toHaveBeenCalledWith(
@@ -233,34 +234,37 @@ describe("<Profile />", () => {
     expect(screen.getByText("Goiânia, GO · No LivePet desde 2026")).toBeInTheDocument();
   });
 
-  it("Cancelar descarta o que foi digitado e reabre com os dados salvos", async () => {
+  it("Fechar descarta o que foi digitado e reabre com os dados salvos", async () => {
     const user = userEvent.setup();
     renderizar();
 
     // Passo a passo do erro da #153: editar, trocar o nome, cancelar e abrir de novo
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoNome = await screen.findByLabelText(/Nome Completo/i);
+    const campoNome = await screen.findByLabelText("Nome");
     await user.clear(campoNome);
     await user.type(campoNome, "Nome que desisti");
-    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
 
-    expect(screen.queryByLabelText(/Nome Completo/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument();
     expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
-    expect(await screen.findByLabelText(/Nome Completo/i)).toHaveValue("Yasmim Souza");
+    expect(await screen.findByLabelText("Nome")).toHaveValue("Yasmim Souza");
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
 
-  it("botão de voltar retorna para a página de perfil sem salvar", async () => {
+  it("a edição abre em janela por cima do perfil e o Esc fecha sem salvar", async () => {
     const user = userEvent.setup();
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    expect(await screen.findByText("Editar Perfil do Tutor")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Seus dados" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bio/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/E-mail/i)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Voltar para o perfil/i }));
-    expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Yasmim Souza")).toBeInTheDocument();
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
 
@@ -269,13 +273,13 @@ describe("<Profile />", () => {
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoNome = await screen.findByLabelText(/Nome Completo/i);
+    const campoNome = await screen.findByLabelText("Nome");
     await user.clear(campoNome);
     await user.type(campoNome, "   ");
 
     expect(await screen.findByText("Informe seu nome completo.")).toBeInTheDocument();
     expect(campoNome).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
 
@@ -284,18 +288,18 @@ describe("<Profile />", () => {
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoTel = await screen.findByLabelText(/Telefone/i);
+    const campoTel = await screen.findByLabelText("Telefone / WhatsApp");
     await user.clear(campoTel);
     await user.type(campoTel, "6399999");
 
     expect(campoTel).toHaveValue("(63) 9999-9");
     expect(await screen.findByText(/Telefone inválido/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
 
     await user.type(campoTel, "0000");
     expect(campoTel).toHaveValue("(63) 99999-0000");
     expect(screen.queryByText(/Telefone inválido/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
   });
 
   it("UF é escolhida numa lista com as 27 opções e é salva", async () => {
@@ -304,13 +308,13 @@ describe("<Profile />", () => {
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoUf = await screen.findByLabelText(/Estado \(UF\)/i);
+    const campoUf = await screen.findByLabelText("Estado");
     expect(campoUf.tagName).toBe("SELECT");
-    expect(within(campoUf).getAllByRole("option")).toHaveLength(28); // "Selecione" + 27 UFs
+    expect(within(campoUf).getAllByRole("option")).toHaveLength(28); // "UF" + 27 UFs
     expect(within(campoUf).queryByRole("option", { name: "ZZ" })).not.toBeInTheDocument();
 
     await user.selectOptions(campoUf, "TO");
-    await user.click(screen.getByRole("button", { name: /Salvar Alterações/i }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(authService.updateMe).toHaveBeenCalledWith(
       expect.objectContaining({ estado: "TO", telefone: "(62) 99999-0000" }),
@@ -324,28 +328,38 @@ describe("<Profile />", () => {
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     expect(await screen.findByText("Escolha uma UF da lista.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
 
-    await user.selectOptions(screen.getByLabelText(/Estado \(UF\)/i), "GO");
+    await user.selectOptions(screen.getByLabelText("Estado"), "GO");
     expect(screen.queryByText("Escolha uma UF da lista.")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
   });
 
-  it("mostra o contador da bio e bloqueia acima de 500 caracteres", async () => {
+  it("não pergunta a bio e salvar não apaga a que já existe", async () => {
     const user = userEvent.setup();
-    renderizar();
+    const comBio = { ...TUTOR, bio: "Tutora do Thor" };
+    authService.getMe.mockResolvedValue(comBio);
+    authService.updateMe.mockResolvedValue(comBio);
+    renderizar(["/perfil/editar"]);
 
-    await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
-    const campoBio = await screen.findByLabelText(/Bio/i);
-    expect(screen.getByText("0/500")).toBeInTheDocument();
+    await screen.findByLabelText("Nome");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
 
-    await user.click(campoBio);
-    await user.paste("a".repeat(501));
-
-    expect(screen.getByText("501/500")).toBeInTheDocument();
-    expect(await screen.findByText("A bio pode ter no máximo 500 caracteres.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Salvar Alterações/i })).toBeDisabled();
+    expect(authService.updateMe).toHaveBeenCalledTimes(1);
+    expect(authService.updateMe.mock.calls[0][0]).not.toHaveProperty("bio");
   });
+
+  it("o nome do canil só aparece para quem é criador", async () => {
+    const user = userEvent.setup();
+    renderizar(["/perfil/editar"]);
+
+    await screen.findByLabelText("Nome");
+    expect(screen.queryByLabelText("Nome do canil ou gatil")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "+ Sou criador (nome do canil)" }));
+    expect(screen.getByLabelText("Nome do canil ou gatil")).toHaveValue("");
+  });
+
   const imagem = (nome = "gato.jpg", tamanho = 1024) =>
     new File([new Uint8Array(tamanho)], nome, { type: "image/jpeg" });
 
@@ -395,7 +409,7 @@ describe("<Profile />", () => {
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
 
-  it("foto escolhida no modal só é salva com Salvar Alterações", async () => {
+  it("foto escolhida na janela só é salva com Salvar", async () => {
     const user = userEvent.setup();
     authService.updateMe.mockResolvedValue({ ...TUTOR, foto_url: "data:image/jpeg;base64,FOTO_NOVA" });
     renderizar();
@@ -403,86 +417,76 @@ describe("<Profile />", () => {
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
 
-    expect(await screen.findByText("A foto nova será salva ao confirmar as alterações.")).toBeInTheDocument();
+    expect(await screen.findByText("A foto nova será salva ao salvar.")).toBeInTheDocument();
     expect(authService.updateMe).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: /Salvar Alterações/i }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
     expect(authService.updateMe).toHaveBeenCalledTimes(1);
     expect(authService.updateMe).toHaveBeenCalledWith(
       expect.objectContaining({ nome: "Yasmim Souza", foto_url: "data:image/jpeg;base64,FOTO_NOVA" }),
     );
   });
 
-  it("foto escolhida no modal é descartada ao cancelar", async () => {
+  it("foto escolhida na janela é descartada ao fechar", async () => {
     const user = userEvent.setup();
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /Editar perfil/i }));
     await user.upload(await screen.findByTestId("foto-modal-input"), imagem());
-    await screen.findByText("A foto nova será salva ao confirmar as alterações.");
-    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+    await screen.findByText("A foto nova será salva ao salvar.");
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
 
     expect(authService.updateMe).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /Editar perfil/i }));
-    await screen.findByLabelText(/Nome Completo/i);
-    expect(screen.queryByText("A foto nova será salva ao confirmar as alterações.")).not.toBeInTheDocument();
+    await screen.findByLabelText("Nome");
+    expect(screen.queryByText("A foto nova será salva ao salvar.")).not.toBeInTheDocument();
   });
   const abrirSeguranca = async (user) => {
     await user.click(await screen.findByRole("button", { name: "Alterar senha" }));
+    const janela = await screen.findByRole("dialog", { name: "Nova senha" });
     return {
-      senhaAtual: await screen.findByLabelText(/^Senha atual$/i),
-      senha: screen.getByLabelText(/^Nova senha$/i),
-      confirmacao: screen.getByLabelText(/Confirmar nova senha/i),
-      botao: screen.getByRole("button", { name: /Salvar nova senha/i }),
+      senhaAtual: within(janela).getByLabelText("Senha atual"),
+      senha: within(janela).getByLabelText("Senha nova"),
+      botao: within(janela).getByRole("button", { name: "Trocar senha" }),
     };
   };
 
   it("segurança: avisa senha fraca e não envia", async () => {
     const user = userEvent.setup();
     renderizar();
-    const { senha, confirmacao, botao } = await abrirSeguranca(user);
+    const { senhaAtual, senha, botao } = await abrirSeguranca(user);
 
     await user.type(senha, "abc");
     expect(await screen.findByText("A senha precisa ter pelo menos 6 caracteres")).toBeInTheDocument();
 
+    await user.type(senhaAtual, "antiga1");
     await user.clear(senha);
     await user.type(senha, "somenteletras");
-    await user.type(confirmacao, "somenteletras");
     expect(await screen.findByText("Use pelo menos uma letra e um número")).toBeInTheDocument();
     expect(botao).toBeDisabled();
     expect(authService.updateMe).not.toHaveBeenCalled();
   });
 
-  it("segurança: avisa quando as senhas não conferem", async () => {
-    const user = userEvent.setup();
-    renderizar();
-    const { senha, confirmacao, botao } = await abrirSeguranca(user);
-
-    await user.type(senha, "livepet1");
-    await user.type(confirmacao, "livepet2");
-
-    expect(await screen.findByText("As senhas não conferem")).toBeInTheDocument();
-    expect(botao).toBeDisabled();
-  });
-
-  it("segurança: com a senha atual certa, troca a senha, avisa e limpa os campos", async () => {
+  it("segurança: com a senha atual certa, troca a senha, avisa e fecha a janela", async () => {
     const user = userEvent.setup();
     const logs = vi.spyOn(console, "log");
     authService.verifyPassword.mockResolvedValue(true);
     authService.updateMe.mockResolvedValue(TUTOR);
     renderizar();
-    const { senhaAtual, senha, confirmacao, botao } = await abrirSeguranca(user);
+    const { senhaAtual, senha, botao } = await abrirSeguranca(user);
 
     expect(senhaAtual).toHaveAttribute("type", "password");
     expect(senha).toHaveAttribute("type", "password");
-    await user.click(screen.getByRole("button", { name: /Mostrar senha/i }));
-    expect(senhaAtual).toHaveAttribute("type", "text");
+    // Cada campo tem o seu "olhinho"
+    const [olhoAtual, olhoNova] = screen.getAllByRole("button", { name: "Mostrar senha" });
+    await user.click(olhoNova);
     expect(senha).toHaveAttribute("type", "text");
-    expect(confirmacao).toHaveAttribute("type", "text");
+    expect(senhaAtual).toHaveAttribute("type", "password");
+    await user.click(olhoAtual);
+    expect(senhaAtual).toHaveAttribute("type", "text");
 
     await user.type(senhaAtual, "antiga1");
     await user.type(senha, "livepet1");
-    await user.type(confirmacao, "livepet1");
     await user.click(botao);
 
     await waitFor(() =>
@@ -490,27 +494,29 @@ describe("<Profile />", () => {
     );
     expect(authService.verifyPassword).toHaveBeenCalledWith({ email: TUTOR.email, senha: "antiga1" });
     expect(toast.success).toHaveBeenCalledWith("Senha alterada com sucesso!");
-    expect(senhaAtual).toHaveValue("");
-    expect(senha).toHaveValue("");
-    expect(confirmacao).toHaveValue("");
-    expect(senha).toHaveAttribute("type", "password");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(JSON.stringify(logs.mock.calls)).not.toContain("livepet1");
     expect(JSON.stringify(logs.mock.calls)).not.toContain("antiga1");
     const salvoNoNavegador = Object.keys(window.localStorage).map((k) => window.localStorage.getItem(k));
     expect(salvoNoNavegador.join(" ")).not.toContain("livepet1");
     expect(salvoNoNavegador.join(" ")).not.toContain("antiga1");
     expect(window.location.href).not.toContain("antiga1");
+
+    // Reabrir começa vazio e escondido
+    const nova = await abrirSeguranca(user);
+    expect(nova.senhaAtual).toHaveValue("");
+    expect(nova.senha).toHaveValue("");
+    expect(nova.senha).toHaveAttribute("type", "password");
   });
 
   it("segurança: senha atual errada avisa no campo e não salva nada", async () => {
     const user = userEvent.setup();
     authService.verifyPassword.mockResolvedValue(false);
     renderizar();
-    const { senhaAtual, senha, confirmacao, botao } = await abrirSeguranca(user);
+    const { senhaAtual, senha, botao } = await abrirSeguranca(user);
 
     await user.type(senhaAtual, "errada1");
     await user.type(senha, "livepet1");
-    await user.type(confirmacao, "livepet1");
     await user.click(botao);
 
     expect(await screen.findByText("Senha atual incorreta")).toBeInTheDocument();
@@ -523,11 +529,10 @@ describe("<Profile />", () => {
   it("segurança: nova senha igual à atual mostra aviso e não envia", async () => {
     const user = userEvent.setup();
     renderizar();
-    const { senhaAtual, senha, confirmacao, botao } = await abrirSeguranca(user);
+    const { senhaAtual, senha, botao } = await abrirSeguranca(user);
 
     await user.type(senhaAtual, "livepet1");
     await user.type(senha, "livepet1");
-    await user.type(confirmacao, "livepet1");
 
     expect(await screen.findByText("A nova senha precisa ser diferente da atual")).toBeInTheDocument();
     expect(botao).toBeDisabled();
@@ -538,10 +543,9 @@ describe("<Profile />", () => {
   it("segurança: sem a senha atual o botão fica desabilitado", async () => {
     const user = userEvent.setup();
     renderizar();
-    const { senha, confirmacao, botao } = await abrirSeguranca(user);
+    const { senha, botao } = await abrirSeguranca(user);
 
     await user.type(senha, "livepet1");
-    await user.type(confirmacao, "livepet1");
 
     expect(botao).toBeDisabled();
     expect(authService.updateMe).not.toHaveBeenCalled();
@@ -589,7 +593,7 @@ describe("<Profile />", () => {
 
     expect(await screen.findByText("Falta o seu telefone")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Adicionar telefone" }));
-    const campoTel = await screen.findByLabelText(/Telefone/i);
+    const campoTel = await screen.findByLabelText("Telefone / WhatsApp");
     await waitFor(() => expect(campoTel).toHaveFocus());
   });
 
@@ -599,7 +603,7 @@ describe("<Profile />", () => {
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: "Adicionar cidade" }));
-    const campoCidade = await screen.findByLabelText(/Cidade/i);
+    const campoCidade = await screen.findByLabelText("Cidade");
     await waitFor(() => expect(campoCidade).toHaveFocus());
   });
 

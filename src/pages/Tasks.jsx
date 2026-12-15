@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Outlet, useSearchParams } from "react-router-dom";
 import { ArrowLeft, PawPrint, Plus } from "lucide-react";
 import { toast } from "sonner";
 import PetSelector from "@/components/pets/PetSelector";
@@ -43,6 +43,12 @@ const Tasks = () => {
       mounted = false;
     };
   }, []);
+
+  // A janela "Nova tarefa" grava no aparelho: relê a lista e abre o lembrete da nova.
+  const onSaved = (id) => {
+    setTasks(loadTasks(readUserJSON(STORAGE_KEY, [])));
+    setReminding(id);
+  };
 
   const today = todayISO();
   const day = isDate(params.get("dia")) ? params.get("dia") : today;
@@ -169,6 +175,7 @@ const Tasks = () => {
           <ActivityIdeas key={pet?.id ?? "todos"} pet={pet} linkFor={newLink} />
         </div>
       </div>
+      <Outlet context={{ onSaved }} />
     </main>
   );
 };

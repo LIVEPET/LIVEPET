@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { authService, petsService } from "@/services/api";
 import ProfileHeader from "@/components/profile/ProfileHeader";
@@ -57,7 +57,7 @@ const Profile = () => {
     };
   }, [loadProfile]);
 
-  // Redireciona para a página dedicada /perfil/editar
+  // Abre a janela "Seus dados" (/perfil/editar) por cima do perfil
   const openEdit = (campo = null) => {
     navigate("/perfil/editar", {
       state: { focusField: typeof campo === "string" ? campo : null },
@@ -88,54 +88,64 @@ const Profile = () => {
     }
   };
 
-  if (loading) return <ProfileSkeleton />;
-  if (userError) {
-    return (
-      <div className="container max-w-5xl py-16">
-        <LoadErrorAlert title="Não foi possível carregar seu perfil" onRetry={loadProfile} />
-      </div>
-    );
-  }
-
   const signOut = () => {
     authService.logout();
     toast.success("Sessão encerrada");
     navigate("/login");
   };
 
-  return (
-    <div className="min-h-screen bg-background pb-20">
-      <ProfileHeader
-        currentUser={currentUser}
-        pets={pets}
-        fileInputRef={fileInputRef}
-        onPhotoChange={handlePhotoPick}
-        onEdit={() => openEdit()}
-        photoCount={album.status === "ok" ? album.photos.length : null}
-      />
-
-      <div className="container mt-5 max-w-5xl space-y-6 px-4 sm:px-8">
-        <ProfilePhotos album={album} />
-        <PhoneAlert user={currentUser} onAdd={() => openEdit("telefone")} />
-
-        {/* Computador: pets à esquerda, dados e conta à direita. Celular: uma coluna só. */}
-        <div className="grid items-start gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <MyPets pets={pets} error={petsError} onRetry={loadProfile} />
-          <div className="space-y-5">
-            <MyData user={currentUser} onComplete={openEdit} />
-            <AccountCard email={currentUser?.email ?? ""} onSignOut={signOut} />
-          </div>
-        </div>
+  let content;
+  if (loading) {
+    content = <ProfileSkeleton />;
+  } else if (userError) {
+    content = (
+      <div className="container max-w-5xl py-16">
+        <LoadErrorAlert title="Não foi possível carregar seu perfil" onRetry={loadProfile} />
       </div>
+    );
+  } else {
+    content = (
+        <div className="min-h-screen bg-background pb-20">
+          <ProfileHeader
+            currentUser={currentUser}
+            pets={pets}
+            fileInputRef={fileInputRef}
+            onPhotoChange={handlePhotoPick}
+            onEdit={() => openEdit()}
+            photoCount={album.status === "ok" ? album.photos.length : null}
+          />
 
-      <PhotoPreviewDialog
-        photo={photoPreview}
-        nome={currentUser?.nome}
-        saving={savingPhoto}
-        onConfirm={confirmPhoto}
-        onCancel={() => setPhotoPreview(null)}
-      />
-    </div>
+          <div className="container mt-5 max-w-5xl space-y-6 px-4 sm:px-8">
+            <ProfilePhotos album={album} />
+            <PhoneAlert user={currentUser} onAdd={() => openEdit("telefone")} />
+
+            {/* Computador: pets à esquerda, dados e conta à direita. Celular: uma coluna só. */}
+            <div className="grid items-start gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem]">
+              <MyPets pets={pets} error={petsError} onRetry={loadProfile} />
+              <div className="space-y-5">
+                <MyData user={currentUser} onComplete={openEdit} />
+                <AccountCard email={currentUser?.email ?? ""} onSignOut={signOut} />
+              </div>
+            </div>
+          </div>
+
+          <PhotoPreviewDialog
+            photo={photoPreview}
+            nome={currentUser?.nome}
+            saving={savingPhoto}
+            onConfirm={confirmPhoto}
+            onCancel={() => setPhotoPreview(null)}
+          />
+        </div>
+    );
+  }
+
+  // A janela fica sempre no mesmo lugar: não recomeça quando o perfil termina de carregar.
+  return (
+    <>
+      {content}
+      <Outlet context={{ onSaved: setCurrentUser }} />
+    </>
   );
 };
 

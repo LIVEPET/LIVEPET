@@ -10,14 +10,11 @@ const petValido = {
   name: "Rex",
   species: "Cachorro",
   breed: "",
+  color: "",
   microchip: "",
   data_nascimento: "",
-  size: "Pequeno",
   gender: "Macho",
-  age: "",
   tutorPhone: "(62) 91234-5678",
-  weight: "",
-  status: "Ativo",
 };
 
 const erroDoCampo = (dados, campo) => {
@@ -30,8 +27,9 @@ describe("petSchema", () => {
     expect(petSchema.safeParse(petValido).success).toBe(true);
   });
 
-  it("avisa em português quando o porte não foi escolhido", () => {
-    expect(erroDoCampo({ ...petValido, size: "" }, "size")).toBe("Selecione o porte");
+  it("não pede porte nem peso ao tutor: quem mede é o veterinário", () => {
+    expect(Object.keys(petSchema.shape)).not.toContain("size");
+    expect(Object.keys(petSchema.shape)).not.toContain("weight");
   });
 
   it("avisa em português quando o sexo não foi escolhido", () => {
@@ -52,17 +50,12 @@ describe("petSchema", () => {
     );
   });
 
-  it("recusa peso que não é número positivo", () => {
-    expect(erroDoCampo({ ...petValido, weight: "abc" }, "weight")).toBe("Peso inválido");
-  });
-
-  it("aceita peso com vírgula, como o tutor digita", () => {
-    expect(petSchema.safeParse({ ...petValido, weight: "4,5" }).success).toBe(true);
+  it("aceita telefone vazio, para quem já tem o número no perfil", () => {
+    expect(petSchema.safeParse({ ...petValido, tutorPhone: "" }).success).toBe(true);
   });
 
   it("deixa os campos opcionais em branco", () => {
-    const r = petSchema.safeParse({ ...petValido, breed: "", microchip: "" });
+    const r = petSchema.safeParse({ ...petValido, breed: "", color: "", microchip: "", data_nascimento: "" });
     expect(r.success).toBe(true);
   });
-
 });

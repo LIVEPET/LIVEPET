@@ -45,8 +45,9 @@ const renderApp = (initialEntry = "/perfil/editar") =>
   render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
-        <Route path="/perfil" element={<Profile />} />
-        <Route path="/perfil/editar" element={<EditProfile />} />
+        <Route path="/perfil" element={<Profile />}>
+          <Route path="editar" element={<EditProfile />} />
+        </Route>
       </Routes>
     </MemoryRouter>,
   );
@@ -59,19 +60,17 @@ beforeEach(() => {
   petsService.list.mockResolvedValue([]);
 });
 
-describe("<EditProfile /> — Página dedicada sem modais", () => {
-  it("renderiza a página dedicada com título, campos preenchidos e botão de voltar", async () => {
+describe("<EditProfile /> — janela \"Seus dados\" sobre o perfil", () => {
+  it("abre em janela só com os dados usados para falar com o tutor", async () => {
     renderApp("/perfil/editar");
 
-    expect(await screen.findByText("Editar Perfil do Tutor")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Voltar para o perfil" })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Nome Completo/i)).toHaveValue("Yasmim Souza");
-    expect(screen.getByLabelText(/E-mail/i)).toHaveValue("yasmim@livepet.com");
-    expect(screen.getByLabelText(/Telefone/i)).toHaveValue("(62) 99999-0000");
-    expect(screen.getByLabelText(/Cidade/i)).toHaveValue("Goiânia");
-    expect(screen.getByLabelText(/Estado \(UF\)/i)).toHaveValue("GO");
-    expect(screen.getByLabelText(/Bio/i)).toHaveValue("Amante de animais");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Seus dados" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Nome")).toHaveValue("Yasmim Souza"));
+    expect(screen.getByLabelText("Telefone / WhatsApp")).toHaveValue("(62) 99999-0000");
+    expect(screen.getByLabelText("Cidade")).toHaveValue("Goiânia");
+    expect(screen.getByLabelText("Estado")).toHaveValue("GO");
+    expect(screen.queryByLabelText(/E-mail/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bio/i)).not.toBeInTheDocument();
   });
 
   it("permite alterar dados e salva com sucesso chamando authService.updateMe e voltando para o perfil", async () => {
@@ -84,18 +83,18 @@ describe("<EditProfile /> — Página dedicada sem modais", () => {
 
     renderApp("/perfil/editar");
 
-    const campoNome = await screen.findByLabelText(/Nome Completo/i);
+    const campoNome = await screen.findByLabelText("Nome");
     await user.clear(campoNome);
     await user.type(campoNome, "Yasmim Lima");
 
-    const campoCidade = screen.getByLabelText(/Cidade/i);
+    const campoCidade = screen.getByLabelText("Cidade");
     await user.clear(campoCidade);
     await user.type(campoCidade, "Palmas");
 
-    const campoEstado = screen.getByLabelText(/Estado \(UF\)/i);
+    const campoEstado = screen.getByLabelText("Estado");
     await user.selectOptions(campoEstado, "TO");
 
-    await user.click(screen.getByRole("button", { name: /Salvar Alterações/i }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(authService.updateMe).toHaveBeenCalledTimes(1);
     expect(authService.updateMe).toHaveBeenCalledWith(
@@ -109,35 +108,25 @@ describe("<EditProfile /> — Página dedicada sem modais", () => {
     expect(await screen.findByText("Yasmim Lima")).toBeInTheDocument();
   });
 
-  it("clicar em Cancelar retorna para o perfil sem salvar", async () => {
+  it("fechar a janela volta para o perfil sem salvar", async () => {
     const user = userEvent.setup();
     renderApp("/perfil/editar");
 
-    const campoNome = await screen.findByLabelText(/Nome Completo/i);
+    const campoNome = await screen.findByLabelText("Nome");
     await user.clear(campoNome);
     await user.type(campoNome, "Nome Cancelado");
 
-    await user.click(screen.getByRole("button", { name: /^Cancelar$/i }));
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
 
     expect(authService.updateMe).not.toHaveBeenCalled();
-    expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
-  });
-
-  it("clicar em Voltar para o perfil retorna sem salvar", async () => {
-    const user = userEvent.setup();
-    renderApp("/perfil/editar");
-
-    await screen.findByText("Editar Perfil do Tutor");
-    await user.click(screen.getByRole("button", { name: /Voltar para o perfil/i }));
-
-    expect(authService.updateMe).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await screen.findByText("Yasmim Souza")).toBeInTheDocument();
   });
 
   it("foca automaticamente no campo telefone quando navegado com parâmetro de campo", async () => {
     renderApp("/perfil/editar?campo=telefone");
 
-    const campoTel = await screen.findByLabelText(/Telefone/i);
+    const campoTel = await screen.findByLabelText("Telefone / WhatsApp");
     await waitFor(() => expect(campoTel).toHaveFocus());
   });
 });

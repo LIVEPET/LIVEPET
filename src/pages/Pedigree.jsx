@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Award, Copy, GitBranch, Loader2, PawPrint, PencilLine, Plus } from "lucide-react";
 import { toast } from "sonner";
 import fotoTutora from "@/assets/pedigree-tutora-cao.webp";
+import FormPopup from "@/components/form/FormPopup";
 import PetSelector from "@/components/pets/PetSelector";
 import FamilyTree from "@/components/pedigree/FamilyTree";
 import LineageForm from "@/components/pedigree/LineageForm";
@@ -123,7 +124,7 @@ const Pedigree = () => {
   const toAnswer = requests.received.filter((r) => r.status === "pendente").length;
 
   // Com pedido para responder, o quadro aparece em qualquer aba, no topo.
-  const linkRequests = (toAnswer > 0 || tab === "arvore") && (
+  const linkRequests = (toAnswer > 0 || tab !== "certificado") && (
     <LinkRequests
       received={requests.received}
       sent={requests.sent}
@@ -187,7 +188,7 @@ const Pedigree = () => {
               </div>
 
               <div role="tabpanel" id="painel-pedigree" aria-labelledby={`aba-${tab}`}>
-                {tab === "arvore" && (
+                {tab !== "certificado" && (
                   <FamilyTree
                     pet={pet}
                     photo={getPetPhoto(pet.foto_url)}
@@ -197,16 +198,22 @@ const Pedigree = () => {
                   />
                 )}
                 {tab === "familia" && (
-                  <LineageForm
-                    key={`${pet.id}-${version}`}
-                    pet={pet}
-                    lineage={lineage}
-                    onSaved={async () => {
-                      await loadPets();
-                      setTab("arvore");
-                    }}
-                    onRequested={loadRequests}
-                  />
+                  <FormPopup
+                    onClose={() => setTab("arvore")}
+                    title={`Pais ${pet.sexo === "Fêmea" ? "da" : "do"} ${pet.nome}`}
+                    subtitle="Preencha só o que souber."
+                  >
+                    <LineageForm
+                      key={`${pet.id}-${version}`}
+                      pet={pet}
+                      lineage={lineage}
+                      onSaved={async () => {
+                        await loadPets();
+                        setTab("arvore");
+                      }}
+                      onRequested={loadRequests}
+                    />
+                  </FormPopup>
                 )}
                 {/* Fica montado para o pedido não recomeçar ao trocar de aba. */}
                 <div hidden={tab !== "certificado"}>

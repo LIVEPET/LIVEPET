@@ -1,21 +1,20 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput, primaryButtonClass } from "@/components/form/fields";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { authService } from "@/services/api";
 import { passwordSchema } from "./profileSchema";
 
-const VAZIO = { senhaAtual: "", senha: "", confirmacao: "" };
+const VAZIO = { senhaAtual: "", senha: "" };
 
-// Formulário de troca de senha (cartão "Minha conta"): troca de senha pelo PUT /api/v1/auth/me (#156).
+// Formulário de troca de senha (janela do cartão "Minha conta"): troca pelo PUT /api/v1/auth/me (#156).
 // Antes de salvar, a senha atual é conferida na API (#176): só quem a conhece troca a senha.
 // As senhas só existem no estado do formulário: não vão para console, localStorage nem URL.
-const SecurityCard = ({ email }) => {
-  const [mostrar, setMostrar] = useState(false);
+const SecurityCard = ({ email, onDone }) => {
   const [salvando, setSalvando] = useState(false);
   const form = useForm({ resolver: zodResolver(passwordSchema), defaultValues: VAZIO, mode: "onChange" });
 
@@ -29,8 +28,8 @@ const SecurityCard = ({ email }) => {
       }
       await authService.updateMe({ senha, senha_atual: senhaAtual });
       form.reset(VAZIO);
-      setMostrar(false);
       toast.success("Senha alterada com sucesso!");
+      onDone?.();
     } catch (err) {
       // Só a mensagem do servidor; o objeto da requisição (com a senha) nunca é registrado.
       const detalhe = err instanceof Error ? err.message : undefined;
@@ -40,82 +39,44 @@ const SecurityCard = ({ email }) => {
     }
   };
 
-  const tipo = mostrar ? "text" : "password";
-
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Digite a senha atual e depois a nova, com pelo menos 6 caracteres, letra e número.
-      </p>
-
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-3">
-          <FormField
-            control={form.control}
-            name="senhaAtual"
-            render={({ field }) => (
-              <FormItem className="space-y-1.5">
-                <FormLabel className="text-sm font-bold">Senha atual</FormLabel>
-                <FormControl>
-                  <Input {...field} type={tipo} autoComplete="current-password" maxLength={100} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <div className="space-y-3">
-            <FormField
-              control={form.control}
-              name="senha"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormLabel className="text-sm font-bold">Nova senha</FormLabel>
-                  <FormControl>
-                    <Input {...field} type={tipo} autoComplete="new-password" maxLength={100} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="confirmacao"
-              render={({ field }) => (
-                <FormItem className="space-y-1.5">
-                  <FormLabel className="text-sm font-bold">Confirmar nova senha</FormLabel>
-                  <FormControl>
-                    <Input {...field} type={tipo} autoComplete="new-password" maxLength={100} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setMostrar((v) => !v)}
-              aria-pressed={mostrar}
-              className="self-start rounded-full text-sm"
-            >
-              {mostrar ? <EyeOff className="mr-1.5 h-3.5 w-3.5" /> : <Eye className="mr-1.5 h-3.5 w-3.5" />}
-              {mostrar ? "Esconder senhas" : "Mostrar senhas"}
-            </Button>
-            <Button
-              type="submit"
-              disabled={salvando || !form.formState.isValid}
-              className="h-12 w-full rounded-full text-base font-bold"
-            >
-              {salvando && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              {salvando ? "Salvando..." : "Salvar nova senha"}
-            </Button>
-          </div>
-        </form>
-      </Form>
-    </div>
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
+        <FormField
+          control={form.control}
+          name="senhaAtual"
+          render={({ field }) => (
+            <FormItem className="space-y-1.5">
+              <FormLabel className="text-sm font-extrabold">Senha atual</FormLabel>
+              <FormControl>
+                <PasswordInput {...field} autoComplete="current-password" maxLength={100} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="senha"
+          render={({ field }) => (
+            <FormItem className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <FormLabel className="text-sm font-extrabold">Senha nova</FormLabel>
+                <span className="text-xs font-semibold text-muted-foreground">Mínimo 6, com letra e número</span>
+              </div>
+              <FormControl>
+                <PasswordInput {...field} autoComplete="new-password" maxLength={100} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button type="submit" disabled={salvando || !form.formState.isValid} className={primaryButtonClass}>
+          {salvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+          {salvando ? "Salvando..." : "Trocar senha"}
+        </Button>
+      </form>
+    </Form>
   );
 };
 

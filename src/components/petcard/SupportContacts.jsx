@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { ChevronDown, Loader2, Phone, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
+import FormPopup from "@/components/form/FormPopup";
+import { InfoTip, PopupField, inputClass, primaryButtonClass } from "@/components/form/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { petsService } from "@/services/api";
 import { formatPhone, onlyDigits } from "@/lib/phone";
 
-const EMPTY = { nome: "", funcao: "", telefone: "" };
+const EMPTY = { nome: "", telefone: "" };
 
 // Contatos que só o tutor vê. Não entram no QR Code.
 const SupportContacts = ({ pet, onChange }) => {
@@ -30,7 +31,7 @@ const SupportContacts = ({ pet, onChange }) => {
     try {
       const created = await petsService.addCareContact(pet.id, {
         nome: form.nome.trim(),
-        funcao: form.funcao.trim() || "Contato de apoio",
+        funcao: "Contato de apoio",
         categoria: "care",
         telefone: form.telefone.trim(),
       });
@@ -122,42 +123,49 @@ const SupportContacts = ({ pet, onChange }) => {
             </ul>
           )}
 
-          {adding ? (
-            <form onSubmit={save} className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="apoio-nome">Nome</Label>
-                <Input id="apoio-nome" value={form.nome} onChange={set("nome")} maxLength={150} className="mt-1 h-11" />
-              </div>
-              <div>
-                <Label htmlFor="apoio-funcao">Quem é (opcional)</Label>
-                <Input id="apoio-funcao" value={form.funcao} onChange={set("funcao")} maxLength={100} className="mt-1 h-11" />
-              </div>
-              <div>
-                <Label htmlFor="apoio-telefone">Telefone</Label>
-                <Input
-                  id="apoio-telefone"
-                  type="tel"
-                  inputMode="tel"
-                  value={form.telefone}
-                  onChange={(e) => setForm((prev) => ({ ...prev, telefone: formatPhone(e.target.value) }))}
-                  className="mt-1 h-11"
-                />
-              </div>
-              <div className="flex gap-2 sm:col-span-3">
-                <Button type="submit" disabled={busy} className="h-11 rounded-full px-6 gradient-primary text-primary-foreground">
-                  {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />} Salvar
-                </Button>
-                <Button type="button" variant="ghost" className="h-11 rounded-full" onClick={() => setAdding(false)}>
-                  Cancelar
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <Button type="button" variant="outline" className="h-11 rounded-full" onClick={() => setAdding(true)}>
-              <Plus className="mr-1.5 h-4 w-4 text-primary" aria-hidden="true" /> Adicionar contato
-            </Button>
-          )}
+          <Button type="button" variant="outline" aria-haspopup="dialog" className="h-11 rounded-full" onClick={() => setAdding(true)}>
+            <Plus className="mr-1.5 h-4 w-4 text-primary" aria-hidden="true" /> Adicionar contato
+          </Button>
         </div>
+      )}
+
+      {adding && (
+        <FormPopup
+          onClose={() => setAdding(false)}
+          title="Contato de apoio"
+          subtitle={`Quem mais pode buscar ${pet.sexo === "Fêmea" ? "a" : "o"} ${pet.nome}?`}
+        >
+          <form onSubmit={save} className="space-y-4">
+            <PopupField id="apoio-nome" label="Nome">
+              <Input
+                id="apoio-nome"
+                className={inputClass}
+                placeholder="Ex.: Vizinha Ana"
+                value={form.nome}
+                onChange={set("nome")}
+                maxLength={150}
+              />
+            </PopupField>
+            <PopupField
+              id="apoio-telefone"
+              label="Telefone"
+              info={<InfoTip label="telefone">Só você vê este contato. Ele não aparece no QR Code.</InfoTip>}
+            >
+              <Input
+                id="apoio-telefone"
+                className={inputClass}
+                type="tel"
+                inputMode="tel"
+                placeholder="(62) 90000-0000"
+                value={form.telefone}
+                onChange={(e) => setForm((prev) => ({ ...prev, telefone: formatPhone(e.target.value) }))}
+              />
+            </PopupField>
+            <Button type="submit" disabled={busy} className={primaryButtonClass}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />} Adicionar
+            </Button>
+          </form>
+        </FormPopup>
       )}
     </section>
   );
