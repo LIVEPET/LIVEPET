@@ -243,9 +243,11 @@ async function apiFetch(endpoint, options = {}) {
 export const authService = {
   /**
    * Cadastra um novo tutor no banco Neon
-   * @param {{ nome: string, email: string, senha: string, telefone?: string }} data
+   * O aceite dos Termos só vai quando há versão final (ver content/legal).
+   * @param {{ nome: string, email: string, senha: string, telefone?: string,
+   *   aceita_termos?: boolean, versao_termos?: string }} data
    */
-  async register({ nome, email, senha, telefone = null }) {
+  async register({ nome, email, senha, telefone = null, aceita_termos, versao_termos }) {
     const user = await apiFetch("/api/v1/auth/register", {
       method: "POST",
       body: {
@@ -253,6 +255,7 @@ export const authService = {
         email: email.trim().toLowerCase(),
         senha,
         telefone: telefone ? telefone.trim() : null,
+        ...(versao_termos && { aceita_termos, versao_termos }),
       },
     });
 

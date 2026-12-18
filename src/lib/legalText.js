@@ -1,0 +1,82 @@
+// Texto das páginas legais: preenche os dados do responsável e transforma o
+// texto em blocos simples (títulos, parágrafos, listas e tabelas).
+
+const ABRE = "⟦";
+const FECHA = "⟧";
+const CAMPO = /\{([A-Z_]+)\}/g;
+
+/** Troca `{CAMPO}` pelo dado. O que falta vira uma marca visível de pendência. */
+export function preencher(texto, dados = {}, descricoes = {}) {
+  return String(texto).replace(CAMPO, (_, campo) => {
+    const valor = String(dados[campo] ?? "").trim();
+    return valor || `${ABRE}PREENCHER: ${descricoes[campo] || campo}${FECHA}`;
+  });
+}
+
+/** Lista as pendências que ainda aparecem no texto. */
+export function pendencias(texto) {
+  return [...new Set(String(texto).match(/⟦[^⟧]*⟧/g) || [])];
+}
+
+/** Campos `{...}` usados no texto. */
+export function camposUsados(texto) {
+  return [...new Set([...String(texto).matchAll(CAMPO)].map((m) => m[1]))];
+}
+
+/** Quebra uma linha em pedaços: texto, negrito, código e pendência. */
+export function pedacos(linha) {
+  const partes = [];
+  const padrao = /\*\*([^*]+)\*\*|`([^`]+)`|(⟦[^⟧]*⟧)/g;
+  let ultimo = 0;
+  let achado;
+  while ((achado = padrao.exec(linha))) {
+    if (achado.index > ultimo) partes.push({ tipo: "texto", texto: linha.slice(ultimo, achado.index) });
+    if (achado[1] !== undefined) {
+      partes.push({ tipo: "forte", partes: pedacos(achado[1]) });
+    } else if (achado[2] !== undefined) {
+      partes.push({ tipo: "codigo", texto: achado[2] });
+    } else {
+      partes.push({ tipo: "pendente", texto: achado[3] });
+    }
+    ultimo = padrao.lastIndex;
+  }
+  if (ultimo < linha.length) partes.push({ tipo: "texto", texto: linha.slice(ultimo) });
+  return partes;
+}
+
+const celulas = (linha) =>
+  linha.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+/** Transforma o texto em blocos para a tela desenhar. */
+export function blocos(texto) {
+  const linhas = String(texto).split(/\r?\n/);
+  const saida = [];
+  let i = 0;
+  const junta = (teste, limpa) => {
+    const itens = [];
+    while (i < linhas.length && teste(linhas[i])) itens.push(limpa(linhas[i++]));
+    return itens;
+  };
+  while (i < linhas.length) {
+    const linha = linhas[i];
+    const titulo = linha.match(/^(#{1,3})\s+(.*)$/);
+    if (!linha.trim()) {
+      i += 1;
+    } else if (titulo) {
+      saida.push({ tipo: "titulo", nivel: titulo[1].length, texto: titulo[2].trim() });
+      i += 1;
+    } else if (/^- /.test(linha)) {
+      saida.push({ tipo: "lista", itens: junta((l) => /^- /.test(l), (l) => l.slice(2).trim()) });
+    } else if (/^\|/.test(linha)) {
+      const tabela = junta((l) => /^\|/.test(l), celulas);
+      const corpo = tabela.filter((cols) => !cols.every((c) => /^:?-+:?$/.test(c)));
+      saida.push({ tipo: "tabela", cabecalho: corpo[0] || [], linhas: corpo.slice(1) });
+    } else {
+      saida.push({
+        tipo: "paragrafo",
+        linhas: junta((l) => l.trim() && !/^(#{1,3}\s|- |\|)/.test(l), (l) => l.trim()),
+      });
+    }
+  }
+  return saida;
+}
