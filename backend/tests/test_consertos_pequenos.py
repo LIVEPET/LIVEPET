@@ -1,3 +1,5 @@
+import pytest
+
 from tests.test_lineages import (  # noqa: F401  (fixtures reaproveitadas)
     client, db_session, pet_filhote, pet_pai, setup_db, tutor_a, tutor_b,
 )
@@ -61,6 +63,7 @@ def test_code_search_needs_the_full_code(client, db_session, tutor_b, pet_pai):
     assert client.get(url + "abcdef0", headers=auth(tutor_b)).status_code == 404
 
 
+@pytest.mark.usefixtures("vitrine_ligada")
 def test_dog_filter_matches_both_names(client, db_session, tutor_a):
     for especie in ("Cão", "Cachorro", "Gato"):
         db_session.add(MarketplaceListing(

@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 dia
 
+    # Vitrine Pet: desligada por padrão. Só com "true" as rotas do marketplace respondem.
+    VITRINE_ATIVA: bool = False
+
     # Origens permitidas para CORS (restritas às origens do frontend)
     BACKEND_CORS_ORIGINS: Union[str, List[str]] = [
         "http://localhost:5173",

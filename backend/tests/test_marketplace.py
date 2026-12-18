@@ -11,6 +11,8 @@ from app.main import app
 from app.models.user import User
 from app.models.marketplace_listing import MarketplaceListing
 
+pytestmark = pytest.mark.usefixtures("vitrine_ligada")
+
 engine = create_engine(
     "sqlite:///:memory:",
     connect_args={"check_same_thread": False},
