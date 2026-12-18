@@ -95,10 +95,10 @@ def _ligado(atendimento_id):
         return db.get(ClinicAppointment, atendimento_id).pet_id
 
 
-def test_caso_normal_liga_o_indicado_e_os_de_mesmo_nome(client):
+def test_caso_normal_liga_os_de_mesmo_nome(client):
     tutor, clinica = _tutor(client, *ANA), _clinica(client)
     pet = _pet(client, tutor, "Thor")
-    indicado = _atendimento(client, clinica, "Thorzinho", *ANA)
+    indicado = _atendimento(client, clinica, "Thor", *ANA)
     mesmo_nome = _atendimento(client, clinica, " THOR ", "ana  exemplo", "+55 62 99999-0001")
     outro_pet = _atendimento(client, clinica, "Mel", *ANA)
 
@@ -123,7 +123,41 @@ def test_nome_do_pet_e_comparado_por_inteiro(client, nome):
     assert _ligado(de_outro) is None
 
 
-def test_dois_pets_de_mesmo_nome_ficam_cada_um_com_o_seu(client):
+@pytest.mark.parametrize("nome_na_ficha", ["Mia", "Thorzinho"])
+def test_atendimento_indicado_precisa_ter_o_nome_do_pet(client, nome_na_ficha):
+    tutor, clinica = _tutor(client, *ANA), _clinica(client)
+    thor = _pet(client, tutor, "Thor")
+    mia = _pet(client, tutor, "Mia")
+    indicado = _atendimento(client, clinica, nome_na_ficha, *ANA)
+    do_thor = _atendimento(client, clinica, "Thor", *ANA)
+
+    assert _responder(client, tutor, _pedir(client, clinica, thor, indicado)).status_code == 200
+    assert (_ligado(indicado), _ligado(do_thor)) == (None, thor)
+
+    if nome_na_ficha == "Mia":  # o pedido certo ainda liga
+        assert _responder(client, tutor, _pedir(client, clinica, mia, indicado)).status_code == 200
+        assert _ligado(indicado) == mia
+
+
+@pytest.mark.parametrize("segundo_nome", ["Luna", " LUNA "])
+def test_tutor_com_dois_pets_de_mesmo_nome_nao_liga_sozinho(client, segundo_nome):
+    tutor, clinica = _tutor(client, *ANA), _clinica(client)
+    luna, outra = _pet(client, tutor, "Luna"), _pet(client, tutor, segundo_nome)
+    thor = _pet(client, tutor, "Thor")
+    primeiro = _atendimento(client, clinica, "Luna", *ANA)
+    segundo = _atendimento(client, clinica, "Luna", *ANA)
+    do_thor = _atendimento(client, clinica, "Thor", *ANA)
+
+    for pet, local in ((luna, primeiro), (outra, segundo), (outra, None)):
+        assert _responder(client, tutor, _pedir(client, clinica, pet, local)).status_code == 200
+    assert (_ligado(primeiro), _ligado(segundo)) == (None, None)
+
+    # Os outros pets do mesmo tutor seguem a regra normal.
+    assert _responder(client, tutor, _pedir(client, clinica, thor)).status_code == 200
+    assert _ligado(do_thor) == thor
+
+
+def test_pets_de_mesmo_nome_de_tutores_diferentes_ficam_cada_um_com_o_seu(client):
     ana, bia, clinica = _tutor(client, *ANA), _tutor(client, *BIA), _clinica(client)
     thor_ana, thor_bia = _pet(client, ana, "Thor"), _pet(client, bia, "Thor")
     da_ana = _atendimento(client, clinica, "Thor", *ANA)
@@ -167,12 +201,16 @@ def test_tutor_sem_telefone_nao_liga_atendimento_sozinho(client):
 
 def test_atendimento_ja_ligado_nao_troca_de_pet(client):
     tutor, clinica = _tutor(client, *ANA), _clinica(client)
-    primeiro, segundo = _pet(client, tutor, "Thor"), _pet(client, tutor, "Thor")
+    mel, thor = _pet(client, tutor, "Mel"), _pet(client, tutor, "Thor")
     atendimento = _atendimento(client, clinica, "Thor", *ANA)
 
-    assert _responder(client, tutor, _pedir(client, clinica, primeiro)).status_code == 200
-    assert _responder(client, tutor, _pedir(client, clinica, segundo, atendimento)).status_code == 200
-    assert _ligado(atendimento) == primeiro
+    # A clínica, já autorizada, ligou este atendimento à Mel.
+    assert _responder(client, tutor, _pedir(client, clinica, mel)).status_code == 200
+    r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"pet_id": mel})
+    assert r.status_code == 200
+
+    assert _responder(client, tutor, _pedir(client, clinica, thor, atendimento)).status_code == 200
+    assert _ligado(atendimento) == mel
 
 
 def test_atendimento_de_outra_clinica_fica_como_esta(client):

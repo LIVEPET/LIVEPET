@@ -44,8 +44,9 @@ def _atendimentos_do_pedido(
     db: Session, link_req: ClinicPetLinkRequest, pet: Pet, tutor: User
 ) -> List[int]:
     """
-    Atendimentos da clínica, ainda sem pet, que são deste tutor: o indicado no pedido
-    e os que têm o mesmo nome de pet. Nome e telefone do tutor precisam ser iguais.
+    Atendimentos da clínica, ainda sem pet, com o mesmo nome de pet, de tutor e o mesmo
+    telefone. O atendimento indicado no pedido segue a mesma regra: pode ser a ficha de
+    outro pet. Se o tutor tem dois pets com este nome, não dá para saber de qual é: nenhum.
     """
     nome_tutor = _texto_comparavel(tutor.nome)
     telefone_tutor = _telefone_comparavel(tutor.telefone)
@@ -53,6 +54,10 @@ def _atendimentos_do_pedido(
         return []
 
     nome_pet = _texto_comparavel(pet.nome)
+    nomes_dos_pets = [_texto_comparavel(nome) for (nome,) in db.query(Pet.nome).filter(Pet.user_id == tutor.id)]
+    if nomes_dos_pets.count(nome_pet) != 1:
+        return []
+
     candidatos = (
         db.query(
             ClinicAppointment.id,
@@ -71,10 +76,7 @@ def _atendimentos_do_pedido(
         for a in candidatos
         if _texto_comparavel(a.tutor) == nome_tutor
         and _telefone_comparavel(a.phone) == telefone_tutor
-        and (
-            str(a.id) == link_req.local_patient_id
-            or _texto_comparavel(a.pet_name) == nome_pet
-        )
+        and _texto_comparavel(a.pet_name) == nome_pet
     ]
 
 
