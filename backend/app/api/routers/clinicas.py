@@ -547,22 +547,10 @@ def list_clinic_patients(
         if key not in seen:
             seen[key] = len(patients)
 
-            # Verifica se há pet oficial vinculado
+            # Só conta como vinculado o atendimento já ligado ao pet; pedido aprovado não basta.
             official_pet = None
             if a.pet_id:
                 official_pet = db.query(Pet).filter(Pet.id == a.pet_id).first()
-            if not official_pet:
-                approved_link = (
-                    db.query(ClinicPetLinkRequest)
-                    .filter(
-                        ClinicPetLinkRequest.clinic_id == current_clinic.id,
-                        ClinicPetLinkRequest.local_patient_id == str(a.id),
-                        ClinicPetLinkRequest.status == "aprovado",
-                    )
-                    .first()
-                )
-                if approved_link:
-                    official_pet = approved_link.pet
 
             pet_photo = official_pet.foto_url if official_pet else None
             pet_weight = f"{official_pet.peso} kg" if (official_pet and official_pet.peso) else (f"{a.peso} kg" if a.peso else "—")

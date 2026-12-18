@@ -254,3 +254,53 @@ def test_numero_de_paciente_invalido_nao_quebra(client, local):
     tutor, clinica = _tutor(client, *ANA), _clinica(client)
     pet = _pet(client, tutor, "Thor")
     assert _responder(client, tutor, _pedir(client, clinica, pet, local)).status_code == 200
+
+
+# --- Lista de pacientes da clínica: "conectado" só quando o atendimento está ligado ---
+
+
+def _paciente(client, clinica, atendimento_id):
+    lista = client.get("/api/clinicas/pacientes", headers=clinica).json()
+    return next(p for p in lista if p["id"] == str(atendimento_id))
+
+
+def test_lista_mostra_conectado_so_com_atendimento_ligado(client):
+    tutor, clinica = _tutor(client, *ANA), _clinica(client)
+    pet = _pet(client, tutor, "Thor")
+    atendimento = _atendimento(client, clinica, "thor", *ANA)
+    pedido = _pedir(client, clinica, pet, atendimento)
+    assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None  # pedido ainda sem resposta
+
+    assert _responder(client, tutor, pedido).status_code == 200
+    ficha = _paciente(client, clinica, atendimento)
+    assert (ficha["linked_pet_id"], ficha["name"], ficha["tutor"]) == (pet, "Thor", ANA[0])
+
+
+@pytest.mark.parametrize(
+    "conta,na_ficha",
+    [((ANA[0], None), ANA), (ANA, ("Ana", ANA[1])), (BIA, ANA)],
+    ids=["conta sem telefone", "nome diferente", "outra pessoa aprova"],
+)
+def test_lista_mantem_os_dados_da_clinica_quando_nao_ligou(client, conta, na_ficha):
+    tutor, clinica = _tutor(client, *conta), _clinica(client)
+    pet = _pet(client, tutor, "Thor")
+    atendimento = _atendimento(client, clinica, "Thor", *na_ficha)
+
+    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+
+    ficha = _paciente(client, clinica, atendimento)
+    assert ficha["linked_pet_id"] is None
+    assert (ficha["name"], ficha["tutor"], ficha["phone"]) == ("Thor", *na_ficha)
+
+
+def test_pedido_novo_liga_depois_de_corrigir_a_ficha(client):
+    tutor, clinica = _tutor(client, *ANA), _clinica(client)
+    pet = _pet(client, tutor, "Thor")
+    atendimento = _atendimento(client, clinica, "Thor", "Ana", ANA[1])
+    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None
+
+    r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"tutor": ANA[0]})
+    assert r.status_code == 200
+    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    assert _paciente(client, clinica, atendimento)["linked_pet_id"] == pet
