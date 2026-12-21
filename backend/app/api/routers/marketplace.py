@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_, desc
 
 from app.api.deps import get_current_user, oauth2_scheme
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.marketplace_listing import MarketplaceListing
@@ -16,7 +17,22 @@ from app.schemas.marketplace_listing import (
     MarketplaceConfirmAction,
 )
 
-router = APIRouter(prefix="/marketplace", tags=["Marketplace Filhotes"])
+
+def exigir_vitrine_ativa():
+    """Com a Vitrine Pet desligada, nenhuma rota lê ou grava anúncios."""
+    if not settings.VITRINE_ATIVA:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="A Vitrine Pet está indisponível no momento.",
+        )
+
+
+# A trava fica no roteador: vale para todas as rotas, inclusive as que forem criadas depois
+router = APIRouter(
+    prefix="/marketplace",
+    tags=["Marketplace Filhotes"],
+    dependencies=[Depends(exigir_vitrine_ativa)],
+)
 
 DOG_NAMES = ("Cão", "Cachorro")
 
@@ -54,7 +70,11 @@ def process_listing_lifecycle(db: Session):
     Executa verificação das regras de ciclo de vida do marketplace:
     1. Anúncios ativos com >= 30 dias mudam para 'pending_confirmation' e marcam confirmacao_enviada_em.
     2. Anúncios em 'pending_confirmation' que não foram respondidos em 24h são deletados do banco.
+    Com a vitrine desligada nada é alterado nem apagado.
     """
+    if not settings.VITRINE_ATIVA:
+        return
+
     now = datetime.now(timezone.utc)
     modified = False
 
