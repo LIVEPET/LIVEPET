@@ -90,6 +90,14 @@ def _approved_link(db, clinic_id, pet_id):
     ).first() is not None
 
 
+def _linked_pet(db, clinic_id, pet_id):
+    """Para leitura: pet inexistente e pet sem vínculo respondem igual."""
+    pet = db.get(Pet, pet_id)
+    if not pet or not _approved_link(db, clinic_id, pet_id):
+        raise HTTPException(status_code=404, detail="Pet não encontrado.")
+    return pet
+
+
 
 @router.post(
     "/register",
@@ -554,7 +562,7 @@ def delete_clinic_appointment(
     response_description="Lista de pacientes com histórico e dados cadastrais",
 )
 def list_clinic_patients(
-    cadastrados: bool = Query(False, description="Consultar catálogo de pets oficiais, inclusive sem atendimento"),
+    cadastrados: bool = Query(False, description="Pets oficiais com vínculo aprovado, inclusive sem atendimento"),
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
@@ -563,7 +571,9 @@ def list_clinic_patients(
     sincronizando dados e fotos de pets oficiais quando vinculados.
     """
     if cadastrados:
-        return [RegisteredPatientResponse.model_validate(pet) for pet in db.query(Pet).order_by(Pet.nome, Pet.id).all()]
+        aprovados = db.query(ClinicPetLinkRequest.pet_id).filter_by(clinic_id=current_clinic.id, status="aprovado")
+        pets = db.query(Pet).filter(Pet.id.in_(aprovados)).order_by(Pet.nome, Pet.id).all()
+        return [RegisteredPatientResponse.model_validate(pet) for pet in pets]
     appointments = (
         db.query(ClinicAppointment)
         .filter(ClinicAppointment.clinic_id == current_clinic.id)
@@ -635,9 +645,9 @@ def get_registered_patient(
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
-    pet = _registered_pet(db, pet_id)
+    pet = _linked_pet(db, current_clinic.id, pet_id)
     result = RegisteredPatientResponse.model_validate(pet).model_dump()
-    result["medical_records"] = pet.medical_records if _approved_link(db, current_clinic.id, pet_id) else []
+    result["medical_records"] = pet.medical_records
     return result
 
 
@@ -647,7 +657,7 @@ def get_patient_appointments(
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
-    _registered_pet(db, pet_id)
+    _linked_pet(db, current_clinic.id, pet_id)
     return db.query(ClinicAppointment).filter_by(
         pet_id=pet_id, clinic_id=current_clinic.id
     ).order_by(ClinicAppointment.date.desc(), ClinicAppointment.time.desc(), ClinicAppointment.id.desc()).all()

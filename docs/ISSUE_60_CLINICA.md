@@ -10,9 +10,9 @@ Todas as rotas abaixo exigem Bearer JWT com `role=clinic`. Os prefixos
 | Método e caminho relativo | Comportamento |
 | --- | --- |
 | `GET /pacientes` | Lista local compatível com o frontend, com todos os atendimentos no histórico |
-| `GET /pacientes?cadastrados=true` | Catálogo dos pets oficiais, inclusive sem atendimento; `id` é o ID de `pets` |
-| `GET /pacientes/{pet_id}` | Dados do pet; prontuário do tutor somente após aprovação do vínculo |
-| `GET /pacientes/{pet_id}/atendimentos` | Histórico completo daquele pet na clínica autenticada, mais recente primeiro |
+| `GET /pacientes?cadastrados=true` | Só os pets com vínculo aprovado por esta clínica, inclusive sem atendimento; `id` é o ID de `pets` |
+| `GET /pacientes/{pet_id}` | Dados do pet e prontuário; exige vínculo aprovado |
+| `GET /pacientes/{pet_id}/atendimentos` | Histórico daquele pet na clínica autenticada, mais recente primeiro; exige vínculo aprovado |
 | `POST /pacientes/{pet_id}/atendimentos` | Cria atendimento vinculado; exige aprovação do tutor |
 | `GET /agendamentos` | Agenda da clínica; filtros opcionais `data=AAAA-MM-DD` e `status` |
 | `POST /agendamentos` | Cadastra agendamento, com `pet_id` opcional |
@@ -23,7 +23,9 @@ Todas as rotas abaixo exigem Bearer JWT com `role=clinic`. Os prefixos
 As rotas `/atendimentos` continuam disponíveis e aceitam as mesmas operações.
 Os IDs da lista local `/pacientes` continuam sendo IDs de atendimentos, usados
 pelos antigos PUT/DELETE de pacientes; não devem ser confundidos com `pet_id`.
-O catálogo não expõe token público, senha, e-mail nem prontuário do tutor.
+Essa lista não expõe token público, senha, e-mail nem prontuário do tutor. Nas duas
+consultas por `pet_id`, pet inexistente e pet sem vínculo aprovado respondem com o
+mesmo `404`.
 Sem vínculo aprovado, o detalhe retorna `medical_records: []`.
 O fluxo existente `POST /solicitar-vinculo` e a aprovação pelo tutor permanecem.
 
