@@ -343,6 +343,17 @@ describe("Pacientes: pedido de vínculo só pelo código do QR", () => {
     await waitFor(() => expect(screen.queryByLabelText("Código do QR do pet")).not.toBeInTheDocument());
   });
 
+  it("link de outro lugar com ?token= não é enviado e a tela explica que é preciso o código", async () => {
+    const campo = await abrirPedido();
+
+    fireEvent.change(campo, { target: { value: "https://outro-servico.exemplo/entrar?token=segredo-de-outro-lugar" } });
+    await enviar();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(CODIGO_DO_PET.numero);
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+    expect(clinicService.requestPetLink).not.toHaveBeenCalled();
+  });
+
   it("resposta sem nenhum dado do pet também não quebra a tela", async () => {
     clinicService.requestPetLink.mockResolvedValue({ id: 2, status: "pendente", pet_id: null, pet_photo: null, tutor_name: null });
     const campo = await abrirPedido();

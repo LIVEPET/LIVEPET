@@ -26,6 +26,38 @@ describe("lerCodigoDoPet", () => {
     expect(lerCodigoDoPet("#42")).toEqual({ erro: CODIGO_DO_PET.numero });
   });
 
+  it("aceita o link do cartão sem o começo, com barra no fim e com letras maiúsculas", () => {
+    expect(lerCodigoDoPet(`livepet.exemplo/cartao?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
+    expect(lerCodigoDoPet(`www.livepet.exemplo/cartao/?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
+    expect(lerCodigoDoPet(CODIGO.toUpperCase())).toEqual({ codigo: CODIGO });
+    expect(lerCodigoDoPet(`https://livepet.exemplo/cartao?token=${CODIGO.toUpperCase()}`)).toEqual({ codigo: CODIGO });
+  });
+
+  it("link de outro lugar com ?token= não vira código: nada segue para o servidor", () => {
+    const deFora = [
+      `https://outro-servico.exemplo/entrar?token=${CODIGO}`,
+      "https://outro-servico.exemplo/redefinir?token=segredo-de-outro-lugar",
+      `https://livepet.exemplo/pets?token=${CODIGO}`,
+      `https://livepet.exemplo/cartao/extra?token=${CODIGO}`,
+      `https://livepet.exemplo/meucartao?token=${CODIGO}`,
+      `?token=${CODIGO}`,
+    ];
+    deFora.forEach((link) => expect(lerCodigoDoPet(link)).toEqual({ erro: CODIGO_DO_PET.numero }));
+  });
+
+  it("código fora do formato não segue, sozinho ou no link do cartão", () => {
+    const foraDoFormato = [
+      CODIGO.slice(0, 31),
+      `${CODIGO}0`,
+      `${CODIGO.slice(0, 31)}g`,
+      "segredo-de-outro-lugar",
+      `https://livepet.exemplo/cartao?token=${CODIGO.slice(0, 31)}`,
+      "https://livepet.exemplo/cartao?token=segredo-de-outro-lugar",
+      `https://livepet.exemplo/cartao?token=${CODIGO}%20x`,
+    ];
+    foraDoFormato.forEach((valor) => expect(lerCodigoDoPet(valor)).toEqual({ erro: CODIGO_DO_PET.numero }));
+  });
+
   it("vazio, link sem código e texto com espaços têm aviso próprio", () => {
     expect(lerCodigoDoPet("")).toEqual({ erro: CODIGO_DO_PET.vazio });
     expect(lerCodigoDoPet(undefined)).toEqual({ erro: CODIGO_DO_PET.vazio });

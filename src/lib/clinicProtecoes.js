@@ -56,30 +56,32 @@ export const CODIGO_DO_PET = {
     "Ainda não dá para pedir o vínculo deste pet. Depois de uma recusa ou de um vínculo desfeito, a espera é de 7 dias.",
 };
 
+// O código do QR tem sempre 32 caracteres, de 0 a 9 e de a a f.
+const FORMATO_DO_CODIGO = /^[0-9a-f]{32}$/i;
+
 /**
  * Lê o que a clínica digitou ou colou e devolve { codigo } ou { erro }.
- * Aceita o código sozinho ou o link do cartão do pet (/cartao?token=...).
+ * Aceita só o código sozinho ou o link do cartão do pet (/cartao?token=...) com o código nesse formato.
+ * Qualquer outra coisa, como o link de outro site, fica na tela: nada é enviado.
  */
 export const lerCodigoDoPet = (entrada) => {
   const texto = String(entrada ?? "").trim();
   if (!texto) return { erro: CODIGO_DO_PET.vazio };
-
-  const noLink = texto.match(/[?&]token=([^&#\s]*)/i);
-  if (noLink) {
-    let codigo = noLink[1];
-    try {
-      codigo = decodeURIComponent(codigo);
-    } catch {
-      /* fica como veio */
-    }
-    codigo = codigo.trim();
-    return codigo ? { codigo } : { erro: CODIGO_DO_PET.linkSemCodigo };
-  }
-  if (/^(https?:\/\/|www\.)/i.test(texto) || texto.includes("/")) return { erro: CODIGO_DO_PET.linkSemCodigo };
-  // O código do QR é longo; um número curto é o número do pet, que não vale mais.
-  if (/^#?\d{1,12}$/.test(texto)) return { erro: CODIGO_DO_PET.numero };
+  if (FORMATO_DO_CODIGO.test(texto)) return { codigo: texto.toLowerCase() };
   if (/\s/.test(texto)) return { erro: CODIGO_DO_PET.formato };
-  return { codigo: texto };
+
+  const pareceLink = /^(https?:\/\/|www\.)/i.test(texto) || /[/?]/.test(texto);
+  if (!pareceLink) return { erro: CODIGO_DO_PET.numero };
+
+  const semFragmento = texto.split("#")[0];
+  const corte = semFragmento.indexOf("?");
+  const caminho = corte === -1 ? semFragmento : semFragmento.slice(0, corte);
+  const consulta = corte === -1 ? "" : semFragmento.slice(corte + 1);
+  const codigo = (new URLSearchParams(consulta).get("token") || "").trim();
+  if (!codigo) return { erro: CODIGO_DO_PET.linkSemCodigo };
+  // Link de outro lugar, ou código fora do formato: não é o link do Cartão Animal.
+  if (!/(^|\/)cartao\/?$/i.test(caminho) || !FORMATO_DO_CODIGO.test(codigo)) return { erro: CODIGO_DO_PET.numero };
+  return { codigo: codigo.toLowerCase() };
 };
 
 /** Texto para a clínica quando o servidor recusa o pedido de vínculo. */
