@@ -97,6 +97,7 @@ describe("clinicasComAcesso", () => {
       p(6, 3, 5, "recusado"),
       p(5, 4, 5, "desfeito"),
       p(4, 5, 5, "cancelado"),
+      p(10, 9, 5, "encerrado_clinica"),
       p(3, 6, 8, "aprovado"),
       p(2, 7, null, "aprovado"),
       p(1, 8, "5", "aprovado"),

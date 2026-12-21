@@ -110,7 +110,7 @@ export const DESFAZER_VINCULO = {
 
 /**
  * Clínicas que têm acesso aprovado a um pet, uma linha por clínica.
- * Qualquer outra situação (pendente, recusado, desfeito, cancelado) fica de fora.
+ * Qualquer outra situação (pendente, recusado, desfeito, cancelado, encerrado_clinica) fica de fora.
  */
 export const clinicasComAcesso = (pedidos, petId) => {
   const vistas = new Set();
