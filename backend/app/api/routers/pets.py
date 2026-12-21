@@ -27,6 +27,59 @@ from app.schemas.clinic_link import ClinicPetLinkAction, ClinicPetLinkResponse
 router = APIRouter(tags=["Pets"])
 
 
+def _texto_comparavel(valor: Optional[str]) -> str:
+    """Nome sem diferença de maiúsculas nem de espaços sobrando."""
+    return " ".join((valor or "").split()).casefold()
+
+
+def _telefone_comparavel(valor: Optional[str]) -> str:
+    """Só os dígitos, com DDD e sem o código do Brasil; vazio quando está incompleto."""
+    digitos = "".join(c for c in (valor or "") if c in "0123456789").lstrip("0")
+    if len(digitos) in (12, 13) and digitos.startswith("55"):
+        digitos = digitos[2:]
+    return digitos if len(digitos) in (10, 11) else ""
+
+
+def _atendimentos_do_pedido(
+    db: Session, link_req: ClinicPetLinkRequest, pet: Pet, tutor: User
+) -> List[int]:
+    """
+    Atendimentos da clínica, ainda sem pet, com o mesmo nome de pet, de tutor e o mesmo
+    telefone. O atendimento indicado no pedido segue a mesma regra: pode ser a ficha de
+    outro pet. Se o tutor tem dois pets com este nome, não dá para saber de qual é: nenhum.
+    """
+    nome_tutor = _texto_comparavel(tutor.nome)
+    telefone_tutor = _telefone_comparavel(tutor.telefone)
+    if not nome_tutor or not telefone_tutor:
+        return []
+
+    nome_pet = _texto_comparavel(pet.nome)
+    nomes_dos_pets = [_texto_comparavel(nome) for (nome,) in db.query(Pet.nome).filter(Pet.user_id == tutor.id)]
+    if nomes_dos_pets.count(nome_pet) != 1:
+        return []
+
+    candidatos = (
+        db.query(
+            ClinicAppointment.id,
+            ClinicAppointment.pet_name,
+            ClinicAppointment.tutor,
+            ClinicAppointment.phone,
+        )
+        .filter(
+            ClinicAppointment.clinic_id == link_req.clinic_id,
+            ClinicAppointment.pet_id.is_(None),
+        )
+        .all()
+    )
+    return [
+        a.id
+        for a in candidatos
+        if _texto_comparavel(a.tutor) == nome_tutor
+        and _telefone_comparavel(a.phone) == telefone_tutor
+        and _texto_comparavel(a.pet_name) == nome_pet
+    ]
+
+
 
 @router.get(
     "/pets/especies",
@@ -223,6 +276,7 @@ def respond_clinic_link_request(
 ):
     """
     Tutor aprova ou recusa o vínculo do seu pet com a clínica solicitante.
+    Cada pedido aceita uma única resposta; depois dela, a clínica precisa enviar outro.
     """
     link_req = db.query(ClinicPetLinkRequest).filter(ClinicPetLinkRequest.id == request_id).first()
     if not link_req:
@@ -239,22 +293,29 @@ def respond_clinic_link_request(
         )
 
     novo_status = "aprovado" if action.acao == "aprovar" else "recusado"
-    link_req.status = novo_status
+    # A condição vai junto na gravação para que duas respostas ao mesmo tempo não valham.
+    respondido = (
+        db.query(ClinicPetLinkRequest)
+        .filter(
+            ClinicPetLinkRequest.id == link_req.id,
+            ClinicPetLinkRequest.status == "pendente",
+        )
+        .update({ClinicPetLinkRequest.status: novo_status}, synchronize_session=False)
+    )
+    if not respondido:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este pedido já foi respondido. Atualize a página para ver a situação dele.",
+        )
 
     if novo_status == "aprovado":
-        appointments = (
-            db.query(ClinicAppointment)
-            .filter(
-                ClinicAppointment.clinic_id == link_req.clinic_id,
-                (
-                    (ClinicAppointment.pet_name.ilike(pet.nome))
-                    | (ClinicAppointment.id == (int(link_req.local_patient_id) if link_req.local_patient_id and link_req.local_patient_id.isdigit() else -1))
-                ),
-            )
-            .all()
-        )
-        for app in appointments:
-            app.pet_id = pet.id
+        atendimentos = _atendimentos_do_pedido(db, link_req, pet, current_user)
+        if atendimentos:
+            db.query(ClinicAppointment).filter(
+                ClinicAppointment.id.in_(atendimentos),
+                ClinicAppointment.pet_id.is_(None),
+            ).update({ClinicAppointment.pet_id: pet.id}, synchronize_session=False)
 
     db.commit()
     db.refresh(link_req)

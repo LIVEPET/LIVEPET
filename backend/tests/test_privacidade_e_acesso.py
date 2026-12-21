@@ -118,6 +118,7 @@ def test_descoberta_mostra_so_nome_especie_raca_foto_e_cidade(client):
     assert lista[0]["tutor_cidade"] == "Recife, PE"
 
 
+@pytest.mark.usefixtures("vitrine_ligada")
 @pytest.mark.parametrize("extra", [{"tipo": "venda"}, {"preco": 1500}, {"tipo": "adocao", "preco": 10}])
 def test_vitrine_recusa_venda(client, extra):
     headers = cadastrar(client, "dono@example.com")
@@ -129,6 +130,7 @@ def test_vitrine_recusa_venda(client, extra):
     assert resposta.status_code == 400
 
 
+@pytest.mark.usefixtures("vitrine_ligada")
 def test_venda_ja_gravada_fica_oculta_e_nao_e_apagada(client, db_session):
     headers = cadastrar(client, "dono@example.com")
     antigo = datetime.now(timezone.utc) - timedelta(days=90)
