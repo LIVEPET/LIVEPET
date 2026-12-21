@@ -17,7 +17,7 @@ import { authService } from "@/services/api";
 import { VITRINE_ATIVA } from "@/lib/navigation";
 import {
   Login, Pets, PetRegister, PedigreeRoute, Tasks, NewTask, Partnerships, MatchPet,
-  PuppiesMarketplace, PetHealth, PetCard, Profile, EditProfile, NotFound,
+  PuppiesMarketplace, PetHealth, PetCard, Profile, EditProfile, NotFound, Termos, Privacidade,
   ClinicRoot, ClinicLogin, ClinicAguardando, ClinicLayout, ClinicDashboard, ClinicPatients, ClinicProfile,
   ClinicSchedule, ClinicNewAppointment, ClinicEditAppointment, ClinicConsultation,
   ClinicDocumentsPage, ClinicPrescriptionPage, ClinicReceiptPage, ClinicInpatient,
@@ -74,6 +74,8 @@ const App = () => {
             <Route path="/vitrine-pet" element={VITRINE_ATIVA ? <PuppiesMarketplace /> : <Navigate to="/" replace />} />
             <Route path="/filhotes" element={<Navigate to="/vitrine-pet" replace />} />
             <Route path="/cartao" element={<PetCard />} />
+            <Route path="/termos" element={<Termos />} />
+            <Route path="/privacidade" element={<Privacidade />} />
             <Route path="/pedigree" element={<PedigreeRoute />} />
 
             <Route element={<ProtectedRoute />}>
