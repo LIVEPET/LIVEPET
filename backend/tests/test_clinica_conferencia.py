@@ -1,0 +1,562 @@
+"""Conferência do cadastro da clínica. Só dados falsos; nenhuma chamada para fora.
+
+Roda em SQLite ou, com CLINIC_TEST_DATABASE_URL, num esquema descartável de PostgreSQL.
+"""
+import json
+import logging
+import os
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import uuid4
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateSchema, DropSchema
+
+from app.api.routers import clinicas
+from app.clinica import consulta, mensagens, servico
+from app.clinica.config import ConferenciaSettings, config, ligada
+from app.core.database import Base, get_db
+from app.core.security import create_access_token
+from app.main import app
+from app.models.clinic import Clinic
+from app.models.clinica_conferencia import ClinicaConferencia
+from app.models.user import User
+
+CADASTRO = dict(
+    nome="Clínica Teste", email="nova@example.com", senha="senha123",
+    sem_cnpj=False, cnpj="12.ABC.345/01DE-35", cidade="Goiânia", uf="GO",
+    responsavel_nome="Ana Teste", crmv="CRMV-GO 12345", telefone="(62) 90000-0000",
+)
+# O que a tela de hoje envia: nenhum campo novo.
+TELA_ANTIGA = dict(nome="Clínica Antiga", email="velha@example.com", senha="senha123", crmv="SP-1")
+ABERTAS = {
+    "register_clinic", "login_clinic", "get_current_clinic_profile", "get_clinic_profile_alias",
+    "get_clinic_species", "list_public_clinics", "get_public_clinic_details",
+    "get_public_clinic_veterinarios", "corrigir_cadastro", "ver_cadastro_para_decidir",
+    "decidir_cadastro_pelo_link",
+}
+SO_DA_CLINICA = {"email", "cnpj", "sem_cnpj", "cidade", "uf", "responsavel_nome", "conferencia"}
+
+
+def _novo_engine():
+    url = os.getenv("CLINIC_TEST_DATABASE_URL", "sqlite://")
+    opcoes = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}} if url == "sqlite://" else {}
+    engine = create_engine(url, **opcoes)
+    esquema = "test_conf_" + uuid4().hex if engine.dialect.name == "postgresql" else None
+    if esquema:
+        with engine.begin() as conexao:
+            conexao.execute(CreateSchema(esquema))
+        engine = engine.execution_options(schema_translate_map={None: esquema})
+    return engine, esquema
+
+
+def _descartar(engine, esquema):
+    Base.metadata.drop_all(engine)
+    if esquema:
+        with engine.begin() as conexao:
+            conexao.execute(DropSchema(esquema))
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def variaveis(monkeypatch):
+    """Conferência ligada, sem consulta e sem e-mail: o padrão de quem não configurou nada."""
+    for nome in ConferenciaSettings.model_fields:
+        monkeypatch.setattr(config, nome, "")
+    servico.reenvio_limiter.requests.clear()
+
+    def proibido(*args, **kwargs):
+        raise AssertionError("chamada para fora durante o teste")
+
+    monkeypatch.setattr(consulta.httpx, "get", proibido)
+
+
+@pytest.fixture
+def banco():
+    engine, esquema = _novo_engine()
+    Base.metadata.create_all(engine)
+
+    def trocar():
+        with Session(engine) as db:
+            yield db
+
+    anteriores = dict(app.dependency_overrides)
+    app.dependency_overrides[get_db] = trocar
+    try:
+        yield engine
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(anteriores)
+        _descartar(engine, esquema)
+
+
+@pytest.fixture
+def client(banco):
+    with_client = TestClient(app)
+    yield with_client
+    with_client.close()
+
+
+class CorreioFalso:
+    def __init__(self):
+        self.enviados = []
+
+    def enviar_email(self, para, assunto, texto, html):
+        self.enviados.append(dict(para=para, assunto=assunto, texto=texto, html=html))
+        return True
+
+
+@pytest.fixture
+def correio(monkeypatch):
+    falso = CorreioFalso()
+    monkeypatch.setattr(mensagens, "correio", lambda: falso)
+    monkeypatch.setattr(config, "CLINICA_EMAIL_DONA", "dona@example.com")
+    monkeypatch.setattr(config, "CLINICA_URL_API", "http://api.test/")
+    monkeypatch.setattr(config, "CLINICA_URL_SITE", "http://site.test")
+    return falso
+
+
+def cadastrar(client, base=CADASTRO, **mudar):
+    return client.post("/api/clinicas/register", json={**base, **mudar})
+
+
+def entrar(client, email=CADASTRO["email"]):
+    resposta = client.post("/api/clinicas/login", json={"email": email, "senha": "senha123"})
+    assert resposta.status_code == 200, resposta.text
+    return {"Authorization": "Bearer " + resposta.json()["access_token"]}
+
+
+def decidir(engine, clinic_id, aprovar=True, motivo="Motivo de teste."):
+    with Session(engine) as db:
+        versao = db.get(ClinicaConferencia, clinic_id).versao
+        assert servico.decidir(db, clinic_id, versao, aprovar, motivo)
+
+
+def registro(engine, clinic_id):
+    with Session(engine) as db:
+        return db.get(ClinicaConferencia, clinic_id)
+
+
+def test_sem_configurar_nada_a_conferencia_fica_ligada(monkeypatch):
+    monkeypatch.delenv("CLINICA_CONFERENCIA_LIGADA", raising=False)
+    assert ConferenciaSettings(_env_file=None).CLINICA_CONFERENCIA_LIGADA == ""
+    assert ligada()
+
+
+def test_cadastro_novo_fica_aguardando_e_ve_o_proprio_cadastro(client):
+    resposta = cadastrar(client)
+    assert resposta.status_code == 201, resposta.text
+    dados = resposta.json()
+    assert dados["conferencia"]["situacao"] == "aguardando"
+    assert dados["conferencia"]["avisa_por_email"] is False
+    assert dados["cnpj"] == "12ABC34501DE35"
+    assert dados["endereco"] == "Goiânia - GO"
+    assert (dados["cidade"], dados["uf"], dados["responsavel_nome"], dados["sem_cnpj"]) == (
+        "Goiânia", "GO", "Ana Teste", False)
+    assert json.loads(dados["equipe"]) == [
+        {"name": "Ana Teste", "role": "Responsável técnico", "crmv": "CRMV-GO 12345"}]
+
+    sessao = entrar(client)
+    for rota in ("/api/clinicas/me", "/api/clinicas/perfil", "/api/v1/clinicas/perfil", "/clinicas/perfil"):
+        resposta = client.get(rota, headers=sessao)
+        assert resposta.status_code == 200, rota
+        assert resposta.json()["conferencia"]["situacao"] == "aguardando"
+
+
+def test_endereco_informado_nao_e_trocado(client):
+    assert cadastrar(client, endereco="Rua Um, 10").json()["endereco"] == "Rua Um, 10"
+
+
+def _rotas_do_painel():
+    for rota in clinicas.router.routes:
+        caminho = re.sub(r"\{[^}]+\}", "1", rota.path)
+        for metodo in rota.methods:
+            yield metodo, caminho, rota.endpoint.__name__
+
+
+def test_toda_rota_do_painel_trava_quem_nao_foi_aprovado(client, banco):
+    """Rota nova em clinicas.py falha aqui se abrir sem a trava."""
+    clinic_id = cadastrar(client).json()["id"]
+    sessao = entrar(client)
+    assert {r.__name__ for r in clinicas._SEM_TRAVA} == ABERTAS
+
+    travadas = [(m, c) for m, c, nome in _rotas_do_painel() if nome not in ABERTAS]
+    assert len(travadas) >= 25
+    for situacao in ("aguardando", "recusada"):
+        if situacao == "recusada":
+            decidir(banco, clinic_id, aprovar=False)
+        for metodo, caminho in travadas:
+            resposta = client.request(metodo, "/api/clinicas" + caminho, headers=sessao)
+            assert resposta.status_code == 403, (situacao, metodo, caminho, resposta.status_code)
+    for metodo, caminho in travadas:
+        assert client.request(metodo, "/api/clinicas" + caminho).status_code == 401, (metodo, caminho)
+    for prefixo in ("/api/v1/clinicas", "/clinicas"):
+        assert client.get(prefixo + "/pacientes", headers=sessao).status_code == 403
+
+    with Session(banco) as db:
+        db.get(ClinicaConferencia, clinic_id).situacao = "aprovada"
+        db.commit()
+    for caminho in ("/pacientes", "/atendimentos", "/veterinarios", "/solicitacoes-vinculo"):
+        assert client.get("/api/clinicas" + caminho, headers=sessao).status_code == 200
+
+
+def test_sessao_de_clinica_so_e_usada_no_arquivo_travado():
+    pasta = Path(clinicas.__file__).resolve().parents[2]
+    usam = {
+        arquivo.relative_to(pasta).as_posix()
+        for arquivo in pasta.rglob("*.py")
+        if "get_current_clinic" in arquivo.read_text(encoding="utf-8")
+    }
+    assert usam == {"api/deps.py", "api/routers/clinicas.py"}
+
+
+def test_tela_antiga_cadastra_mas_tambem_aguarda(client):
+    resposta = cadastrar(client, base=TELA_ANTIGA)
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["conferencia"]["situacao"] == "aguardando"
+    assert resposta.json()["crmv"] == "SP-1"
+
+
+def test_conferencia_desligada_nao_barra_nada(client, banco, monkeypatch):
+    monkeypatch.setattr(config, "CLINICA_CONFERENCIA_LIGADA", "nao")
+    resposta = cadastrar(client, cnpj="1", crmv="qualquer", telefone="2", uf="ZZ", cidade="")
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["conferencia"]["situacao"] == "aprovada"
+    assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 200
+
+
+def test_desligar_depois_nao_aprova_quem_ja_aguardava(client, monkeypatch):
+    cadastrar(client)
+    monkeypatch.setattr(config, "CLINICA_CONFERENCIA_LIGADA", "nao")
+    assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 403
+
+
+@pytest.mark.parametrize("mudar, campo", [
+    (dict(nome="A" * 2, cidade=""), "cidade"),
+    (dict(uf="ZZ"), "uf"),
+    (dict(responsavel_nome=" "), "responsavel_nome"),
+    (dict(cnpj="12.ABC.345/01DE-36"), "cnpj"),
+    (dict(cnpj=None), "cnpj"),
+    (dict(cnpj="00.000.000/0000-00"), "cnpj"),
+    (dict(crmv="12345"), "crmv"),
+    (dict(crmv="CRMV-XX 12345"), "crmv"),
+    (dict(telefone="123"), "telefone"),
+])
+def test_campo_errado_diz_qual_e(client, banco, mudar, campo):
+    resposta = cadastrar(client, **mudar)
+    assert resposta.status_code == 422, resposta.text
+    erros = {e["loc"][-1]: e["msg"] for e in resposta.json()["detail"]}
+    assert set(erros) == {campo}
+    assert erros[campo].startswith("Value error, ")
+    with Session(banco) as db:
+        assert db.query(Clinic).count() == 0
+
+
+@pytest.mark.parametrize("mudar, gravado", [
+    (dict(cnpj="11.222.333/0001-81"), "11222333000181"),
+    (dict(cnpj="12abc34501de35"), "12ABC34501DE35"),
+    (dict(sem_cnpj=True, cnpj=None), None),
+    (dict(sem_cnpj=True, cnpj="lixo"), None),
+])
+def test_cnpj_com_letras_so_numeros_ou_sem_cnpj(client, mudar, gravado):
+    resposta = cadastrar(client, **mudar)
+    assert resposta.status_code == 201, resposta.text
+    assert resposta.json()["cnpj"] == gravado
+
+
+def test_publico_so_mostra_aprovada_e_sem_dados_internos(client, banco):
+    with Session(banco) as db:  # anterior à conferência: sem linha
+        db.add(Clinic(id=50, nome="Clínica de Antes", email="antes@example.com", senha_hash="x", cnpj="1"))
+        db.commit()
+    clinic_id = cadastrar(client).json()["id"]
+
+    def publicas():
+        return {c["id"]: c for c in client.get("/api/clinicas/publicas").json()}
+
+    assert set(publicas()) == {50}
+    assert client.get("/api/clinicas/publicas?q=teste").json() == []
+    assert client.get(f"/api/clinicas/publicas/{clinic_id}").status_code == 404
+    assert client.get(f"/api/clinicas/publicas/{clinic_id}/veterinarios").status_code == 404
+    assert client.get("/api/v1/stats").json()["clinicas"] == 1
+
+    decidir(banco, clinic_id)
+    vet = dict(nome="Vet Teste", crmv="CRMV-GO 1", email="vet@example.com", telefone="62900000000")
+    assert client.post("/api/clinicas/veterinarios", json=vet, headers=entrar(client)).status_code == 201
+
+    assert set(publicas()) == {50, clinic_id}
+    assert client.get("/api/v1/stats").json()["clinicas"] == 2
+    detalhe = client.get(f"/api/clinicas/publicas/{clinic_id}").json()
+    for dados in (detalhe, publicas()[50], publicas()[clinic_id]):
+        assert not SO_DA_CLINICA & set(dados)
+    veterinarios = client.get(f"/api/clinicas/publicas/{clinic_id}/veterinarios").json()
+    assert veterinarios[0]["nome"] == "Vet Teste" and "email" not in veterinarios[0]
+
+
+def test_corrigir_e_reenviar(client, banco):
+    clinic_id = cadastrar(client).json()["id"]
+    sessao = entrar(client)
+    decidir(banco, clinic_id, aprovar=False, motivo="CRMV não encontrado.")
+    conferencia = client.get("/api/clinicas/perfil", headers=sessao).json()["conferencia"]
+    assert (conferencia["situacao"], conferencia["motivo"]) == ("recusada", "CRMV não encontrado.")
+
+    campos = {k: v for k, v in CADASTRO.items() if k not in ("email", "senha")}
+    corrigido = {**campos, "crmv": "CRMV-SP 999", "cidade": "Santos", "uf": "SP"}
+    resposta = client.put("/api/clinicas/cadastro", json=corrigido, headers=sessao)
+    assert resposta.status_code == 200, resposta.text
+    dados = resposta.json()
+    assert dados["conferencia"]["situacao"] == "aguardando" and dados["conferencia"]["motivo"] is None
+    assert dados["crmv"] == "CRMV-SP 999" and dados["endereco"] == "Santos - SP"
+    assert json.loads(dados["equipe"])[0]["crmv"] == "CRMV-SP 999"
+    assert registro(banco, clinic_id).versao == 2
+
+    # erro de preenchimento não gasta tentativa; a quarta correção válida em seguida espera
+    for _ in range(5):
+        errado = client.put("/api/clinicas/cadastro", json={**corrigido, "uf": ""}, headers=sessao)
+        assert errado.status_code == 422
+    for esperado in (200, 200, 429):
+        resposta = client.put("/api/clinicas/cadastro", json=corrigido, headers=sessao)
+        assert resposta.status_code == esperado
+    assert resposta.headers["retry-after"] == "3600"
+
+    decidir(banco, clinic_id)
+    assert client.put("/api/clinicas/cadastro", json=corrigido, headers=sessao).status_code == 409
+    assert client.put("/api/clinicas/cadastro", json=corrigido).status_code == 401
+
+
+def _link(correio):
+    return re.search(r"http://api\.test(/api/clinicas/conferencia/decidir/\S+)", correio.enviados[0]["texto"])[1]
+
+
+def test_link_de_decisao(client, banco, correio, monkeypatch):
+    monkeypatch.setattr(config, "CLINICA_EMAIL_CONTATO", "contato@example.com")
+    resposta = cadastrar(client, nome="Clínica <b>Teste</b>")
+    clinic_id = resposta.json()["id"]
+    assert resposta.json()["conferencia"]["avisa_por_email"] is True
+    assert [e["para"] for e in correio.enviados] == ["dona@example.com"]
+    assert "<b>Teste</b>" not in correio.enviados[0]["html"]
+    link = _link(correio)
+
+    pagina = client.get(link)
+    assert pagina.status_code == 200 and "Ana Teste" in pagina.text
+    assert "<b>Teste</b>" not in pagina.text
+    assert pagina.headers["cache-control"] == "no-store"
+    assert pagina.headers["referrer-policy"] == "no-referrer"
+    assert registro(banco, clinic_id).situacao == "aguardando"
+
+    assert client.post(link).status_code == 422
+    assert client.post(link, data={"acao": "recusar"}).status_code == 422
+    assert registro(banco, clinic_id).situacao == "aguardando"
+
+    assert client.post(link, data={"acao": "aprovar"}).status_code == 200
+    assert registro(banco, clinic_id).situacao == "aprovada"
+    aviso = correio.enviados[-1]
+    assert aviso["para"] == "nova@example.com" and "liberado" in aviso["assunto"]
+    assert "http://site.test/clinica/entrar" in aviso["texto"] and "contato@example.com" in aviso["texto"]
+
+    assert client.post(link, data={"acao": "recusar", "outro": "tarde"}).status_code == 410
+    assert client.get(link).status_code == 410
+    assert registro(banco, clinic_id).situacao == "aprovada"
+
+
+def test_recusa_pelo_link_avisa_o_motivo(client, banco, correio):
+    clinic_id = cadastrar(client).json()["id"]
+    dados = {"acao": "recusar", "motivo": mensagens.MOTIVOS[0], "outro": "Falta o registro da clínica."}
+    assert client.post(_link(correio), data=dados).status_code == 200
+    assert registro(banco, clinic_id).motivo == "Falta o registro da clínica."
+    assert "Falta o registro da clínica." in correio.enviados[-1]["texto"]
+    assert "Se você não fez" not in correio.enviados[-1]["texto"]  # sem e-mail de contato
+
+
+def test_link_nao_vale_como_sessao_nem_depois_de_vencer_ou_mudar(client, banco, correio, monkeypatch):
+    clinic_id = cadastrar(client).json()["id"]
+    link = _link(correio)
+    codigo = link.rsplit("/", 1)[1]
+    como_sessao = {"Authorization": "Bearer " + codigo}
+    assert client.get("/api/clinicas/perfil", headers=como_sessao).status_code == 401
+    assert client.get("/api/v1/auth/me", headers=como_sessao).status_code == 401
+
+    sessao_de_clinica = create_access_token(subject=clinic_id, role="clinic")
+    assert client.get(f"/api/clinicas/conferencia/decidir/{sessao_de_clinica}").status_code == 410
+    assert client.get("/api/clinicas/conferencia/decidir/inventado").status_code == 410
+
+    monkeypatch.setattr(mensagens, "VALIDADE_DO_LINK", timedelta(seconds=-5))
+    vencido = f"/api/clinicas/conferencia/decidir/{mensagens.codigo(clinic_id, 1)}"
+    assert client.post(vencido, data={"acao": "aprovar"}).status_code == 410
+
+    campos = {k: v for k, v in CADASTRO.items() if k not in ("email", "senha")}
+    assert client.put("/api/clinicas/cadastro", json=campos, headers=entrar(client)).status_code == 200
+    assert client.post(link, data={"acao": "aprovar"}).status_code == 410
+    assert registro(banco, clinic_id).situacao == "aguardando"
+
+
+def test_sem_envio_configurado_nada_sai(client, monkeypatch):
+    falso = CorreioFalso()
+    monkeypatch.setattr(mensagens, "correio", lambda: falso)  # envio pronto, variáveis vazias
+    assert cadastrar(client).json()["conferencia"]["avisa_por_email"] is False
+    assert falso.enviados == []
+
+
+def test_codigo_do_link_nao_aparece_no_registro_de_acesso():
+    registro_de_acesso = logging.LogRecord(
+        "uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+        ("1.1.1.1", "GET", "/api/clinicas/conferencia/decidir/segredo", "1.1", 200), None)
+    assert mensagens.EsconderCodigo().filter(registro_de_acesso)
+    assert "segredo" not in registro_de_acesso.getMessage()
+
+
+class RespostaFalsa:
+    def __init__(self, codigo, dados=None):
+        self.status_code, self.dados = codigo, dados
+
+    def json(self):
+        return self.dados
+
+
+def _provedor_falso(monkeypatch, *respostas):
+    chamadas, fila = [], list(respostas)
+
+    def get(url, **opcoes):
+        chamadas.append((url, opcoes))
+        resposta = fila.pop(0)
+        if isinstance(resposta, Exception):
+            raise resposta
+        return resposta
+
+    monkeypatch.setattr(consulta.httpx, "get", get)
+    return chamadas
+
+
+def test_consulta_de_cnpj_vem_desligada(client, banco):
+    clinic_id = cadastrar(client).json()["id"]  # o provedor proibido provaria a chamada
+    assert registro(banco, clinic_id).sinal_cnpj is None
+
+
+def test_consulta_so_envia_o_cnpj_e_nao_aprova(client, banco, monkeypatch):
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", "opencnpj")
+    chamadas = _provedor_falso(monkeypatch, RespostaFalsa(200, {
+        "situacao_cadastral": "Ativa", "razao_social": "Fulana de Tal 12345678901",
+        "cnae_principal": "7500100", "QSA": [{"nome_socio": "Sócia Falsa"}], "email": "x@example.com",
+    }))
+    clinic_id = cadastrar(client).json()["id"]
+    assert chamadas == [("https://api.opencnpj.org/12ABC34501DE35", {"timeout": 5})]
+    linha = registro(banco, clinic_id)
+    assert linha.situacao == "aguardando" and linha.consultado_em
+    sinal = json.loads(linha.sinal_cnpj)
+    assert sinal["resultado"] == "Encontrado" and sinal["atividade_veterinaria"] is True
+    assert sinal["razao_social"] == "Fulana de Tal"
+    assert "Sócia Falsa" not in linha.sinal_cnpj and "x@example.com" not in linha.sinal_cnpj
+    assert "atividade veterinária: sim" in servico.resumo_do_sinal(linha.sinal_cnpj)
+
+
+def test_provedor_fora_do_ar_tenta_o_segundo_e_nada_trava(client, banco, monkeypatch, caplog):
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", "opencnpj")
+    chamadas = _provedor_falso(monkeypatch, consulta.httpx.ConnectTimeout("demorou"), RespostaFalsa(500))
+    with caplog.at_level(logging.WARNING):
+        resposta = cadastrar(client)
+    assert resposta.status_code == 201
+    assert [url for url, _ in chamadas] == [
+        "https://api.opencnpj.org/12ABC34501DE35", "https://brasilapi.com.br/api/cnpj/v1/12ABC34501DE35"]
+    linha = registro(banco, resposta.json()["id"])
+    assert linha.situacao == "aguardando"
+    assert json.loads(linha.sinal_cnpj)["resultado"] == "Sem resposta"
+    assert "12ABC34501DE35" not in caplog.text
+
+
+def test_trocar_crmv_depois_de_aprovada_entra_na_lista_sem_travar(client, banco):
+    clinic_id = cadastrar(client).json()["id"]
+    decidir(banco, clinic_id)
+    sessao = entrar(client)
+    mesmo = {"cnpj": "12.ABC.345/01DE-35", "crmv": "CRMV-GO 12345"}
+    assert client.put("/api/clinicas/perfil", json=mesmo, headers=sessao).status_code == 200
+    assert registro(banco, clinic_id).mudou_depois_em is None
+    assert client.put("/api/clinicas/perfil", json={"crmv": "CRMV-GO 2"}, headers=sessao).status_code == 200
+    assert registro(banco, clinic_id).mudou_depois_em is not None
+    assert client.get("/api/clinicas/pacientes", headers=sessao).status_code == 200
+
+
+def test_banco_antigo_ganha_a_tabela_e_as_clinicas_seguem_aprovadas():
+    engine, esquema = _novo_engine()
+    try:
+        antigas = [t for t in Base.metadata.sorted_tables if t.name != "clinica_conferencias"]
+        Base.metadata.create_all(engine, tables=antigas)
+        with Session(engine) as db:
+            db.execute(Clinic.__table__.insert().values(nome="De Antes", email="a@example.com", senha_hash="x"))
+            db.commit()
+        Base.metadata.create_all(engine)  # o que o servidor faz ao subir
+        with Session(engine) as db:
+            clinica = db.query(Clinic).one()
+            assert clinica.conferencia is None and servico.aprovada(clinica)
+            assert servico.so_aprovadas(db.query(Clinic)).count() == 1
+    finally:
+        _descartar(engine, esquema)
+
+
+def _comandos():
+    arquivo = Path(servico.__file__).with_name("comandos.sql").read_text(encoding="utf-8")
+    comandos = {}
+    for bloco in arquivo.split(";"):
+        nome = re.findall(r"^-- ([a-z]+)(?=[:( ]|$)", bloco, re.M)
+        sql = "\n".join(l for l in bloco.splitlines() if not l.startswith("--")).strip()
+        if sql:
+            comandos[nome[-1]] = sql
+    return comandos
+
+
+def test_comandos_prontos_para_o_banco(client, banco):
+    comandos = _comandos()
+    assert list(comandos) == ["listar", "aprovar", "recusar", "mudaram", "conferido", "desfazer"]
+    primeira = cadastrar(client).json()["id"]
+    segunda = cadastrar(client, email="outra@example.com").json()["id"]
+
+    def rodar(nome, clinic_id=0):
+        with banco.connect() as conexao:
+            if banco.dialect.name == "postgresql":
+                conexao.execute(text(f'SET search_path TO "{banco.get_execution_options()["schema_translate_map"][None]}"'))
+            resultado = conexao.execute(text(comandos[nome].replace("clinic_id = 0", f"clinic_id = {clinic_id}")))
+            saida = resultado.fetchall() if resultado.returns_rows else resultado.rowcount
+            conexao.commit()
+            return saida
+
+    assert [linha.id for linha in rodar("listar")] == [primeira, segunda]
+    for nome in ("aprovar", "recusar", "desfazer"):
+        assert rodar(nome) == 0  # sem trocar o número, nada muda
+    assert rodar("aprovar", primeira) == 1
+    assert rodar("recusar", segunda) == 1
+    assert rodar("aprovar", segunda) == 0
+    assert rodar("listar") == []
+    assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 200
+    assert rodar("desfazer", primeira) == 1
+    assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 403
+    with Session(banco) as db:
+        db.get(ClinicaConferencia, primeira).mudou_depois_em = datetime.now(timezone.utc)
+        db.commit()
+    assert [linha.id for linha in rodar("mudaram")] == [primeira]
+    assert rodar("conferido", primeira) == 1
+    assert rodar("mudaram") == []
+
+
+def test_recusado_so_e_apagado_com_prazo_definido(client, banco, monkeypatch):
+    recusada = cadastrar(client).json()["id"]
+    pendente = cadastrar(client, email="p@example.com").json()["id"]
+    decidir(banco, recusada, aprovar=False)
+    with Session(banco) as db:
+        velho = datetime.now(timezone.utc) - timedelta(days=40)
+        db.get(ClinicaConferencia, recusada).decidido_em = velho
+        db.get(ClinicaConferencia, pendente).enviado_em = velho
+        db.add(User(id=9, nome="Tutor", email="t@example.com", senha_hash="x"))
+        db.commit()
+        assert servico.expurgar_recusados(db) == 0
+
+    monkeypatch.setattr(config, "CLINICA_RETENCAO_DIAS", "30")
+    assert cadastrar(client, email="n@example.com").status_code == 201
+    with Session(banco) as db:
+        assert db.get(Clinic, recusada) is None and db.get(ClinicaConferencia, recusada) is None
+        assert db.get(Clinic, pendente) is not None

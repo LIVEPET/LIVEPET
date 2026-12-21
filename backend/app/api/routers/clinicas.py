@@ -1,8 +1,10 @@
 from datetime import date as date_type
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Request, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_clinic
+from app.api.deps import get_current_clinic, oauth2_scheme
+from app.clinica import mensagens, servico
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -21,8 +23,10 @@ from app.models.pet import Pet
 from app.models.vaccine import Vaccine
 from app.models.veterinario import Veterinario
 from app.schemas.clinic import (
+    CadastroCorrecao,
     ClinicCreate,
     ClinicLogin,
+    ClinicPublicResponse,
     ClinicResponse,
     ClinicToken,
     ClinicUpdate,
@@ -44,11 +48,31 @@ from app.schemas.clinic_link import (
 )
 from app.schemas.veterinario import (
     VeterinarioCreate,
+    VeterinarioPublicResponse,
     VeterinarioResponse,
     VeterinarioUpdate,
 )
 
-router = APIRouter(tags=["Clínicas"])
+
+def _trava_da_conferencia(
+    request: Request,
+    db: Session = Depends(get_db),
+    token: Optional[str] = Depends(oauth2_scheme),
+):
+    """Vale para toda rota deste arquivo: só entra quem já foi conferido.
+
+    Rota nova nasce travada. Para abrir uma, é preciso pôr em _SEM_TRAVA, no fim do arquivo.
+    """
+    if request.scope.get("endpoint") in _SEM_TRAVA:
+        return
+    if not servico.aprovada(get_current_clinic(db=db, token=token)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="O painel é liberado depois que o cadastro for conferido.",
+        )
+
+
+router = APIRouter(tags=["Clínicas"], dependencies=[Depends(_trava_da_conferencia)])
 
 
 def _registered_pet(db, pet_id, clinic_id=None):
@@ -101,6 +125,7 @@ def _approved_link(db, clinic_id, pet_id):
 def register_clinic(
     request: Request,
     clinic_in: ClinicCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
@@ -128,13 +153,14 @@ def register_clinic(
             detail="Já existe uma clínica cadastrada com este e-mail.",
         )
 
+    campos = servico.preparar_cadastro(clinic_in)
     clinic = Clinic(
-        nome=clinic_in.nome,
+        nome=campos["nome"],
         email=clinic_in.email.lower(),
         senha_hash=get_password_hash(clinic_in.senha),
-        crmv=clinic_in.crmv,
-        cnpj=clinic_in.cnpj,
-        telefone=clinic_in.telefone,
+        crmv=campos["crmv"],
+        cnpj=campos["cnpj"],
+        telefone=campos["telefone"],
         whatsapp=clinic_in.whatsapp,
         endereco=clinic_in.endereco,
         sobre=clinic_in.sobre,
@@ -142,6 +168,7 @@ def register_clinic(
     )
     try:
         db.add(clinic)
+        servico.registrar(db, clinic, campos)
         db.commit()
         db.refresh(clinic)
     except Exception:
@@ -150,6 +177,8 @@ def register_clinic(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Erro ao cadastrar clínica. Verifique os dados fornecidos.",
         )
+    servico.expurgar_recusados(db)
+    servico.depois_do_envio(background, db, clinic)
     return clinic
 
 
@@ -297,6 +326,7 @@ def update_clinic_profile(
 
     if update_data.nome is not None:
         current_clinic.nome = update_data.nome
+    servico.anotar_mudanca(current_clinic, update_data)  # antes de trocar CRMV e CNPJ
     if update_data.crmv is not None:
         current_clinic.crmv = update_data.crmv
     if update_data.cnpj is not None:
@@ -972,7 +1002,7 @@ def list_clinic_link_requests(
 
 @router.get(
     "/publicas",
-    response_model=List[ClinicResponse],
+    response_model=List[ClinicPublicResponse],
     summary="Listar clínicas veterinárias parceiras públicas para busca de tutores",
     response_description="Lista de clínicas veterinárias disponíveis com dados cadastrais e contatos públicos",
 )
@@ -984,7 +1014,7 @@ def list_public_clinics(
     Retorna as clínicas veterinárias cadastradas na plataforma para consulta pública pelos tutores.
     Permite filtrar por nome, endereço, CRMV ou texto de apresentação.
     """
-    query = db.query(Clinic)
+    query = servico.so_aprovadas(db.query(Clinic))
     if q and q.strip():
         term = f"%{q.strip().lower()}%"
         from sqlalchemy import func, or_
@@ -1001,7 +1031,7 @@ def list_public_clinics(
 
 @router.get(
     "/publicas/{clinic_id}",
-    response_model=ClinicResponse,
+    response_model=ClinicPublicResponse,
     summary="Consultar dados públicos de uma clínica parceira específica",
 )
 def get_public_clinic_details(
@@ -1012,7 +1042,7 @@ def get_public_clinic_details(
     Retorna a vitrine e dados de contato públicos de uma clínica veterinária parceira pelo ID.
     """
     clinic = db.query(Clinic).filter(Clinic.id == clinic_id).first()
-    if not clinic:
+    if not clinic or not servico.aprovada(clinic):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Clínica veterinária não encontrada.",
@@ -1160,7 +1190,7 @@ def delete_veterinario(
 
 @router.get(
     "/publicas/{clinic_id}/veterinarios",
-    response_model=List[VeterinarioResponse],
+    response_model=List[VeterinarioPublicResponse],
     summary="Listar veterinários ativos de uma clínica (consulta pública)",
 )
 def get_public_clinic_veterinarios(
@@ -1171,7 +1201,7 @@ def get_public_clinic_veterinarios(
     Retorna a lista de médicos veterinários ativos de uma clínica parceira específica para consulta pública.
     """
     clinic = db.query(Clinic).filter(Clinic.id == clinic_id).first()
-    if not clinic:
+    if not clinic or not servico.aprovada(clinic):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Clínica veterinária não encontrada.",
@@ -1182,5 +1212,125 @@ def get_public_clinic_veterinarios(
     ).order_by(Veterinario.nome.asc()).all()
 
 
+# ==============================================================================
+# Conferência do cadastro
+# ==============================================================================
+
+@router.put("/cadastro", response_model=ClinicResponse, summary="Corrigir e reenviar o cadastro")
+def corrigir_cadastro(
+    dados: CadastroCorrecao,
+    background: BackgroundTasks,
+    current_clinic: Clinic = Depends(get_current_clinic),
+    db: Session = Depends(get_db),
+):
+    """Só para quem aguarda ou foi recusado. O cadastro volta para a fila de conferência."""
+    if servico.aprovada(current_clinic):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este cadastro já foi aprovado. Use o perfil para mudar os dados.",
+        )
+    campos = servico.conferir(dados)  # erro de preenchimento não gasta tentativa
+    if not servico.reenvio_limiter.is_allowed(f"clinica:{current_clinic.id}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas seguidas. Espere um pouco e tente de novo.",
+            headers={"Retry-After": str(servico.reenvio_limiter.window_seconds)},
+        )
+    servico.reenviar(db, current_clinic, campos)
+    servico.depois_do_envio(background, db, current_clinic)
+    return current_clinic
 
 
+_CABECALHOS_DO_LINK = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+}
+
+
+def _html(conteudo: str, codigo_http: int = 200) -> HTMLResponse:
+    return HTMLResponse(conteudo, status_code=codigo_http, headers=_CABECALHOS_DO_LINK)
+
+
+def _cadastro_do_link(db: Session, codigo: str):
+    """(clínica, "") se o link ainda decide algo; senão (None, motivo)."""
+    lido = mensagens.ler_codigo(codigo)
+    if lido is None:
+        return None, "Este link não vale mais"
+    clinic = db.get(Clinic, lido[0])
+    registro = clinic.conferencia if clinic else None
+    if registro is None:
+        return None, "Este link não vale mais"
+    if registro.versao != lido[1]:
+        return None, "O cadastro mudou: use o e-mail mais recente"
+    if registro.situacao != "aguardando":
+        return None, "Este cadastro já foi decidido"
+    return clinic, ""
+
+
+def _pagina_do_cadastro(clinic: Clinic, aviso: str = "") -> str:
+    registro = clinic.conferencia
+    return mensagens.pagina_de_decisao(
+        [
+            ("Clínica", clinic.nome),
+            ("Responsável técnico", registro.responsavel_nome),
+            ("CRMV", clinic.crmv),
+            ("CNPJ", "Pessoa física, sem CNPJ" if registro.sem_cnpj else clinic.cnpj),
+            ("Cidade", " - ".join(p for p in (registro.cidade, registro.uf) if p)),
+            ("Telefone", clinic.telefone),
+            ("E-mail", clinic.email),
+            ("Consulta do CNPJ", servico.resumo_do_sinal(registro.sinal_cnpj)),
+        ],
+        aviso,
+    )
+
+
+@router.get("/conferencia/decidir/{codigo}", response_class=HTMLResponse, include_in_schema=False)
+def ver_cadastro_para_decidir(codigo: str, db: Session = Depends(get_db)):
+    """Abrir o link só mostra os dados: quem decide é o botão."""
+    clinic, problema = _cadastro_do_link(db, codigo)
+    if clinic is None:
+        return _html(mensagens.pagina(problema), 410)
+    return _html(_pagina_do_cadastro(clinic))
+
+
+@router.post("/conferencia/decidir/{codigo}", response_class=HTMLResponse, include_in_schema=False)
+def decidir_cadastro_pelo_link(
+    codigo: str,
+    background: BackgroundTasks,
+    acao: str = Form(""),
+    motivo: str = Form(""),
+    outro: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    clinic, problema = _cadastro_do_link(db, codigo)
+    if clinic is None:
+        return _html(mensagens.pagina(problema), 410)
+    if acao not in ("aprovar", "recusar"):
+        return _html(_pagina_do_cadastro(clinic, "Escolha aprovar ou recusar."), 422)
+    aprovar = acao == "aprovar"
+    razao = "" if aprovar else (" ".join(outro.split()) or motivo.strip())[:500]
+    if not aprovar and not razao:
+        return _html(_pagina_do_cadastro(clinic, "Para recusar, escolha ou escreva o motivo."), 422)
+    registro = clinic.conferencia
+    para, nome, responsavel = clinic.email, clinic.nome, registro.responsavel_nome
+    if not servico.decidir(db, clinic.id, registro.versao, aprovar, razao):
+        return _html(mensagens.pagina("Este cadastro já foi decidido"), 410)
+    mensagens.avisar_clinica(background, para, nome, responsavel, aprovar, razao)
+    return _html(mensagens.pagina("Cadastro aprovado" if aprovar else "Cadastro recusado"))
+
+
+# Únicas rotas que respondem sem o cadastro aprovado (ou sem sessão).
+_SEM_TRAVA = frozenset({
+    register_clinic,
+    login_clinic,
+    get_current_clinic_profile,
+    get_clinic_profile_alias,
+    get_clinic_species,
+    list_public_clinics,
+    get_public_clinic_details,
+    get_public_clinic_veterinarios,
+    corrigir_cadastro,
+    ver_cadastro_para_decidir,
+    decidir_cadastro_pelo_link,
+})

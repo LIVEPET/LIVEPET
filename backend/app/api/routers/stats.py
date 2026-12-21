@@ -3,6 +3,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.clinica.servico import so_aprovadas
 from app.models.clinic import Clinic
 from app.models.lineage import Lineage
 from app.models.pet import Pet
@@ -18,7 +19,7 @@ def get_stats(db: Session = Depends(get_db)):
         "tutores": int(db.query(func.count(User.id)).scalar()),
         "pets": int(db.query(func.count(Pet.id)).scalar()),
         "vacinas": int(db.query(func.count(Vaccine.id)).scalar()),
-        "clinicas": int(db.query(func.count(Clinic.id)).scalar()),
+        "clinicas": int(so_aprovadas(db.query(func.count(Clinic.id))).scalar()),
         # Pets com pai ou mãe confirmado pelo tutor desse ascendente.
         "pedigrees": int(
             db.query(func.count(Lineage.id))
