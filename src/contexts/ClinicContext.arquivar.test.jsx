@@ -107,6 +107,48 @@ describe("Arquivar atendimento", () => {
     );
   });
 
+  it("confere o servidor a cada arquivamento: se ele voltar à versão antiga com a página aberta, nada é enviado", async () => {
+    clinicService.listAppointments.mockResolvedValue([atendimento(31), atendimento(32, { time: "11:00" })]);
+    const { result } = await montar();
+
+    // A lista de arquivados aberta antes e um arquivamento que deu certo não valem para o seguinte.
+    await act(async () => {
+      await result.current.listArchivedAppointments();
+    });
+    const antes = clinicService.listArchivedAppointments.mock.calls.length;
+    await act(async () => {
+      await result.current.archiveAppointment(31);
+    });
+    expect(clinicService.listArchivedAppointments.mock.calls.length).toBe(antes + 1);
+    expect(clinicService.deleteAppointment).toHaveBeenCalledTimes(1);
+
+    clinicService.listArchivedAppointments.mockRejectedValue(erro(404, "Not Found"));
+    let resposta;
+    await act(async () => {
+      resposta = await result.current.archiveAppointment(32);
+    });
+
+    expect(resposta).toEqual({ ok: false });
+    expect(clinicService.deleteAppointment).toHaveBeenCalledTimes(1);
+    expect(result.current.appointments.map((a) => a.id)).toEqual([32]);
+    expect(toast.error).toHaveBeenCalledWith(
+      "Não foi possível arquivar o atendimento.",
+      expect.objectContaining({ description: expect.stringMatching(/ainda não está disponível/) }),
+    );
+  });
+
+  it("resposta estranha na conferência (não é lista) também bloqueia", async () => {
+    clinicService.listArchivedAppointments.mockResolvedValue({ detail: "ok" });
+    const { result } = await montar();
+
+    await act(async () => {
+      await result.current.archiveAppointment(31);
+    });
+
+    expect(clinicService.deleteAppointment).not.toHaveBeenCalled();
+    expect(result.current.appointments).toHaveLength(1);
+  });
+
   it("falha do servidor ao arquivar: avisa, mantém na tela e recarrega se o atendimento já mudou", async () => {
     clinicService.deleteAppointment.mockRejectedValue(erro(404, "Atendimento não encontrado."));
     const { result } = await montar();
@@ -267,6 +309,30 @@ describe("Arquivar paciente", () => {
 
     expect(clinicService.deletePatient).not.toHaveBeenCalled();
     expect(result.current.patients).toHaveLength(1);
+  });
+
+  it("servidor que voltou à versão antiga depois de um arquivamento: o paciente não é enviado para apagar", async () => {
+    const { result } = await montar();
+
+    // Um atendimento foi arquivado com o servidor novo; depois o servidor voltou à versão antiga.
+    await act(async () => {
+      await result.current.archiveAppointment(32);
+    });
+    expect(clinicService.deleteAppointment).toHaveBeenCalledTimes(1);
+
+    clinicService.listArchivedAppointments.mockRejectedValue(erro(404, "Not Found"));
+    let resposta;
+    await act(async () => {
+      resposta = await result.current.archivePatient("31");
+    });
+
+    expect(resposta).toEqual({ ok: false });
+    expect(clinicService.deletePatient).not.toHaveBeenCalled();
+    expect(result.current.patients).toHaveLength(1);
+    expect(toast.error).toHaveBeenCalledWith(
+      "Não foi possível arquivar o paciente.",
+      expect.objectContaining({ description: expect.stringMatching(/ainda não está disponível/) }),
+    );
   });
 });
 

@@ -404,7 +404,6 @@ export const ClinicProvider = ({ children }) => {
   const activeClinicIdRef = useRef(clinicService.getCurrentClinic()?.id || null);
   const pendingCreationsRef = useRef(new Map());
   const resolvedIdsRef = useRef(new Map());
-  const arquivoConfirmadoRef = useRef(false);
   const dataRef = useRef(data);
   dataRef.current = data;
   const [loading, setLoading] = useState(() => clinicService.isAuthenticated());
@@ -707,17 +706,15 @@ export const ClinicProvider = ({ children }) => {
     [matchesAppointmentTarget, resolveOrAwaitServerId, recarregarSeMudou],
   );
 
-  // Arquivar só existe no servidor novo. Antes do primeiro arquivamento, a tela confere se a lista de
+  // Arquivar só existe no servidor novo. Antes de cada arquivamento, a tela confere de novo se a lista de
   // arquivados responde; se não responder, nada é enviado (no servidor antigo, o mesmo pedido apagava).
+  // A resposta não fica guardada: o servidor pode ter voltado à versão antiga com a página aberta.
   const confirmarArquivo = useCallback(async () => {
-    if (arquivoConfirmadoRef.current) return true;
     try {
-      const lista = await clinicService.listArchivedAppointments();
-      arquivoConfirmadoRef.current = Array.isArray(lista);
+      return Array.isArray(await clinicService.listArchivedAppointments());
     } catch {
-      arquivoConfirmadoRef.current = false;
+      return false;
     }
-    return arquivoConfirmadoRef.current;
   }, []);
 
   // O atendimento só sai da tela depois que o servidor confirma que arquivou.
@@ -756,7 +753,6 @@ export const ClinicProvider = ({ children }) => {
   // Lista de arquivados, já no formato da tela, do mais recente para o mais antigo.
   const listArchivedAppointments = useCallback(async () => {
     const lista = await clinicService.listArchivedAppointments();
-    arquivoConfirmadoRef.current = Array.isArray(lista);
     return asArray(lista).map((a) => ({
       ...mapAndMergeAppointment(a, []),
       arquivadoEm: a.arquivado_em || null,
