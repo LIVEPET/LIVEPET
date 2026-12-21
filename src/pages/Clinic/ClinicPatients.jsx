@@ -108,6 +108,7 @@ const ClinicPatients = () => {
     archivePatient,
     restoreAppointments,
     linkPatientWithLivePet,
+    refreshData,
     updateAppointmentExam,
     addPatientVaccine,
   } = useClinic();
@@ -274,11 +275,20 @@ const ClinicPatients = () => {
     setIsLinking(false);
 
     if (res.success) {
-      // Antes de o tutor aprovar, o servidor só devolve nome e espécie (e pode não devolver nada).
-      const pet = [res.data?.pet_name, res.data?.pet_species].filter(Boolean).join(", ");
-      toast.success(pet ? `Pedido enviado ao tutor de ${pet}.` : "Pedido enviado ao tutor.", {
-        description: "Os dados e a foto do pet só aparecem aqui depois que o tutor aprovar.",
-      });
+      if (res.data?.status === "aprovado") {
+        // O servidor devolve o vínculo que já existe, sem criar outro pedido.
+        toast.success(
+          res.data?.pet_name ? `${res.data.pet_name} já está vinculado à clínica.` : "Este pet já está vinculado à clínica.",
+          { description: "O tutor já tinha aprovado. Nenhum pedido novo foi enviado." },
+        );
+        refreshData?.();
+      } else {
+        // Antes de o tutor aprovar, o servidor só devolve nome e espécie (e pode não devolver nada).
+        const pet = [res.data?.pet_name, res.data?.pet_species].filter(Boolean).join(", ");
+        toast.success(pet ? `Pedido enviado ao tutor de ${pet}.` : "Pedido enviado ao tutor.", {
+          description: "Os dados e a foto do pet só aparecem aqui depois que o tutor aprovar.",
+        });
+      }
       setLinkOpen(false);
     } else {
       setLinkError(erroDoPedidoDeVinculo({ status: res.status, message: res.error }));

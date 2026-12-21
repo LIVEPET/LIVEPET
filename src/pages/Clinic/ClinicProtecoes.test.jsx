@@ -359,6 +359,39 @@ describe("Pacientes: pedido de vínculo só pelo código do QR", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(CODIGO_DO_PET.limite));
     expect(screen.getByLabelText("Código do QR do pet")).toBeInTheDocument();
   });
+
+  it("depois de recusado ou desfeito, explica a espera de 7 dias em vez do limite por hora", async () => {
+    const campo = await abrirPedido();
+    fireEvent.change(campo, { target: { value: CODIGO } });
+
+    clinicService.requestPetLink.mockRejectedValue(
+      erro(429, "Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo."),
+    );
+    await enviar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent(CODIGO_DO_PET.espera);
+    expect(aviso).not.toHaveTextContent("20 pedidos por hora");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("se o pet já tem vínculo aprovado, avisa que nenhum pedido novo foi enviado", async () => {
+    clinicService.requestPetLink.mockResolvedValue({ id: 9, status: "aprovado", pet_id: 4, pet_name: "Thor", pet_species: "Cão" });
+    const campo = await abrirPedido();
+    const antes = clinicService.listPatients.mock.calls.length;
+
+    fireEvent.change(campo, { target: { value: CODIGO } });
+    await enviar();
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Thor já está vinculado à clínica.",
+        expect.objectContaining({ description: "O tutor já tinha aprovado. Nenhum pedido novo foi enviado." }),
+      ),
+    );
+    expect(toast.success).not.toHaveBeenCalledWith(expect.stringMatching(/^Pedido enviado/), expect.anything());
+    // A lista é lida de novo para a ficha aparecer com o vínculo.
+    await waitFor(() => expect(clinicService.listPatients.mock.calls.length).toBeGreaterThan(antes));
+  });
 });
 
 describe("Pacientes: depois que o tutor desfaz o vínculo", () => {

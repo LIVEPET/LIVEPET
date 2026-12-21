@@ -23,6 +23,7 @@ vi.mock("@/services/api", () => ({
     listPatients: vi.fn(),
     listVeterinarians: vi.fn(),
     updateProfile: vi.fn(),
+    logout: vi.fn(),
   },
 }));
 
@@ -85,9 +86,10 @@ describe("Perfil da clínica: senha atual para trocar o e-mail", () => {
     expect(enviado.nome).toBe("Vet Vida 24h");
     expect(enviado).not.toHaveProperty("senha_atual");
     expect(toast.success).toHaveBeenCalledWith("Perfil da clínica atualizado!");
+    expect(clinicService.logout).not.toHaveBeenCalled();
   });
 
-  it("envia a senha atual junto com o novo e-mail e limpa o campo", async () => {
+  it("envia a senha atual junto com o novo e-mail, limpa o campo e pede novo login", async () => {
     clinicService.updateProfile.mockResolvedValue({ ...perfilServidor, email: "novo@vet.com" });
     await montar();
     await trocarEmail("novo@vet.com");
@@ -98,7 +100,16 @@ describe("Perfil da clínica: senha atual para trocar o e-mail", () => {
     const enviado = clinicService.updateProfile.mock.calls[0][0];
     expect(enviado.email).toBe("novo@vet.com");
     expect(enviado.senha_atual).toBe("SenhaAtual123");
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Perfil da clínica atualizado!"));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "E-mail de acesso alterado",
+        expect.objectContaining({
+          description: "Por segurança, a sessão foi encerrada. Entre de novo com o novo e-mail.",
+        }),
+      ),
+    );
+    // A sessão antiga deixou de valer no servidor: a tela sai para o login.
+    expect(clinicService.logout).toHaveBeenCalledTimes(1);
     expect(screen.queryByLabelText("Senha atual")).toBeNull();
   });
 
@@ -117,6 +128,7 @@ describe("Perfil da clínica: senha atual para trocar o e-mail", () => {
     );
     await waitFor(() => expect(screen.getByLabelText("E-mail").value).toBe("vida@vet.com"));
     expect(toast.success).not.toHaveBeenCalled();
+    expect(clinicService.logout).not.toHaveBeenCalled();
   });
 
   it("o botão do olho mostra e esconde a senha atual, sem enviar o formulário", async () => {
@@ -143,5 +155,6 @@ describe("Perfil da clínica: senha atual para trocar o e-mail", () => {
     const senha = screen.getByLabelText("Senha atual");
     const ajuda = document.getElementById(senha.getAttribute("aria-describedby"));
     expect(ajuda).toHaveTextContent("Para trocar o e-mail de acesso, confirme com a senha atual da clínica.");
+    expect(ajuda).toHaveTextContent("Depois da troca, você entra de novo com o novo e-mail.");
   });
 });

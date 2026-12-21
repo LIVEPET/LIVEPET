@@ -859,10 +859,11 @@ export const clinicService = {
   },
 
   /**
-   * Arquiva o paciente: os atendimentos dele saem das listas e continuam guardados
+   * Arquiva o paciente: os atendimentos dele saem das listas e continuam guardados.
+   * O número é o de um atendimento da ficha; com { pet: true } é o do pet cadastrado, com vínculo aprovado.
    */
-  async deletePatient(id) {
-    return apiFetch(`/api/clinicas/pacientes/${id}`, {
+  async deletePatient(id, { pet = false } = {}) {
+    return apiFetch(`/api/clinicas/pacientes/${id}${pet ? "?pet=true" : ""}`, {
       method: "DELETE",
     });
   },

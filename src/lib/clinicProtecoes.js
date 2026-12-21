@@ -52,6 +52,7 @@ export const CODIGO_DO_PET = {
   formato: "O código do QR não tem espaços. Cole o link inteiro ou só o código.",
   naoAchado: "Não achamos um pet com este código. Confira com o tutor se o link foi copiado inteiro.",
   limite: "Limite de 20 pedidos por hora atingido. Espere cerca de uma hora e tente de novo.",
+  espera: "Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
 };
 
 /**
@@ -83,7 +84,8 @@ export const lerCodigoDoPet = (entrada) => {
 /** Texto para a clínica quando o servidor recusa o pedido de vínculo. */
 export const erroDoPedidoDeVinculo = (err) => {
   if (err?.status === 404) return CODIGO_DO_PET.naoAchado;
-  if (err?.status === 429) return CODIGO_DO_PET.limite;
+  // 429 tem dois motivos: espera de 7 dias depois de recusado ou desfeito, ou limite de pedidos por hora.
+  if (err?.status === 429) return /7 dias/i.test(err?.message || "") ? CODIGO_DO_PET.espera : CODIGO_DO_PET.limite;
   return err?.message || "Não foi possível enviar o pedido. Verifique sua conexão e tente de novo.";
 };
 

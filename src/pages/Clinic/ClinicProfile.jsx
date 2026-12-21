@@ -130,7 +130,12 @@ const ClinicProfile = () => {
     try {
       const salvo = await Promise.resolve(saveProfile(form, { senhaAtual }));
       if (salvo) {
-        toast.success("Perfil da clínica atualizado!");
+        // Trocar o e-mail encerra as sessões abertas no servidor: a clínica entra de novo.
+        toast.success("E-mail de acesso alterado", {
+          description: "Por segurança, a sessão foi encerrada. Entre de novo com o novo e-mail.",
+          duration: 10000,
+        });
+        clinicService.logout();
       } else {
         // O servidor recusou: volta a tela para os dados que estão salvos.
         await refreshData?.();
@@ -415,7 +420,8 @@ const ClinicProfile = () => {
                       descritoPor="clinic-current-password-help"
                     >
                       <p id="clinic-current-password-help" className="mt-2 text-xs text-muted-foreground">
-                        Para trocar o e-mail de acesso, confirme com a senha atual da clínica.
+                        Para trocar o e-mail de acesso, confirme com a senha atual da clínica. Depois da troca,
+                        você entra de novo com o novo e-mail.
                       </p>
                     </CampoDeSenha>
                   </div>

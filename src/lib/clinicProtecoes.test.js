@@ -39,6 +39,12 @@ describe("erroDoPedidoDeVinculo", () => {
   it("404 e 429 viram textos claros; o resto usa a mensagem do servidor", () => {
     expect(erroDoPedidoDeVinculo({ status: 404, message: "x" })).toBe(CODIGO_DO_PET.naoAchado);
     expect(erroDoPedidoDeVinculo({ status: 429, message: "x" })).toBe(CODIGO_DO_PET.limite);
+    expect(
+      erroDoPedidoDeVinculo({
+        status: 429,
+        message: "Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
+      }),
+    ).toBe(CODIGO_DO_PET.espera);
     expect(erroDoPedidoDeVinculo({ status: 400, message: "Pedido já enviado." })).toBe("Pedido já enviado.");
     expect(erroDoPedidoDeVinculo({})).toMatch(/Não foi possível enviar o pedido/);
   });
