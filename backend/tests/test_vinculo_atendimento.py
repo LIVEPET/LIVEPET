@@ -304,3 +304,27 @@ def test_pedido_novo_liga_depois_de_corrigir_a_ficha(client):
     assert r.status_code == 200
     assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
     assert _paciente(client, clinica, atendimento)["linked_pet_id"] == pet
+
+
+def test_consulta_de_pets_e_lista_seguem_o_mesmo_vinculo(client):
+    tutor, clinica, outra = _tutor(client, *ANA), _clinica(client), _clinica(client, "beta")
+    pet = _pet(client, tutor, "Thor")
+    ligado = _atendimento(client, clinica, "Thor", *ANA)
+    solto = _atendimento(client, clinica, "Thor", "Ana", ANA[1])
+    pedido = _pedir(client, clinica, pet, ligado)
+
+    def catalogo(quem):
+        return [p["id"] for p in client.get("/api/clinicas/pacientes?cadastrados=true", headers=quem).json()]
+
+    def detalhe(quem, caminho=""):
+        return client.get(f"/api/clinicas/pacientes/{pet}{caminho}", headers=quem)
+
+    assert catalogo(clinica) == [] and detalhe(clinica).status_code == 404
+
+    assert _responder(client, tutor, pedido).status_code == 200
+    assert catalogo(clinica) == [pet] and detalhe(clinica).status_code == 200
+    assert [a["id"] for a in detalhe(clinica, "/atendimentos").json()] == [ligado]
+    assert _paciente(client, clinica, ligado)["linked_pet_id"] == pet
+    assert _paciente(client, clinica, solto)["linked_pet_id"] is None
+    assert catalogo(outra) == [] and detalhe(outra).status_code == 404
+    assert detalhe(outra, "/atendimentos").status_code == 404
