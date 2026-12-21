@@ -224,7 +224,9 @@ describe("Pacientes: arquivar", () => {
     const confirma = await pedirArquivar();
 
     expect(within(confirma).getByText("Arquivar paciente Thor?")).toBeInTheDocument();
-    expect(within(confirma).getByText(new RegExp(ARQUIVAR.pacienteSemVinculo))).toBeInTheDocument();
+    expect(confirma).toHaveTextContent(
+      "O paciente sai das listas, mas os registros ficam guardados e podem ser restaurados. Se houver pedido ou vínculo desta ficha com o tutor, ele é encerrado e restaurar não o devolve.",
+    );
     expect(within(confirma).queryByText(/vínculo com o tutor é encerrado/)).not.toBeInTheDocument();
 
     fireEvent.click(within(confirma).getByRole("button", { name: "Arquivar paciente" }));
@@ -296,6 +298,11 @@ describe("Pacientes: pedido de vínculo só pelo código do QR", () => {
     tela("/clinica/pacientes", <ClinicPatients />);
     await userEvent.click(await screen.findByRole("button", { name: "Ver ficha de Thor" }));
     await userEvent.click(await screen.findByRole("button", { name: "Vincular ao tutor" }));
+    expect(
+      await screen.findByText(
+        'Peça ao tutor o link do Cartão Animal do pet: é só tocar em "Copiar link" e enviar para você. O tutor recebe o pedido e precisa aprovar.',
+      ),
+    ).toBeInTheDocument();
     return screen.findByLabelText("Código do QR do pet");
   };
   const enviar = () => userEvent.click(screen.getByRole("button", { name: "Enviar solicitação" }));
@@ -369,7 +376,9 @@ describe("Pacientes: pedido de vínculo só pelo código do QR", () => {
     );
     await enviar();
     const aviso = await screen.findByRole("alert");
-    expect(aviso).toHaveTextContent(CODIGO_DO_PET.espera);
+    expect(aviso).toHaveTextContent(
+      "Ainda não dá para pedir o vínculo deste pet. Depois de uma recusa ou de um vínculo desfeito, a espera é de 7 dias.",
+    );
     expect(aviso).not.toHaveTextContent("20 pedidos por hora");
     expect(toast.success).not.toHaveBeenCalled();
   });

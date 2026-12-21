@@ -198,6 +198,9 @@ describe("Pets: clínicas com acesso e desfazer vínculo", () => {
     const lista = within(acesso());
     expect(lista.getAllByRole("listitem")).toHaveLength(1);
     expect(lista.getByText("Clínica Bicho Bom")).toBeInTheDocument();
+    expect(
+      lista.getByText("Cada clínica desta lista vê no painel o seu nome, o cadastro e o histórico de saúde de Thor."),
+    ).toBeInTheDocument();
     expect(lista.queryByText(/Vet/)).not.toBeInTheDocument();
     // O pedido pendente continua como aviso, com os botões de sempre.
     expect(screen.getByText("Solicitação de Vínculo Clínico")).toBeInTheDocument();
@@ -223,7 +226,9 @@ describe("Pets: clínicas com acesso e desfazer vínculo", () => {
     expect(caixa).toHaveTextContent(
       "Quem tiver o QR code, inclusive a clínica, continua vendo a página pública do pet (foto, nome, espécie e vacinas registradas) e os botões para falar com você, se houver telefone no seu perfil.",
     );
-    expect(caixa).toHaveTextContent("a clínica precisa enviar outro pedido e você precisa aprovar");
+    expect(caixa).toHaveTextContent(
+      "Para ter acesso de novo, a clínica precisa esperar 7 dias e enviar outro pedido. Você precisa aprovar.",
+    );
 
     await user.click(within(caixa).getByRole("button", { name: "Manter vínculo" }));
 
@@ -256,10 +261,12 @@ describe("Pets: clínicas com acesso e desfazer vínculo", () => {
     const aviso = within(acesso()).getByRole("status");
     expect(aviso).toHaveTextContent("Vínculo com Clínica Bicho Bom desfeito.");
     expect(aviso).toHaveFocus();
-    expect(within(acesso()).getByText("Nenhuma clínica tem acesso a Thor agora.")).toBeInTheDocument();
+    expect(
+      within(acesso()).getByText("Nenhuma clínica tem acesso ao cadastro e ao histórico de Thor no painel agora."),
+    ).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith(
       "Vínculo com Clínica Bicho Bom desfeito",
-      expect.objectContaining({ description: "A clínica não vê mais os dados de Thor no painel." }),
+      expect.objectContaining({ description: "A clínica não vê mais o cadastro nem o histórico de Thor no painel." }),
     );
   });
 

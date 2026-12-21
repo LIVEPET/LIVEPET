@@ -44,7 +44,9 @@ describe("erroDoPedidoDeVinculo", () => {
         status: 429,
         message: "Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
       }),
-    ).toBe(CODIGO_DO_PET.espera);
+    ).toBe(
+      "Ainda não dá para pedir o vínculo deste pet. Depois de uma recusa ou de um vínculo desfeito, a espera é de 7 dias.",
+    );
     expect(erroDoPedidoDeVinculo({ status: 400, message: "Pedido já enviado." })).toBe("Pedido já enviado.");
     expect(erroDoPedidoDeVinculo({})).toMatch(/Não foi possível enviar o pedido/);
   });

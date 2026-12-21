@@ -50,7 +50,7 @@ const ClinicAccess = ({ pet, vinculos, onRecarregar }) => {
       setDesfeita(nome);
       voltarPara.current = "aviso";
       toast.success(`Vínculo com ${nome} desfeito`, {
-        description: `A clínica não vê mais os dados de ${pet.name} no painel.`,
+        description: `A clínica não vê mais o cadastro nem o histórico de ${pet.name} no painel.`,
       });
       await onRecarregar?.();
     } catch (err) {
@@ -90,8 +90,8 @@ const ClinicAccess = ({ pet, vinculos, onRecarregar }) => {
           </h3>
           <p className="text-sm text-muted-foreground">
             {vinculos.length
-              ? `Elas veem o cadastro e o histórico de ${pet.name} no painel da clínica.`
-              : `Nenhuma clínica tem acesso a ${pet.name} agora.`}
+              ? `Cada clínica desta lista vê no painel o seu nome, o cadastro e o histórico de saúde de ${pet.name}.`
+              : `Nenhuma clínica tem acesso ao cadastro e ao histórico de ${pet.name} no painel agora.`}
           </p>
         </div>
       </div>

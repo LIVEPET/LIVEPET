@@ -52,7 +52,8 @@ export const CODIGO_DO_PET = {
   formato: "O código do QR não tem espaços. Cole o link inteiro ou só o código.",
   naoAchado: "Não achamos um pet com este código. Confira com o tutor se o link foi copiado inteiro.",
   limite: "Limite de 20 pedidos por hora atingido. Espere cerca de uma hora e tente de novo.",
-  espera: "Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
+  espera:
+    "Ainda não dá para pedir o vínculo deste pet. Depois de uma recusa ou de um vínculo desfeito, a espera é de 7 dias.",
 };
 
 /**
@@ -94,15 +95,16 @@ export const ARQUIVAR = {
   atendimento: "Ele sai da agenda e das listas, mas continua guardado. Você pode restaurar na lista de arquivados.",
   pacienteComVinculo:
     "O paciente sai das listas, os registros ficam guardados e o vínculo com o tutor é encerrado. Restaurar não devolve o vínculo: faça um novo pedido e espere o tutor aprovar.",
+  // Vale quando não há vínculo aprovado; cobre também a ficha com pedido ainda sem resposta.
   pacienteSemVinculo:
-    "O paciente sai das listas, mas os registros ficam guardados. Você pode restaurar na lista de arquivados.",
+    "O paciente sai das listas, mas os registros ficam guardados e podem ser restaurados. Se houver pedido ou vínculo desta ficha com o tutor, ele é encerrado e restaurar não o devolve.",
 };
 
 /** Textos de desfazer o vínculo, na tela do tutor (conferidos pela equipe em 21/12/2026). */
 export const DESFAZER_VINCULO = {
   oQueMuda:
     "A clínica deixa de ver o cadastro e o histórico do seu pet no painel, mas guarda os atendimentos que ela registrou. Quem tiver o QR code, inclusive a clínica, continua vendo a página pública do pet (foto, nome, espécie e vacinas registradas) e os botões para falar com você, se houver telefone no seu perfil.",
-  novoAcesso: "Para ter acesso de novo, a clínica precisa enviar outro pedido e você precisa aprovar.",
+  novoAcesso: "Para ter acesso de novo, a clínica precisa esperar 7 dias e enviar outro pedido. Você precisa aprovar.",
   jaMudou: "Este vínculo já tinha mudado. A lista foi atualizada.",
   naoAchado: "Este vínculo não foi encontrado. A lista foi atualizada.",
   falhou: "Não foi possível desfazer o vínculo agora. Tente de novo em instantes.",

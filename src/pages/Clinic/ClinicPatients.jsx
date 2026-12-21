@@ -470,9 +470,10 @@ const ClinicPatients = () => {
           {selected && (
             <>
               <SheetHeader className="text-left">
-                <div className="flex items-center justify-between gap-2">
-                  <SheetTitle className="font-display text-2xl">{selected.name}</SheetTitle>
-                  <div className="flex items-center gap-2">
+                {/* Folga à direita: o X de fechar a ficha fica neste canto. */}
+                <div className="flex items-center justify-between gap-2 pr-9">
+                  <SheetTitle className="min-w-0 break-words font-display text-2xl">{selected.name}</SheetTitle>
+                  <div className="flex shrink-0 items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -688,8 +689,8 @@ const ClinicPatients = () => {
           <DialogHeader>
             <DialogTitle className="font-display">Vincular à conta LivePet</DialogTitle>
             <DialogDescription>
-              Peça ao tutor o código do QR do pet: no Cartão Animal, ele toca em "Copiar link" e envia para você. O
-              tutor recebe o pedido e precisa aprovar.
+              Peça ao tutor o link do Cartão Animal do pet: é só tocar em "Copiar link" e enviar para você. O tutor
+              recebe o pedido e precisa aprovar.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmitLink} className="space-y-4" noValidate>
