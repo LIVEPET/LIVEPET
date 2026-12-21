@@ -1,4 +1,6 @@
 """Aprovação de vínculo: quais atendimentos da clínica passam a ser do pet."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -9,6 +11,7 @@ from app.api.deps import get_db
 from app.core.database import Base
 from app.main import app
 from app.models.clinic_appointment import ClinicAppointment
+from app.models.clinic_link_request import ClinicPetLinkRequest
 from app.models.pet import Pet
 
 engine = create_engine(
@@ -90,6 +93,13 @@ def _pedir(client, clinica, pet_id, local=None):
     return r.json()["id"]
 
 
+def _passaram_8_dias(pedido):
+    """Depois de recusa ou de vínculo desfeito a clínica espera 7 dias para pedir de novo."""
+    with Sessao() as db:
+        db.get(ClinicPetLinkRequest, pedido).atualizado_em = datetime.now(timezone.utc) - timedelta(days=8)
+        db.commit()
+
+
 def _responder(client, tutor, pedido, acao="aprovar"):
     return client.post(
         f"/api/v1/pets/solicitacoes-clinica/{pedido}/responder", headers=tutor, json={"acao": acao}
@@ -154,7 +164,7 @@ def test_tutor_com_dois_pets_de_mesmo_nome_nao_liga_sozinho(client, segundo_nome
     segundo = _atendimento(client, clinica, "Luna", *ANA)
     do_thor = _atendimento(client, clinica, "Thor", *ANA)
 
-    for pet, local in ((luna, primeiro), (outra, segundo), (outra, None)):
+    for pet, local in ((luna, primeiro), (outra, segundo)):
         assert _responder(client, tutor, _pedir(client, clinica, pet, local)).status_code == 200
     assert (_ligado(primeiro), _ligado(segundo)) == (None, None)
 
@@ -249,8 +259,10 @@ def test_pedido_novo_vale_depois_de_uma_recusa(client):
     pet = _pet(client, tutor, "Thor")
     atendimento = _atendimento(client, clinica, "Thor", *ANA)
 
-    assert _responder(client, tutor, _pedir(client, clinica, pet), "recusar").status_code == 200
+    recusado = _pedir(client, clinica, pet)
+    assert _responder(client, tutor, recusado, "recusar").status_code == 200
     assert _ligado(atendimento) is None
+    _passaram_8_dias(recusado)
     assert _responder(client, tutor, _pedir(client, clinica, pet)).status_code == 200
     assert _ligado(atendimento) == pet
 
@@ -303,12 +315,18 @@ def test_pedido_novo_liga_depois_de_corrigir_a_ficha(client):
     tutor, clinica = _tutor(client, *ANA), _clinica(client)
     pet = _pet(client, tutor, "Thor")
     atendimento = _atendimento(client, clinica, "Thor", "Ana", ANA[1])
-    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    pedido = _pedir(client, clinica, pet, atendimento)
+    assert _responder(client, tutor, pedido).status_code == 200
     assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None
 
     r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"tutor": ANA[0]})
     assert r.status_code == 200
-    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    # Com o vínculo já aprovado não nasce pedido novo: o mesmo pedido volta.
+    assert _pedir(client, clinica, pet, atendimento) == pedido
+    assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None
+    # A clínica liga a ficha ao pet pelo próprio atendimento, já que o vínculo está aprovado.
+    r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"pet_id": pet})
+    assert r.status_code == 200
     assert _paciente(client, clinica, atendimento)["linked_pet_id"] == pet
 
 

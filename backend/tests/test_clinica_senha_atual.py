@@ -79,12 +79,12 @@ class TestClinicaSenhaAtual(unittest.TestCase):
         me = self.client.get("/api/clinicas/me", headers=self.headers).json()
         self.assertEqual(me["email"], EMAIL)
 
-    def test_trocar_email_com_senha_atual_certa_funciona_e_mantem_sessao(self):
+    def test_trocar_email_com_senha_atual_certa_funciona_e_encerra_a_sessao(self):
         resp = self._perfil({"email": "Novo@Clinica-Teste.com", "senha_atual": SENHA})
         self.assertEqual(resp.status_code, 200, resp.text)
         self.assertEqual(resp.json()["email"], "novo@clinica-teste.com")
-        # Trocar só o e-mail não encerra a sessão atual.
-        self.assertEqual(self.client.get("/api/clinicas/me", headers=self.headers).status_code, 200)
+        # Trocar o e-mail encerra as sessões abertas antes da troca.
+        self.assertEqual(self.client.get("/api/clinicas/me", headers=self.headers).status_code, 401)
         self._entrar(SENHA, email="novo@clinica-teste.com")
 
     def test_mesmo_email_nao_pede_senha_atual(self):

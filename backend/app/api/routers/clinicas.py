@@ -1,4 +1,4 @@
-from datetime import date as date_type, datetime, timezone
+from datetime import date as date_type, datetime, timedelta, timezone
 from typing import List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Request, status
 from fastapi.responses import HTMLResponse
@@ -78,11 +78,12 @@ router = APIRouter(tags=["Clínicas"], dependencies=[Depends(_trava_da_conferenc
 
 
 def _registered_pet(db, pet_id, clinic_id=None):
+    """Com clinic_id, pet sem vínculo aprovado e pet inexistente respondem igual (404, mesma mensagem)."""
+    if clinic_id is not None:
+        return _linked_pet(db, clinic_id, pet_id)
     pet = db.get(Pet, pet_id)
     if not pet:
         raise HTTPException(status_code=404, detail="Pet não encontrado.")
-    if clinic_id is not None and not _approved_link(db, clinic_id, pet_id):
-        raise HTTPException(status_code=403, detail="O tutor deve aprovar o vínculo com a clínica.")
     return pet
 
 
@@ -98,6 +99,9 @@ def _linked_pet(db, clinic_id, pet_id):
     if not pet or not _approved_link(db, clinic_id, pet_id):
         raise HTTPException(status_code=404, detail="Pet não encontrado.")
     return pet
+
+
+ESPERA_NOVO_PEDIDO = timedelta(days=7)
 
 
 def _agora_utc():
@@ -441,7 +445,7 @@ def update_clinic_profile(
     Permite alteração de nome, telefone, WhatsApp, CRMV, CNPJ, endereço, texto sobre,
     logotipo/foto e senha de acesso. Apenas os campos enviados serão atualizados.
     Para alterar o e-mail ou a senha é preciso informar a senha atual (`senha_atual`).
-    Ao alterar a senha, as sessões abertas antes da troca são encerradas.
+    Ao alterar o e-mail ou a senha, as sessões abertas antes da troca são encerradas.
     """
     muda_email = bool(update_data.email) and update_data.email.lower() != current_clinic.email.lower()
     muda_senha = bool(update_data.senha)
@@ -472,6 +476,8 @@ def update_clinic_profile(
                 detail="Este e-mail já está em uso por outra clínica.",
             )
         current_clinic.email = update_data.email.lower()
+        # Trocar o e-mail também encerra as sessões abertas antes da troca.
+        current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
 
     if update_data.nome is not None:
         current_clinic.nome = update_data.nome
@@ -498,7 +504,8 @@ def update_clinic_profile(
         current_clinic.equipe = update_data.equipe
     if muda_senha:
         current_clinic.senha_hash = get_password_hash(update_data.senha)
-        current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
+        if not muda_email:
+            current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
 
     db.commit()
     db.refresh(current_clinic)
@@ -944,6 +951,13 @@ def update_clinic_patient(
 )
 def delete_clinic_patient(
     patient_id: str,
+    pet: bool = Query(
+        False,
+        description=(
+            "Falso (padrão): o número é o de um atendimento da ficha local da própria clínica. "
+            "Verdadeiro: o número é o do pet cadastrado (pet_id) com vínculo aprovado."
+        ),
+    ),
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
@@ -951,40 +965,52 @@ def delete_clinic_patient(
     Arquiva os atendimentos da ficha do paciente; nada é apagado e dá para restaurar.
     O vínculo com o tutor termina: pedido pendente vira "cancelado" e aprovado vira "desfeito".
     Restaurar o atendimento não devolve o vínculo. Não mexe na conta do tutor nem nos dados dele.
+
+    O número nunca é adivinhado: sem `pet=true` ele é de um atendimento ativo da própria clínica;
+    com `pet=true` ele é o do pet cadastrado e a clínica precisa ter o vínculo aprovado. Número que
+    não é da clínica responde 404 e nada é arquivado.
     """
-    alvo = None
-    if patient_id.isdigit():
+    nao_achou = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paciente não encontrado.")
+    if not patient_id.isdigit():
+        raise nao_achou
+    numero = int(patient_id)
+
+    if pet:
+        _linked_pet(db, current_clinic.id, numero)
+        ids = [
+            a.id for a in _ativos(db.query(ClinicAppointment)).filter(
+                ClinicAppointment.clinic_id == current_clinic.id,
+                ClinicAppointment.pet_id == numero,
+            ).all()
+        ]
+        alvo = None
+    else:
         alvo = _ativos(db.query(ClinicAppointment)).filter(
-            ClinicAppointment.id == int(patient_id),
+            ClinicAppointment.id == numero,
             ClinicAppointment.clinic_id == current_clinic.id,
         ).first()
-
-    arquivados = 0
-    if alvo:
+        if not alvo:
+            raise nao_achou
         ids = [a.id for a in _atendimentos_do_paciente(db, current_clinic.id, alvo, arquivados=False)]
-        arquivados = (
-            db.query(ClinicAppointment)
-            .filter(
-                ClinicAppointment.id.in_(ids),
-                ClinicAppointment.clinic_id == current_clinic.id,
-                ClinicAppointment.arquivado_em.is_(None),
-            )
-            .update({ClinicAppointment.arquivado_em: _agora_utc()}, synchronize_session=False)
+
+    arquivados = (
+        db.query(ClinicAppointment)
+        .filter(
+            ClinicAppointment.id.in_(ids),
+            ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.is_(None),
         )
-        if alvo.pet_id:
-            # Só o vínculo daquele pet.
-            _encerrar_pedidos(db, current_clinic.id, ClinicPetLinkRequest.pet_id == alvo.pet_id)
-        else:
-            _encerrar_pedidos(
-                db, current_clinic.id, ClinicPetLinkRequest.local_patient_id.in_([str(i) for i in ids])
-            )
+        .update({ClinicAppointment.arquivado_em: _agora_utc()}, synchronize_session=False)
+    )
+    if pet:
+        _encerrar_pedidos(db, current_clinic.id, ClinicPetLinkRequest.pet_id == numero)
+    elif alvo.pet_id:
+        # Só o vínculo daquele pet.
+        _encerrar_pedidos(db, current_clinic.id, ClinicPetLinkRequest.pet_id == alvo.pet_id)
     else:
-        # Sem ficha ativa com este número: só cancela o que ficou pendente para ele.
-        db.query(ClinicPetLinkRequest).filter(
-            ClinicPetLinkRequest.clinic_id == current_clinic.id,
-            ClinicPetLinkRequest.local_patient_id == str(patient_id),
-            ClinicPetLinkRequest.status == "pendente",
-        ).update({ClinicPetLinkRequest.status: "cancelado"}, synchronize_session=False)
+        _encerrar_pedidos(
+            db, current_clinic.id, ClinicPetLinkRequest.local_patient_id.in_([str(i) for i in ids])
+        )
 
     db.commit()
     return {
@@ -1129,17 +1155,32 @@ def request_pet_link(
             detail="Pet não encontrado no LivePet. Confira o código do pet.",
         )
 
-    existing = (
-        db.query(ClinicPetLinkRequest)
-        .filter(
-            ClinicPetLinkRequest.clinic_id == current_clinic.id,
-            ClinicPetLinkRequest.pet_id == pet.id,
-            ClinicPetLinkRequest.status == "pendente",
-        )
-        .first()
+    do_par = db.query(ClinicPetLinkRequest).filter(
+        ClinicPetLinkRequest.clinic_id == current_clinic.id,
+        ClinicPetLinkRequest.pet_id == pet.id,
     )
-    if existing:
-        return _resposta_do_pedido(current_clinic, existing)
+    # Já aprovado ou pendente: devolve o pedido que existe, sem criar outro.
+    for situacao_atual in ("aprovado", "pendente"):
+        existing = do_par.filter(ClinicPetLinkRequest.status == situacao_atual).order_by(
+            ClinicPetLinkRequest.id.desc()
+        ).first()
+        if existing:
+            return _resposta_do_pedido(current_clinic, existing)
+    # Depois de recusado ou desfeito, só dá para pedir de novo para este pet depois de 7 dias.
+    ultimo = do_par.filter(ClinicPetLinkRequest.status.in_(("recusado", "desfeito"))).order_by(
+        ClinicPetLinkRequest.atualizado_em.desc()
+    ).first()
+    if ultimo and ultimo.atualizado_em is not None:
+        quando = ultimo.atualizado_em
+        if quando.tzinfo is None:
+            quando = quando.replace(tzinfo=timezone.utc)
+        falta = int((quando + ESPERA_NOVO_PEDIDO - _agora_utc()).total_seconds())
+        if falta > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
+                headers={"Retry-After": str(falta)},
+            )
 
     req = ClinicPetLinkRequest(
         clinic_id=current_clinic.id,

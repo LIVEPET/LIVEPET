@@ -78,7 +78,7 @@ def test_catalog_details_and_consent(api):
     client, headers, payload, engine = api
     assert client.get("/api/clinicas/pacientes?cadastrados=true", headers=headers).json() == []
     assert client.get("/api/clinicas/pacientes/1", headers=headers).status_code == 404
-    assert client.post("/api/clinicas/agendamentos", headers=headers, json=payload).status_code == 403
+    assert client.post("/api/clinicas/agendamentos", headers=headers, json=payload).status_code == 404
     approve(engine)
     catalog = client.get("/api/clinicas/pacientes?cadastrados=true", headers=headers).json()
     assert catalog[0]["id"] == 1

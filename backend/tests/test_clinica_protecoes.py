@@ -108,6 +108,13 @@ def vincular(engine, clinic_id, pet_id, status="aprovado", local=None):
         return pedido.id
 
 
+def envelhecer(engine, pedido_id, dias):
+    from datetime import datetime, timedelta, timezone
+    with Session(engine) as db:
+        db.get(ClinicPetLinkRequest, pedido_id).atualizado_em = datetime.now(timezone.utc) - timedelta(days=dias)
+        db.commit()
+
+
 def situacao(engine, pedido_id):
     with Session(engine) as db:
         return db.get(ClinicPetLinkRequest, pedido_id).status
@@ -261,7 +268,7 @@ def test_restaurar_nao_devolve_o_vinculo(client, banco):
     # novo acesso só com novo pedido aprovado
     assert client.post(f"{ROTA}/agendamentos", headers=clinica(1), json=dict(
         pet_name="Luna", species="Gato", tutor="Tutor Um", phone="62999990001", service="Consulta",
-        time="10:00", pet_id=1)).status_code == 403
+        time="10:00", pet_id=1)).status_code == 404
 
 
 def test_restaurar_paciente_traz_so_os_arquivados_junto_com_ele(client, banco):
@@ -319,7 +326,7 @@ def test_ficha_sem_pet_agrupa_por_nome_e_so_cancela_o_pedido_dela(client, banco)
 def test_clinica_nao_arquiva_paciente_de_outra_clinica(client, banco):
     pedido = vincular(banco, 1, 1)
     a = atender(client, pet_id=1)
-    assert client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(2)).status_code == 200  # mesmo código de sempre
+    assert client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(2)).status_code == 404
     assert arquivado_em(banco, a) is None
     assert situacao(banco, pedido) == "aprovado"
     assert client.put(f"{ROTA}/pacientes/{a}", headers=clinica(2), json={"name": "Invasão"}).status_code == 200
@@ -418,9 +425,9 @@ def test_tutor_desfaz_e_a_clinica_perde_leitura_e_escrita(client, banco):
     # escrita: novo atendimento e troca de pet exigem vínculo
     novo = dict(pet_name="Luna", species="Gato", tutor="Tutor Um", phone="62999990001", service="Consulta",
                 time="10:00", pet_id=1)
-    assert client.post(f"{ROTA}/agendamentos", headers=clinica(1), json=novo).status_code == 403
+    assert client.post(f"{ROTA}/agendamentos", headers=clinica(1), json=novo).status_code == 404
     outro = atender(client)
-    assert client.put(f"{ROTA}/agendamentos/{outro}", headers=clinica(1), json={"pet_id": 1}).status_code == 403
+    assert client.put(f"{ROTA}/agendamentos/{outro}", headers=clinica(1), json={"pet_id": 1}).status_code == 404
     # concluir um atendimento antigo não escreve mais no pet do tutor
     with Session(banco) as db:
         antes = (db.get(Pet, 1).peso, db.query(MedicalRecord).count())
@@ -550,6 +557,9 @@ def test_novo_pedido_aprovado_devolve_o_acesso_e_o_elo_guardado(client, banco):
     a = atender(client, pet_id=1)
     client.post(f"{TUTOR_ROTA}/{pedido}/desfazer", headers=tutor(1))
     assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404
+    assert client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1),
+                       json={"pet_identifier": codigo(banco, 1)}).status_code == 429   # espera de 7 dias
+    envelhecer(banco, pedido, 8)
 
     novo = client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, 1)})
     assert novo.status_code == 201 and novo.json()["status"] == "pendente" and novo.json()["id"] != pedido
@@ -670,3 +680,265 @@ def test_trocar_email_ou_senha_pede_a_senha_atual(client, banco):
     # a sessão aberta antes da troca é encerrada
     assert client.get(f"{ROTA}/agendamentos", headers=sessao).status_code == 401
     assert client.post(f"{ROTA}/login", json={"email": "um@example.com", "senha": "outra12345"}).status_code == 200
+
+
+# ---------------------------------------------------------------------------------------------
+# Correções da revisão (P1b)
+# ---------------------------------------------------------------------------------------------
+
+# A1. Arquivar paciente: número de ficha local e pet cadastrado são coisas separadas
+
+def test_a1_numero_sem_pet_true_e_sempre_atendimento_da_propria_clinica(client, banco):
+    rex = atender(client, pet_name="Rex", tutor_nome="Ana")      # atendimento 1, sem pet
+    mimi = atender(client, pet_name="Mimi", tutor_nome="Bia")    # atendimento 2, sem pet
+    pedido_thor = vincular(banco, 1, 2)                           # o pet 2 tem o mesmo número do atendimento 2
+    de_outra_clinica = atender(client, clinica(2), pet_name="Zeca", tutor_nome="Caio")
+
+    for numero in (de_outra_clinica, 9999, "abc", "0"):
+        resposta = client.delete(f"{ROTA}/pacientes/{numero}", headers=clinica(1))
+        assert resposta.status_code == 404, (numero, resposta.text)
+    assert arquivado_em(banco, de_outra_clinica) is None
+    assert situacao(banco, pedido_thor) == "aprovado"
+    assert sorted(ids_da_agenda(client)) == sorted([rex, mimi])
+
+    # número de ficha de verdade continua arquivando só aquela ficha
+    assert client.delete(f"{ROTA}/pacientes/{rex}", headers=clinica(1)).status_code == 200
+    assert ids_da_agenda(client) == [mimi] and situacao(banco, pedido_thor) == "aprovado"
+    # e um pedido pendente de outra ficha local não é cancelado por número solto
+    pendente = vincular(banco, 1, 3, "pendente", local="777")
+    assert client.delete(f"{ROTA}/pacientes/777", headers=clinica(1)).status_code == 404
+    assert situacao(banco, pendente) == "pendente"
+
+
+def test_a1_pet_cadastrado_so_por_pet_true_e_nunca_pega_o_atendimento_de_mesmo_numero(client, banco):
+    atender(client, pet_name="Rex", tutor_nome="Ana")
+    mimi = atender(client, pet_name="Mimi", tutor_nome="Bia")    # atendimento 2
+    pedido_thor = vincular(banco, 1, 2)                           # pet 2 aprovado
+    pendente_thor = vincular(banco, 1, 2, "pendente")
+    outra_clinica = vincular(banco, 2, 2)
+
+    resposta = client.delete(f"{ROTA}/pacientes/2?pet=true", headers=clinica(1))
+
+    assert resposta.status_code == 200, resposta.text
+    assert resposta.json()["arquivados"] == 0
+    assert arquivado_em(banco, mimi) is None                      # o atendimento 2 é de outro animal: intocado
+    assert situacao(banco, pedido_thor) == "desfeito" and situacao(banco, pendente_thor) == "cancelado"
+    assert situacao(banco, outra_clinica) == "aprovado"
+    assert client.get(f"{ROTA}/pacientes/2", headers=clinica(1)).status_code == 404
+    assert client.get(f"{ROTA}/pacientes/2", headers=clinica(2)).status_code == 200
+
+
+def test_a1_pet_true_arquiva_so_os_atendimentos_daquele_pet(client, banco):
+    vincular(banco, 1, 1)
+    atender(client, pet_name="Zeca", tutor_nome="Caio")            # só para o número do pet não coincidir com o do atendimento
+    do_pet = atender(client, pet_id=1)
+    do_pet_2 = atender(client, pet_id=1, data="2026-10-29")
+    outro_pet = vincular(banco, 1, 2)
+    do_outro = atender(client, pet_id=2, pet_name="Thor")
+    sem_pet = atender(client, pet_name="Luna", tutor_nome="Tutor Um")   # mesmo nome, sem pet_id
+
+    resposta = client.delete(f"{ROTA}/pacientes/1?pet=true", headers=clinica(1))
+
+    assert resposta.status_code == 200 and resposta.json()["arquivados"] == 2
+    assert sorted(ids_dos_arquivados(client)) == sorted([do_pet, do_pet_2])
+    assert len(ids_da_agenda(client)) == 3 and do_outro in ids_da_agenda(client) and sem_pet in ids_da_agenda(client)
+    assert situacao(banco, outro_pet) == "aprovado"
+
+
+def test_a1_pet_true_sem_vinculo_e_pet_inexistente_respondem_igual_e_nada_muda(client, banco):
+    pedido = vincular(banco, 2, 3)                                 # o pet 3 só é da clínica 2
+    atender(client, pet_name="Rex", tutor_nome="Ana")
+    sem_vinculo = client.delete(f"{ROTA}/pacientes/3?pet=true", headers=clinica(1))
+    inexistente = client.delete(f"{ROTA}/pacientes/9999?pet=true", headers=clinica(1))
+    assert sem_vinculo.status_code == inexistente.status_code == 404
+    assert sem_vinculo.json() == inexistente.json()
+    assert situacao(banco, pedido) == "aprovado"
+    assert len(ids_da_agenda(client)) == 1
+    # pedido só pendente também não dá direito a mexer no pet
+    pendente = vincular(banco, 1, 2, "pendente")
+    assert client.delete(f"{ROTA}/pacientes/2?pet=true", headers=clinica(1)).status_code == 404
+    assert situacao(banco, pendente) == "pendente"
+
+
+# B1. Pet sem vínculo e pet inexistente respondem igual
+
+def test_b1_pet_sem_vinculo_e_pet_inexistente_respondem_igual(client, banco):
+    vincular(banco, 1, 1)
+    meu = atender(client, pet_id=1)
+    novo = dict(pet_name="Luna", species="Gato", tutor="Tutor Dois", phone="62999990002", service="Consulta", time="10:00")
+
+    def par(pedido):
+        sem_vinculo, inexistente = pedido(3), pedido(9999)         # pet 3 existe, mas não é desta clínica
+        assert sem_vinculo.status_code == inexistente.status_code == 404, (sem_vinculo.text, inexistente.text)
+        assert sem_vinculo.json() == inexistente.json()
+
+    par(lambda p: client.post(f"{ROTA}/agendamentos", headers=clinica(1), json={**novo, "pet_id": p}))
+    par(lambda p: client.post(f"{ROTA}/atendimentos", headers=clinica(1), json={**novo, "pet_id": p}))
+    par(lambda p: client.post(f"{ROTA}/pacientes/{p}/atendimentos", headers=clinica(1), json=novo))
+    par(lambda p: client.put(f"{ROTA}/agendamentos/{meu}", headers=clinica(1), json={"pet_id": p}))
+    par(lambda p: client.get(f"{ROTA}/pacientes/{p}", headers=clinica(1)))
+    par(lambda p: client.get(f"{ROTA}/pacientes/{p}/atendimentos", headers=clinica(1)))
+
+
+# B2. Trocar o e-mail encerra as sessões antigas
+
+def test_b2_trocar_o_email_encerra_as_sessoes_abertas(client, banco):
+    def entrar(email, senha="senha123"):
+        r = client.post(f"{ROTA}/login", json={"email": email, "senha": senha})
+        assert r.status_code == 200, r.text
+        return {"Authorization": "Bearer " + r.json()["access_token"]}
+
+    sessao = entrar("um@example.com")
+    outra_sessao = entrar("um@example.com")
+    # mudar só o nome não encerra nada
+    assert client.put(f"{ROTA}/perfil", headers=sessao, json={"nome": "Nome Novo"}).status_code == 200
+    assert client.get(f"{ROTA}/agendamentos", headers=outra_sessao).status_code == 200
+    # trocar o e-mail encerra todas as sessões abertas antes
+    assert client.put(f"{ROTA}/perfil", headers=sessao,
+                      json={"email": "novo@example.com", "senha_atual": "senha123"}).status_code == 200
+    assert client.get(f"{ROTA}/agendamentos", headers=sessao).status_code == 401
+    assert client.get(f"{ROTA}/agendamentos", headers=outra_sessao).status_code == 401
+    assert client.get(f"{ROTA}/agendamentos", headers=entrar("novo@example.com")).status_code == 200
+    # trocar e-mail e senha juntos sobe a versão e continua funcionando depois
+    nova = entrar("novo@example.com")
+    assert client.put(f"{ROTA}/perfil", headers=nova, json={
+        "email": "outro@example.com", "senha": "outra12345", "senha_atual": "senha123"}).status_code == 200
+    assert client.get(f"{ROTA}/agendamentos", headers=nova).status_code == 401
+    assert client.get(f"{ROTA}/agendamentos", headers=entrar("outro@example.com", "outra12345")).status_code == 200
+    # repetir o mesmo e-mail (só outra caixa) não é troca e não encerra
+    atual = entrar("outro@example.com", "outra12345")
+    assert client.put(f"{ROTA}/perfil", headers=atual, json={"email": "OUTRO@example.com"}).status_code == 200
+    assert client.get(f"{ROTA}/agendamentos", headers=atual).status_code == 200
+
+
+# B3. Sem pedido repetido; espera de 7 dias depois de recusa ou de vínculo desfeito
+
+def _pedidos_da_clinica(banco, clinic_id=1, pet_id=1):
+    with Session(banco) as db:
+        return db.query(ClinicPetLinkRequest).filter_by(clinic_id=clinic_id, pet_id=pet_id).count()
+
+
+def test_b3_ja_aprovado_ou_pendente_devolve_o_pedido_que_existe(client, banco):
+    aprovado = vincular(banco, 1, 1)
+    resposta = client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, 1)})
+    assert resposta.status_code == 201 and resposta.json()["id"] == aprovado and resposta.json()["status"] == "aprovado"
+    assert _pedidos_da_clinica(banco) == 1
+
+    pendente = vincular(banco, 1, 2, "pendente")
+    resposta = client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, 2)})
+    assert resposta.json()["id"] == pendente and resposta.json()["status"] == "pendente"
+    assert _pedidos_da_clinica(banco, pet_id=2) == 1
+    # a outra clínica pode pedir normalmente
+    assert client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(2),
+                       json={"pet_identifier": codigo(banco, 1)}).json()["id"] != aprovado
+
+
+@pytest.mark.parametrize("estado", ["recusado", "desfeito"])
+def test_b3_depois_de_recusado_ou_desfeito_so_pede_de_novo_apos_7_dias(client, banco, estado):
+    from datetime import datetime, timedelta, timezone
+    pedido = vincular(banco, 1, 1, estado)
+    pedir = lambda c=1, pet=1: client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(c),
+                                           json={"pet_identifier": codigo(banco, pet)})
+    bloqueado = pedir()
+    assert bloqueado.status_code == 429, bloqueado.text
+    espera = int(bloqueado.headers["Retry-After"])
+    assert 6 * 86400 < espera <= 7 * 86400
+    assert "7 dias" in bloqueado.json()["detail"]
+    assert _pedidos_da_clinica(banco) == 1
+    # outro pet e outra clínica não são afetados
+    assert pedir(pet=2).status_code == 201
+    assert pedir(c=2).status_code == 201
+
+    def envelhecer(dias):
+        with Session(banco) as db:
+            db.get(ClinicPetLinkRequest, pedido).atualizado_em = datetime.now(timezone.utc) - timedelta(days=dias)
+            db.commit()
+
+    envelhecer(6)
+    assert pedir().status_code == 429
+    envelhecer(8)
+    liberado = pedir()
+    assert liberado.status_code == 201 and liberado.json()["status"] == "pendente" and liberado.json()["id"] != pedido
+
+
+def test_b3_recusado_e_desfeito_usam_o_mesmo_texto(client, banco):
+    vincular(banco, 1, 1, "recusado")
+    vincular(banco, 1, 2, "desfeito")
+    textos = {
+        client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, pet)}).json()["detail"]
+        for pet in (1, 2)
+    }
+    assert len(textos) == 1
+
+
+def test_b3_pedido_cancelado_pela_propria_clinica_nao_cria_espera(client, banco):
+    vincular(banco, 1, 1, "cancelado")
+    assert client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1),
+                       json={"pet_identifier": codigo(banco, 1)}).status_code == 201
+
+
+def test_b3_recusa_pelo_tutor_gera_a_espera(client, banco):
+    pedido = client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, 1)}).json()["id"]
+    assert client.post(f"{TUTOR_ROTA}/{pedido}/responder", headers=tutor(1), json={"acao": "recusar"}).status_code == 200
+    assert client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1),
+                       json={"pet_identifier": codigo(banco, 1)}).status_code == 429
+
+
+# Corridas de arquivar e restaurar (rodam também no PostgreSQL com CLINIC_TEST_DATABASE_URL)
+
+def _segurar_o_primeiro_update(banco, tabela, partes=2):
+    barreira = threading.Barrier(partes, timeout=30)
+    passou = threading.local()
+
+    def segurar(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("UPDATE") and tabela in statement and not getattr(passou, "sim", False):
+            passou.sim = True
+            barreira.wait()
+
+    event.listen(banco, "before_cursor_execute", segurar)
+    return lambda: event.remove(banco, "before_cursor_execute", segurar)
+
+
+def test_corrida_dois_cliques_em_arquivar_valem_um_so(client, banco):
+    a = atender(client)
+    soltar = _segurar_o_primeiro_update(banco, "clinic_appointments")
+    try:
+        respostas = ao_mesmo_tempo(
+            lambda: client.delete(f"{ROTA}/agendamentos/{a}", headers=clinica(1)),
+            lambda: client.delete(f"{ROTA}/agendamentos/{a}", headers=clinica(1)),
+        )
+    finally:
+        soltar()
+    assert sorted(r.status_code for r in respostas) == [204, 404], [r.text for r in respostas]
+    assert ids_dos_arquivados(client) == [a]
+
+
+def test_corrida_dois_cliques_em_restaurar_valem_um_so(client, banco):
+    a = atender(client)
+    client.delete(f"{ROTA}/agendamentos/{a}", headers=clinica(1))
+    soltar = _segurar_o_primeiro_update(banco, "clinic_appointments")
+    try:
+        respostas = ao_mesmo_tempo(
+            lambda: client.post(f"{ROTA}/agendamentos/{a}/restaurar", headers=clinica(1)),
+            lambda: client.post(f"{ROTA}/agendamentos/{a}/restaurar", headers=clinica(1)),
+        )
+    finally:
+        soltar()
+    assert sorted(r.status_code for r in respostas) == [200, 409], [r.text for r in respostas]
+    assert ids_da_agenda(client) == [a]
+
+
+def test_corrida_arquivar_paciente_e_desfazer_ao_mesmo_tempo_terminam_desfeito(client, banco):
+    pedido = vincular(banco, 1, 1)
+    a = atender(client, pet_id=1)
+    soltar = _segurar_o_primeiro_update(banco, "clinic_pet_link_requests")
+    try:
+        respostas = ao_mesmo_tempo(
+            lambda: client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(1)),
+            lambda: client.post(f"{TUTOR_ROTA}/{pedido}/desfazer", headers=tutor(1)),
+        )
+    finally:
+        soltar()
+    assert all(r.status_code in (200, 409) for r in respostas), [r.text for r in respostas]
+    assert situacao(banco, pedido) == "desfeito"
+    assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404
