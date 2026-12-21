@@ -528,7 +528,8 @@ export const petsService = {
   },
 
   /**
-   * Lista solicitações de vínculo de clínicas pendentes para os pets do tutor
+   * Lista os pedidos de vínculo das clínicas para os pets do tutor, em qualquer situação
+   * (pendente, aprovado, recusado, desfeito ou cancelado)
    */
   async listClinicLinkRequests() {
     return apiFetch("/api/v1/pets/solicitacoes-clinica");
@@ -541,6 +542,15 @@ export const petsService = {
     return apiFetch(`/api/v1/pets/solicitacoes-clinica/${requestId}/responder`, {
       method: "POST",
       body: { acao: action },
+    });
+  },
+
+  /**
+   * O tutor desfaz um vínculo aprovado: a clínica deixa de ver os dados do pet
+   */
+  async undoClinicLink(requestId) {
+    return apiFetch(`/api/v1/pets/solicitacoes-clinica/${requestId}/desfazer`, {
+      method: "POST",
     });
   },
 };
@@ -806,11 +816,28 @@ export const clinicService = {
   },
 
   /**
-   * Exclui um agendamento do banco de dados
+   * Arquiva um atendimento: ele sai da agenda e das listas e continua guardado
    */
   async deleteAppointment(id) {
     return apiFetch(`/api/clinicas/atendimentos/${id}`, {
       method: "DELETE",
+    });
+  },
+
+  /**
+   * Lista os atendimentos arquivados da clínica
+   */
+  async listArchivedAppointments() {
+    return apiFetch("/api/clinicas/agendamentos/arquivados");
+  },
+
+  /**
+   * Restaura um atendimento arquivado. Com paciente: true, pede ao servidor
+   * os outros atendimentos da mesma ficha arquivados na mesma hora.
+   */
+  async restoreAppointment(id, { paciente = false } = {}) {
+    return apiFetch(`/api/clinicas/agendamentos/${id}/restaurar${paciente ? "?paciente=true" : ""}`, {
+      method: "POST",
     });
   },
 
@@ -832,7 +859,7 @@ export const clinicService = {
   },
 
   /**
-   * Remove paciente e seus registros da clínica
+   * Arquiva o paciente: os atendimentos dele saem das listas e continuam guardados
    */
   async deletePatient(id) {
     return apiFetch(`/api/clinicas/pacientes/${id}`, {

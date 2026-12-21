@@ -1,0 +1,97 @@
+// Regras pequenas das proteções da clínica: ficha na lista de arquivados e código do QR do pet.
+
+const limpo = (texto) => String(texto ?? "").trim().toLowerCase();
+
+/** Mesmo pet e mesmo tutor formam a mesma ficha. */
+export const chaveDaFicha = (petName, tutor) => `${limpo(petName)}|${limpo(tutor)}`;
+
+/**
+ * Junta os atendimentos arquivados por ficha e tira as fichas que continuam na lista de pacientes.
+ * Devolve, por ficha: chave, nome, espécie, tutor, quando foi arquivada (o mais recente) e os atendimentos.
+ */
+export const fichasArquivadas = (arquivados = [], pacientes = []) => {
+  const ativas = new Set(pacientes.map((p) => chaveDaFicha(p.name, p.tutor)));
+  const fichas = new Map();
+  arquivados.forEach((a) => {
+    const chave = chaveDaFicha(a.petName, a.tutor);
+    if (ativas.has(chave)) return;
+    const ficha = fichas.get(chave) || {
+      chave,
+      name: a.petName,
+      species: a.species || "",
+      tutor: a.tutor || "",
+      arquivadoEm: null,
+      atendimentos: [],
+    };
+    ficha.atendimentos.push(a);
+    if (a.arquivadoEm && (!ficha.arquivadoEm || a.arquivadoEm > ficha.arquivadoEm)) ficha.arquivadoEm = a.arquivadoEm;
+    fichas.set(chave, ficha);
+  });
+  return [...fichas.values()];
+};
+
+/**
+ * "21/12/2026 às 14:30", no horário do aparelho, ou vazio se a data não vier.
+ * O servidor marca a hora em UTC; se ela vier sem fuso, é lida como UTC.
+ */
+export const quandoArquivou = (iso) => {
+  const texto = String(iso ?? "").trim();
+  const comFuso = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(texto) || !texto.includes("T") ? texto : `${texto}Z`;
+  const data = texto ? new Date(comFuso) : null;
+  if (!data || Number.isNaN(data.getTime())) return "";
+  const dia = data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const hora = data.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `${dia} às ${hora}`;
+};
+
+export const CODIGO_DO_PET = {
+  vazio: "Cole o link do Cartão Animal ou digite o código do QR do pet.",
+  numero:
+    "Só o número do pet não serve. É preciso o código do QR: peça ao tutor para tocar em \"Copiar link\" no Cartão Animal e enviar para você.",
+  linkSemCodigo: "Este link não traz o código do pet. Peça ao tutor o link copiado no Cartão Animal.",
+  formato: "O código do QR não tem espaços. Cole o link inteiro ou só o código.",
+  naoAchado: "Não achamos um pet com este código. Confira com o tutor se o link foi copiado inteiro.",
+  limite: "Limite de 20 pedidos por hora atingido. Espere cerca de uma hora e tente de novo.",
+};
+
+/**
+ * Lê o que a clínica digitou ou colou e devolve { codigo } ou { erro }.
+ * Aceita o código sozinho ou o link do cartão do pet (/cartao?token=...).
+ */
+export const lerCodigoDoPet = (entrada) => {
+  const texto = String(entrada ?? "").trim();
+  if (!texto) return { erro: CODIGO_DO_PET.vazio };
+
+  const noLink = texto.match(/[?&]token=([^&#\s]*)/i);
+  if (noLink) {
+    let codigo = noLink[1];
+    try {
+      codigo = decodeURIComponent(codigo);
+    } catch {
+      /* fica como veio */
+    }
+    codigo = codigo.trim();
+    return codigo ? { codigo } : { erro: CODIGO_DO_PET.linkSemCodigo };
+  }
+  if (/^(https?:\/\/|www\.)/i.test(texto) || texto.includes("/")) return { erro: CODIGO_DO_PET.linkSemCodigo };
+  // O código do QR é longo; um número curto é o número do pet, que não vale mais.
+  if (/^#?\d{1,12}$/.test(texto)) return { erro: CODIGO_DO_PET.numero };
+  if (/\s/.test(texto)) return { erro: CODIGO_DO_PET.formato };
+  return { codigo: texto };
+};
+
+/** Texto para a clínica quando o servidor recusa o pedido de vínculo. */
+export const erroDoPedidoDeVinculo = (err) => {
+  if (err?.status === 404) return CODIGO_DO_PET.naoAchado;
+  if (err?.status === 429) return CODIGO_DO_PET.limite;
+  return err?.message || "Não foi possível enviar o pedido. Verifique sua conexão e tente de novo.";
+};
+
+/** Textos das confirmações de arquivar (conferidos pela equipe em 21/12/2026). */
+export const ARQUIVAR = {
+  atendimento: "Ele sai da agenda e das listas, mas continua guardado. Você pode restaurar na lista de arquivados.",
+  pacienteComVinculo:
+    "O paciente sai das listas, os registros ficam guardados e o vínculo com o tutor é encerrado. Restaurar não devolve o vínculo: faça um novo pedido e espere o tutor aprovar.",
+  pacienteSemVinculo:
+    "O paciente sai das listas, mas os registros ficam guardados. Você pode restaurar na lista de arquivados.",
+};

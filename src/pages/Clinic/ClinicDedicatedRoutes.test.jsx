@@ -198,18 +198,18 @@ describe("Etapa 4 — Rotas dedicadas da Clínica (Sem modais flutuantes)", () =
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("exibe confirmação de exclusão inline diretamente no card sem abrir alertdialog modal", async () => {
+  it("exibe confirmação de arquivar inline diretamente no card sem abrir alertdialog modal", async () => {
     renderAppWithRoutes("/clinica/agenda");
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
     openAppointmentMenu("Max");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Max" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Arquivar atendimento de Max" }));
 
     const inlineConfirm = await screen.findByRole("alertdialog");
-    expect(within(inlineConfirm).getByText("Excluir este atendimento?")).toBeInTheDocument();
+    expect(within(inlineConfirm).getByText("Arquivar este atendimento?")).toBeInTheDocument();
     expect(within(inlineConfirm).getByRole("button", { name: "Manter" })).toBeInTheDocument();
-    expect(within(inlineConfirm).getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+    expect(within(inlineConfirm).getByRole("button", { name: "Arquivar" })).toBeInTheDocument();
 
     // Cancelar mantém o registro
     fireEvent.click(within(inlineConfirm).getByRole("button", { name: "Manter" }));

@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import {
+  CODIGO_DO_PET,
+  erroDoPedidoDeVinculo,
+  fichasArquivadas,
+  lerCodigoDoPet,
+  quandoArquivou,
+} from "@/lib/clinicProtecoes";
+
+const CODIGO = "0123456789abcdef0123456789abcdef";
+
+describe("lerCodigoDoPet", () => {
+  it("aceita o código sozinho, com espaços nas pontas", () => {
+    expect(lerCodigoDoPet(`  ${CODIGO} `)).toEqual({ codigo: CODIGO });
+  });
+
+  it("tira o código do link do cartão colado", () => {
+    expect(lerCodigoDoPet(`https://livepet.exemplo/cartao?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
+    expect(lerCodigoDoPet(`/cartao?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
+    expect(lerCodigoDoPet(`https://livepet.exemplo/cartao?origem=qr&token=${CODIGO}#topo`)).toEqual({ codigo: CODIGO });
+  });
+
+  it("número sozinho explica que é preciso o código", () => {
+    expect(lerCodigoDoPet("42")).toEqual({ erro: CODIGO_DO_PET.numero });
+    expect(lerCodigoDoPet("#42")).toEqual({ erro: CODIGO_DO_PET.numero });
+  });
+
+  it("vazio, link sem código e texto com espaços têm aviso próprio", () => {
+    expect(lerCodigoDoPet("")).toEqual({ erro: CODIGO_DO_PET.vazio });
+    expect(lerCodigoDoPet(undefined)).toEqual({ erro: CODIGO_DO_PET.vazio });
+    expect(lerCodigoDoPet("https://livepet.exemplo/cartao")).toEqual({ erro: CODIGO_DO_PET.linkSemCodigo });
+    expect(lerCodigoDoPet("https://livepet.exemplo/cartao?token=")).toEqual({ erro: CODIGO_DO_PET.linkSemCodigo });
+    expect(lerCodigoDoPet("codigo do thor")).toEqual({ erro: CODIGO_DO_PET.formato });
+  });
+});
+
+describe("erroDoPedidoDeVinculo", () => {
+  it("404 e 429 viram textos claros; o resto usa a mensagem do servidor", () => {
+    expect(erroDoPedidoDeVinculo({ status: 404, message: "x" })).toBe(CODIGO_DO_PET.naoAchado);
+    expect(erroDoPedidoDeVinculo({ status: 429, message: "x" })).toBe(CODIGO_DO_PET.limite);
+    expect(erroDoPedidoDeVinculo({ status: 400, message: "Pedido já enviado." })).toBe("Pedido já enviado.");
+    expect(erroDoPedidoDeVinculo({})).toMatch(/Não foi possível enviar o pedido/);
+  });
+});
+
+describe("fichasArquivadas", () => {
+  const arquivado = (id, petName, tutor, arquivadoEm) => ({ id, petName, tutor, species: "Cão", arquivadoEm });
+
+  it("junta por pet e tutor, guarda a data mais recente e tira quem continua na lista de pacientes", () => {
+    const fichas = fichasArquivadas(
+      [
+        arquivado(1, "Mel", "Beto", "2026-12-20T10:00:00"),
+        arquivado(2, "mel ", "BETO", "2026-12-21T14:30:00"),
+        arquivado(3, "Thor", "Ana", "2026-12-21T09:00:00"),
+      ],
+      [{ name: "Thor", tutor: "Ana" }],
+    );
+
+    expect(fichas).toHaveLength(1);
+    expect(fichas[0]).toEqual(
+      expect.objectContaining({ name: "Mel", tutor: "Beto", arquivadoEm: "2026-12-21T14:30:00" }),
+    );
+    expect(fichas[0].atendimentos.map((a) => a.id)).toEqual([1, 2]);
+  });
+
+  it("sem arquivados devolve lista vazia", () => {
+    expect(fichasArquivadas()).toEqual([]);
+  });
+});
+
+describe("quandoArquivou", () => {
+  it("mostra dia e hora, ou nada se a data não vier", () => {
+    expect(quandoArquivou("2026-12-21T15:00:00Z")).toMatch(/^21\/12\/2026 às \d{2}:\d{2}$/);
+    // Hora sem fuso vem do servidor em UTC.
+    expect(quandoArquivou("2026-12-21T15:00:00")).toBe(quandoArquivou("2026-12-21T15:00:00Z"));
+    expect(quandoArquivou("2026-12-21T15:00:00+00:00")).toBe(quandoArquivou("2026-12-21T15:00:00Z"));
+    expect(quandoArquivou(null)).toBe("");
+    expect(quandoArquivou("não é data")).toBe("");
+  });
+});

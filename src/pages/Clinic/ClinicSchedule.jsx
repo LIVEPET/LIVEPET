@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   AlertTriangle,
+  Archive,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
@@ -22,7 +23,6 @@ import {
   Stethoscope,
   Syringe,
   Thermometer,
-  Trash2,
   User,
   XCircle,
 } from "lucide-react";
@@ -61,11 +61,13 @@ import {
   WhatsAppActionButton,
 } from "./ClinicReturnAndWhatsapp";
 import { dateBR } from "@/lib/clinicFormat";
+import { ARQUIVAR } from "@/lib/clinicProtecoes";
+import { ArchivedButton, ArchivedSheet, ArchiveInlineConfirm } from "./ClinicArchived";
 
 const filters = ["Todos", "Confirmado", "Aguardando", "Em atendimento", "Concluído", "Cancelado"];
 
 // Menu "Mais ações" de cada atendimento: deixa só a ação principal à vista e
-// mantém "Excluir" separado de "Cancelar", no fim da lista.
+// mantém "Arquivar" separado de "Cancelar", no fim da lista.
 const AppointmentActionsMenu = ({
   appointment: a,
   profile,
@@ -75,9 +77,12 @@ const AppointmentActionsMenu = ({
   onPrescription,
   onEdit,
   onCancel,
-  onDelete,
+  onArchive,
 }) => {
   const isOpen = a.status !== "Concluído" && a.status !== "Cancelado";
+  // A confirmação de arquivar abre quando o menu termina de fechar: assim o foco vai para ela
+  // em vez de voltar para este botão.
+  const pediuArquivar = useRef(false);
   const itemClass = "min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm";
   return (
     <DropdownMenu>
@@ -86,6 +91,7 @@ const AppointmentActionsMenu = ({
           type="button"
           variant="outline"
           size="icon"
+          id={`acoes-atendimento-${a.id}`}
           className="h-11 w-11 shrink-0 rounded-full"
           aria-label={`Mais ações do atendimento de ${a.petName}`}
           title="Mais ações"
@@ -93,7 +99,17 @@ const AppointmentActionsMenu = ({
           <MoreHorizontal className="h-5 w-5" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 rounded-2xl p-1.5">
+      <DropdownMenuContent
+        align="end"
+        className="w-60 rounded-2xl p-1.5"
+        onCloseAutoFocus={(e) => {
+          if (pediuArquivar.current) {
+            pediuArquivar.current = false;
+            e.preventDefault();
+            onArchive();
+          }
+        }}
+      >
         {showWhatsApp && (
           <DropdownMenuItem
             className={itemClass}
@@ -135,11 +151,13 @@ const AppointmentActionsMenu = ({
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className={`${itemClass} text-destructive focus:bg-destructive/10 focus:text-destructive`}
-          aria-label={`Excluir atendimento de ${a.petName}`}
-          onSelect={onDelete}
+          className={itemClass}
+          aria-label={`Arquivar atendimento de ${a.petName}`}
+          onSelect={() => {
+            pediuArquivar.current = true;
+          }}
         >
-          <Trash2 className="h-4 w-4" /> Excluir
+          <Archive className="h-4 w-4" /> Arquivar
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -179,7 +197,8 @@ const ClinicSchedule = () => {
     profile,
     addAppointment,
     updateAppointment,
-    deleteAppointment,
+    archiveAppointment,
+    restoreAppointments,
     updateAppointmentStatus,
     updateAppointmentPriority,
     concludeAppointment,
@@ -191,7 +210,9 @@ const ClinicSchedule = () => {
   const [filter, setFilter] = useState("Todos");
   const [dateFilter, setDateFilter] = useState("Hoje");
   const [query, setQuery] = useState("");
-  const [toDelete, setToDelete] = useState(null);
+  const [toArchive, setToArchive] = useState(null);
+  const [archiving, setArchiving] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   // Encaminha pré-preenchimento legado para a página dedicada de novo atendimento
   useEffect(() => {
@@ -246,12 +267,35 @@ const ClinicSchedule = () => {
     navigate(`/clinica/agenda/editar/${a.id}`);
   };
 
-  const confirmDelete = async () => {
-    const a = toDelete;
-    setToDelete(null);
-    if (!a) return;
-    await deleteAppointment(a.id);
-    toast("Atendimento excluído", { description: `${a.petName} — ${a.time}` });
+  // "Manter": fecha a confirmação e devolve o foco ao botão de ações do atendimento.
+  const keepAppointment = () => {
+    const id = toArchive?.id;
+    setToArchive(null);
+    if (id != null) {
+      window.requestAnimationFrame(() => document.getElementById(`acoes-atendimento-${id}`)?.focus());
+    }
+  };
+
+  // O atendimento só some da agenda depois que o servidor confirma. O aviso traz "Desfazer".
+  const confirmArchive = async () => {
+    const a = toArchive;
+    if (!a || archiving) return;
+    setArchiving(true);
+    const resposta = await archiveAppointment(a.id);
+    setArchiving(false);
+    setToArchive(null);
+    if (!resposta?.ok) return;
+    toast("Atendimento arquivado", {
+      description: `${a.petName} — ${a.time}. Está na lista de arquivados.`,
+      duration: 10000,
+      action: {
+        label: "Desfazer",
+        onClick: async () => {
+          const volta = await restoreAppointments([resposta.serverId]);
+          if (volta?.ok) toast.success(`Atendimento de ${a.petName} voltou para a agenda.`);
+        },
+      },
+    });
   };
 
   return (
@@ -336,6 +380,8 @@ const ClinicSchedule = () => {
               Quadro Kanban
             </Button>
           </div>
+
+          <ArchivedButton onClick={() => setArchivedOpen(true)} />
 
           <Button
             type="button"
@@ -470,43 +516,20 @@ const ClinicSchedule = () => {
                         }
                         onEdit={() => startEdit(a)}
                         onCancel={() => cancel(a)}
-                        onDelete={() => setToDelete(a)}
+                        onArchive={() => setToArchive(a)}
                       />
                     </div>
                   </div>
-                  {toDelete?.id === a.id && (
-                    <div
-                      role="alertdialog"
-                      aria-label="Confirmar exclusão de atendimento"
-                      className="w-full mt-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 flex flex-wrap items-center justify-between gap-3 text-xs"
-                    >
-                      <div className="space-y-0.5">
-                        <p className="font-semibold text-destructive">Excluir este atendimento?</p>
-                        <p className="text-muted-foreground">
-                          {toDelete.petName} — {dateBR(toDelete.date)} às {toDelete.time}. Ele some da agenda e do servidor. Para manter o registro, prefira "Cancelar".
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 rounded-full text-xs"
-                          onClick={() => setToDelete(null)}
-                        >
-                          Manter
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          className="h-8 rounded-full text-xs"
-                          onClick={confirmDelete}
-                        >
-                          Excluir
-                        </Button>
-                      </div>
-                    </div>
+                  {toArchive?.id === a.id && (
+                    <ArchiveInlineConfirm
+                      rotulo="Confirmar arquivamento de atendimento"
+                      pergunta="Arquivar este atendimento?"
+                      quem={`${toArchive.petName} — ${dateBR(toArchive.date)} às ${toArchive.time}.`}
+                      texto={ARQUIVAR.atendimento}
+                      ocupado={archiving}
+                      onManter={keepAppointment}
+                      onArquivar={confirmArchive}
+                    />
                   )}
                   {a.notes && (
                     <p className="w-full rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -662,7 +685,7 @@ const ClinicSchedule = () => {
                                   onDocuments={() => navigate(`/clinica/documentos/${a.id}`)}
                                   onEdit={() => startEdit(a)}
                                   onCancel={() => cancel(a)}
-                                  onDelete={() => setToDelete(a)}
+                                  onArchive={() => setToArchive(a)}
                                 />
                                 <Button
                                   size="sm"
@@ -724,39 +747,17 @@ const ClinicSchedule = () => {
                               </div>
                             )}
                           </div>
-                          {toDelete?.id === a.id && (
-                            <div
-                              role="alertdialog"
-                              aria-label="Confirmar exclusão de atendimento"
-                              className="w-full mt-2.5 rounded-xl border border-destructive/40 bg-destructive/10 p-3 flex flex-col gap-2 text-xs"
-                            >
-                              <div className="space-y-0.5">
-                                <p className="font-semibold text-destructive">Excluir este atendimento?</p>
-                                <p className="text-muted-foreground text-[11px]">
-                                  {toDelete.petName} — {dateBR(toDelete.date)} às {toDelete.time}.
-                                </p>
-                              </div>
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-7 px-2.5 rounded-full text-xs"
-                                  onClick={() => setToDelete(null)}
-                                >
-                                  Manter
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="destructive"
-                                  size="sm"
-                                  className="h-7 px-2.5 rounded-full text-xs"
-                                  onClick={confirmDelete}
-                                >
-                                  Excluir
-                                </Button>
-                              </div>
-                            </div>
+                          {toArchive?.id === a.id && (
+                            <ArchiveInlineConfirm
+                              compacto
+                              rotulo="Confirmar arquivamento de atendimento"
+                              pergunta="Arquivar este atendimento?"
+                              quem={`${toArchive.petName} — ${dateBR(toArchive.date)} às ${toArchive.time}.`}
+                              texto={ARQUIVAR.atendimento}
+                              ocupado={archiving}
+                              onManter={keepAppointment}
+                              onArquivar={confirmArchive}
+                            />
                           )}
                         </CardContent>
                       </Card>
@@ -775,6 +776,7 @@ const ClinicSchedule = () => {
         </div>
       )}
 
+      <ArchivedSheet open={archivedOpen} onOpenChange={setArchivedOpen} modo="atendimentos" />
     </div>
   );
 };
