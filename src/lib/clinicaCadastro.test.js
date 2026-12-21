@@ -44,6 +44,14 @@ describe("CRMV separado em estado e número", () => {
     expect(separarCrmv("12345")).toEqual({ uf: "", numero: "" });
     expect(separarCrmv("CRMV-XX 1")).toEqual({ uf: "", numero: "" });
   });
+  it("aceita de 1 a 8 dígitos no número, como o servidor", () => {
+    const passo2 = (crmvNumero) => errosDoPasso(2, { ...completo, crmvNumero });
+    expect(passo2("1")).toEqual({});
+    expect(passo2("12345678")).toEqual({});
+    expect(passo2("123456789")).toEqual({ crmvNumero: "crmvNumero" });
+    expect(passo2("12A45")).toEqual({ crmvNumero: "crmvNumero" });
+    expect(passo2("")).toEqual({ crmvNumero: "crmvNumero" });
+  });
 });
 
 describe("situação da conferência", () => {

@@ -265,4 +265,49 @@ describe("Cadastro recusado", () => {
     await waitFor(() => expect(telefone).toHaveFocus());
     expect(screen.getByText("Informe o telefone com DDD.")).toBeInTheDocument();
   });
+
+  const abrirPasso2DaCorrecao = async () => {
+    abrirComo({ situacao: "recusada", motivo: MOTIVO });
+    await screen.findByRole("heading", { name: RECUSA.titulo });
+    tocar(RECUSA.botao);
+    await screen.findByRole("list", { name: "Passo 1 de 2: Sua clínica" });
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("list", { name: "Passo 2 de 2: Responsável técnico" });
+  };
+
+  it("o servidor diz que o cadastro já foi aprovado (409): lê a situação de novo e abre o painel", async () => {
+    await abrirPasso2DaCorrecao();
+    servidor.umaVez("/api/clinicas/cadastro", () => {
+      servidor.mudar(EMAIL, "aprovada");
+      return resposta({ detail: "Este cadastro já foi aprovado. Use o perfil para mudar os dados." }, 409);
+    });
+    const consultas = servidor.pedidosPara("/api/clinicas/perfil").length;
+    tocar(RECUSA.enviar);
+    expect(await screen.findByText("Painel aberto")).toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/perfil").length).toBeGreaterThan(consultas);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalledWith(CADASTRO.enviado);
+  });
+
+  it("409 sem conseguir ler a situação: mostra o que o servidor disse e mantém a correção", async () => {
+    await abrirPasso2DaCorrecao();
+    escrever("Número do CRMV", "54321");
+    servidor.umaVez("/api/clinicas/cadastro", () => resposta({ detail: "Este cadastro já foi aprovado. Use o perfil para mudar os dados." }, 409));
+    servidor.umaVez("/api/clinicas/perfil", () => { throw new TypeError("Failed to fetch"); });
+    tocar(RECUSA.enviar);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este cadastro já foi aprovado.");
+    expect(screen.getByLabelText("Número do CRMV")).toHaveValue("54321");
+  });
+
+  it("muitos envios em pouco tempo (429): avisa com o texto combinado e mantém a correção", async () => {
+    await abrirPasso2DaCorrecao();
+    escrever("Número do CRMV", "54321");
+    servidor.umaVez("/api/clinicas/cadastro", () => resposta(
+      { detail: "Muitas tentativas seguidas. Espere um pouco e tente de novo." }, 429, { "Retry-After": "3600" },
+    ));
+    tocar(RECUSA.enviar);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas seguidas. Espere um pouco e tente de novo.");
+    expect(screen.getByLabelText("Número do CRMV")).toHaveValue("54321");
+    expect(screen.getByRole("button", { name: RECUSA.enviar })).toBeEnabled();
+  });
 });

@@ -23,11 +23,12 @@ export const CampoDeTexto = ({ id, rotulo, ajuda, erro, ...caixa }) => (
 );
 
 /** Grupo de caixas sob um mesmo rótulo (cidade e estado, CRMV, escolha do CNPJ). */
-export const Grupo = ({ id, rotulo, ajuda, children }) => (
+export const Grupo = ({ id, rotulo, ajuda, erros = null, children }) => (
   <fieldset className="ec-campo" aria-describedby={ajuda ? `${id}-ajuda` : undefined}>
     <legend className="ec-rotulo">{rotulo}</legend>
     {children}
     <Ajuda id={`${id}-ajuda`}>{ajuda}</Ajuda>
+    {erros}
   </fieldset>
 );
 

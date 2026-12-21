@@ -43,6 +43,9 @@ export const cnpjValido = (valor) => {
 };
 
 // A tela pede estado e número separados; o servidor recebe "CRMV-UF 12345".
+// O número tem de 1 a 8 dígitos, como o servidor aceita.
+export const DIGITOS_DO_CRMV = 8;
+const NUMERO_DO_CRMV = new RegExp(`^\\d{1,${DIGITOS_DO_CRMV}}$`);
 export const montarCrmv = (uf, numero) => `CRMV-${uf} ${String(numero).trim()}`;
 
 export const separarCrmv = (crmv) => {
@@ -51,6 +54,8 @@ export const separarCrmv = (crmv) => {
   return UFS.includes(uf) ? { uf, numero: partes[2] } : { uf: "", numero: "" };
 };
 
+// O servidor aceita senha de até 100 caracteres; o campo da tela não deixa passar disso.
+export const TAMANHO_MAXIMO_DA_SENHA = 100;
 export const senhaValida = (senha) => senha.length >= 6 && /[A-Za-z]/.test(senha) && /\d/.test(senha);
 export const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? "").trim());
 
@@ -90,7 +95,7 @@ export const errosDoPasso = (passo, d) => {
   if (passo === 2) {
     if (d.responsavel.trim().length < 2) erros.responsavel = "faltaCampo";
     if (!d.crmvUf) erros.crmvUf = "crmvUf";
-    if (!/^\d+$/.test(d.crmvNumero.trim())) erros.crmvNumero = "crmvNumero";
+    if (!NUMERO_DO_CRMV.test(d.crmvNumero.trim())) erros.crmvNumero = "crmvNumero";
   }
   if (passo === 3) {
     if (!d.email.trim()) erros.email = "faltaCampo";

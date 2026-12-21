@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { formatPhone } from "@/lib/phone";
-import { errosDoPasso, formatarCnpj, PASSO_DO_CAMPO, UFS } from "@/lib/clinicaCadastro";
+import {
+  DIGITOS_DO_CRMV, errosDoPasso, formatarCnpj, PASSO_DO_CAMPO, TAMANHO_MAXIMO_DA_SENHA, UFS,
+} from "@/lib/clinicaCadastro";
 import { AVISO_DE_DADOS, CADASTRO, CAMPOS, ENDERECO_DA_POLITICA, ERROS, PASSOS } from "@/content/clinicaEntrada";
 import { CampoDeTexto, Erro, Estados, Grupo } from "./Campo";
+import ComoUsamosSeusDados from "./ComoUsamosSeusDados";
 import Patinhas from "./Patinhas";
 
 const CAIXA_DO_CAMPO = {
@@ -39,6 +42,8 @@ const FormularioDaClinica = ({
   const [indice, setIndice] = useState(0);
   const [erros, setErros] = useState({});
   const [focar, setFocar] = useState(focarAoAbrir ? { titulo: true } : null);
+  // O aviso de um envio que falhou some quando a pessoa muda algo ou troca de passo.
+  const [erroGeralVisto, setErroGeralVisto] = useState(false);
   const tituloRef = useRef(null);
   const passo = passos[indice];
   const ultimo = indice === passos.length - 1;
@@ -64,11 +69,13 @@ const FormularioDaClinica = ({
 
   const mudar = (campo, valor) => {
     aoMudar({ [campo]: valor });
+    setErroGeralVisto(true);
     if (erros[campo]) setErros((antes) => ({ ...antes, [campo]: undefined }));
   };
 
   const irPara = (novoIndice) => {
     setErros({});
+    setErroGeralVisto(true);
     setIndice(novoIndice);
     setFocar({ titulo: true });
   };
@@ -85,8 +92,10 @@ const FormularioDaClinica = ({
       setFocar({ campo: comFalta[0] });
       return;
     }
-    if (ultimo) aoEnviar();
-    else irPara(indice + 1);
+    if (ultimo) {
+      setErroGeralVisto(false);
+      aoEnviar();
+    } else irPara(indice + 1);
   };
 
   const nomesDosPassos = passos.map((numero) => PASSOS[numero - 1]);
@@ -134,6 +143,7 @@ const FormularioDaClinica = ({
                       checked={dados.semCnpj}
                       onChange={() => {
                         aoMudar({ semCnpj: true });
+                        setErroGeralVisto(true);
                         setErros((antes) => ({ ...antes, cnpj: undefined }));
                       }}
                     />
@@ -161,7 +171,12 @@ const FormularioDaClinica = ({
                 />
               )}
 
-              <Grupo id="ec-onde" rotulo={CAMPOS.cidade.rotulo} ajuda={CAMPOS.cidade.ajuda}>
+              <Grupo
+                id="ec-onde"
+                rotulo={CAMPOS.cidade.rotulo}
+                ajuda={CAMPOS.cidade.ajuda}
+                erros={<><Erro id="ec-cidade-erro">{erros.cidade}</Erro>{!erros.cidade && <Erro id="ec-uf-erro">{erros.uf}</Erro>}</>}
+              >
                 <div className="ec-dois">
                   <input
                     id="ec-cidade"
@@ -187,8 +202,6 @@ const FormularioDaClinica = ({
                     onChange={(e) => mudar("uf", e.target.value)}
                   />
                 </div>
-                <Erro id="ec-cidade-erro">{erros.cidade}</Erro>
-                {!erros.cidade && <Erro id="ec-uf-erro">{erros.uf}</Erro>}
               </Grupo>
 
               <CampoDeTexto
@@ -221,7 +234,12 @@ const FormularioDaClinica = ({
                 onChange={(e) => mudar("responsavel", e.target.value)}
               />
 
-              <Grupo id="ec-crmv" rotulo={CAMPOS.crmv.rotulo} ajuda={CAMPOS.crmv.ajuda}>
+              <Grupo
+                id="ec-crmv"
+                rotulo={CAMPOS.crmv.rotulo}
+                ajuda={CAMPOS.crmv.ajuda}
+                erros={<><Erro id="ec-crmv-uf-erro">{erros.crmvUf}</Erro><Erro id="ec-crmv-numero-erro">{erros.crmvNumero}</Erro></>}
+              >
                 <div className="ec-uf">
                   <Estados
                     id="ec-crmv-uf"
@@ -242,13 +260,11 @@ const FormularioDaClinica = ({
                     aria-describedby={erros.crmvNumero ? "ec-crmv-numero-erro" : "ec-crmv-ajuda"}
                     autoComplete="off"
                     placeholder={CAMPOS.crmv.exemplo}
-                    maxLength={10}
+                    maxLength={DIGITOS_DO_CRMV}
                     value={dados.crmvNumero}
-                    onChange={(e) => mudar("crmvNumero", e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => mudar("crmvNumero", e.target.value.replace(/\D/g, "").slice(0, DIGITOS_DO_CRMV))}
                   />
                 </div>
-                <Erro id="ec-crmv-uf-erro">{erros.crmvUf}</Erro>
-                <Erro id="ec-crmv-numero-erro">{erros.crmvNumero}</Erro>
               </Grupo>
             </>
           )}
@@ -277,7 +293,7 @@ const FormularioDaClinica = ({
                 type="password"
                 autoComplete="new-password"
                 placeholder={CAMPOS.senha.exemplo}
-                maxLength={128}
+                maxLength={TAMANHO_MAXIMO_DA_SENHA}
                 value={dados.senha}
                 onChange={(e) => mudar("senha", e.target.value)}
               />
@@ -285,13 +301,16 @@ const FormularioDaClinica = ({
           )}
 
           {ultimo && (
-            <p className="ec-aviso">
-              {AVISO_DE_DADOS.texto()}
-              {ENDERECO_DA_POLITICA ? <>{" "}<Link to={ENDERECO_DA_POLITICA}>{AVISO_DE_DADOS.politica}</Link></> : null}
-            </p>
+            <div className="ec-aviso">
+              <p>
+                {AVISO_DE_DADOS.texto()}
+                {ENDERECO_DA_POLITICA ? <>{" "}<Link to={ENDERECO_DA_POLITICA}>{AVISO_DE_DADOS.politica}</Link></> : null}
+              </p>
+              <ComoUsamosSeusDados />
+            </div>
           )}
 
-          {erroGeral ? <p role="alert" className="ec-alerta">{erroGeral}</p> : null}
+          {erroGeral && !erroGeralVisto ? <p role="alert" className="ec-alerta">{erroGeral}</p> : null}
           <p role="status" className={demora && enviando ? "ec-nota" : "sr-only"}>{demora && enviando ? ERROS.demora : ""}</p>
 
           <div className="ec-acoes">

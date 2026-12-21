@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { setStoredAuth } from "@/services/api";
-import { CADASTRO, ENTRAR, ERROS, ESPERA, FOTO, RECUSA } from "@/content/clinicaEntrada";
+import { AVISO_DE_DADOS, CADASTRO, ENTRAR, ERROS, ESPERA, FOTO, RECUSA } from "@/content/clinicaEntrada";
 import { criarServidor, resposta, SENHA } from "@/test/servidorDaClinica";
 import { escrever, montarEntrada, tocar } from "@/test/entradaDaClinica";
 
@@ -209,8 +209,12 @@ describe("Cadastro da clínica em três passos", () => {
 
     await screen.findByRole("heading", { level: 1, name: "Seu acesso" });
     expect(screen.queryByLabelText(/CPF|RG|documento/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/Usamos estes dados para conferir o cadastro/)).toBeInTheDocument();
+    expect(screen.getByText(AVISO_DE_DADOS.texto({ conferencia: true, consulta: false }))).toBeInTheDocument();
+    expect(screen.getByText(/^Usamos estes dados para conferir o cadastro, criar o acesso e mostrar a clínica aos tutores\./)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Política de Privacidade" })).not.toBeInTheDocument();
+    // Sem quem responde pelos dados e sem contato, o bloco não aparece e nada fala de consulta externa.
+    expect(screen.queryByRole("button", { name: "Como usamos seus dados" })).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/Política de Privacidade|em breve|OpenCNPJ|CONFIRMAR COM|PREENCHER/i);
     passo3("Nova@Clinica.Exemplo");
     tocar("Enviar para conferência");
 
@@ -314,6 +318,50 @@ describe("Cadastro da clínica em três passos", () => {
     expect(await screen.findByRole("heading", { name: ESPERA.titulo })).toBeInTheDocument();
   });
 
+  it("o aviso de um envio que falhou some quando a pessoa muda algo ou volta um passo", async () => {
+    servidor.umaVez("/api/clinicas/register", () => resposta({ detail: "Service Unavailable" }, 503));
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROS.servidor);
+    escrever("E-mail da clínica", "outra@clinica.exemplo");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    servidor.umaVez("/api/clinicas/register", () => resposta({ detail: "Service Unavailable" }, 503));
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROS.servidor);
+    tocar(CADASTRO.voltar);
+    await screen.findByRole("heading", { name: "Responsável técnico" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("o número do CRMV não passa de 8 dígitos e a senha não passa do limite do servidor", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    passo1();
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Responsável técnico" });
+    const numero = screen.getByLabelText("Número do CRMV");
+    expect(numero).toHaveAttribute("maxlength", "8");
+    escrever("Número do CRMV", "12.345-6789 0");
+    expect(numero).toHaveValue("12345678");
+    escrever("Nome do(a) responsável técnico(a)", "Ana Exemplo");
+    escrever("Estado do CRMV", "SP");
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Seu acesso" });
+    expect(screen.getByLabelText("Crie uma senha")).toHaveAttribute("maxlength", "100");
+  });
+
+  it("em cidade e estado, o erro vem depois da explicação do campo, como nos outros", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    tocar(CADASTRO.continuar);
+    const grupo = screen.getByRole("group", { name: "Cidade e estado" });
+    const ajuda = grupo.querySelector("#ec-onde-ajuda");
+    const erro = grupo.querySelector("#ec-cidade-erro");
+    expect(erro).toHaveTextContent(ERROS.faltaCampo);
+    expect(ajuda.compareDocumentPosition(erro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText("Cidade")).toHaveAttribute("aria-describedby", "ec-cidade-erro");
+  });
+
   it("e-mail já cadastrado: mostra a resposta do servidor e mantém os dados", async () => {
     servidor.criar({ email: "nova@clinica.exemplo" }, { senha: "Outra1234" });
     montarEntrada("/clinica/entrar#cadastro");
@@ -365,5 +413,7 @@ describe("Cadastro da clínica em três passos", () => {
     await ateOPasso3();
     expect(screen.queryByRole("button", { name: "Enviar para conferência" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Criar cadastro" })).toBeInTheDocument();
+    expect(screen.getByText(/^Usamos estes dados para criar o acesso e mostrar a clínica aos tutores\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/conferir o cadastro/);
   });
 });

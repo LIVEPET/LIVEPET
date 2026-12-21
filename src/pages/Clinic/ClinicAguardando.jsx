@@ -194,6 +194,19 @@ const ClinicAguardando = () => {
         perderSessao();
         return;
       }
+      // O servidor avisou que o cadastro já foi aprovado: lê a situação de novo e segue para o painel.
+      if (falha?.status === 409) {
+        try {
+          setVista(await consultarSituacao());
+          fecharCorrecao();
+          return;
+        } catch (outra) {
+          if (outra?.tipo === "sessao") {
+            perderSessao();
+            return;
+          }
+        }
+      }
       if (falha?.tipo === "campos") setErrosDoServidor(falha.campos || {});
       setErro(falha?.tipo === "limite" ? ERROS.muitasTentativas
         : falha?.name === "FalhaDaEntrada" && falha.message ? falha.message : ERROS.servidor);
