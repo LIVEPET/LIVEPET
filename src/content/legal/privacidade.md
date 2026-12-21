@@ -26,7 +26,7 @@ O LivePet decide como os dados descritos aqui são usados. O nome de quem respon
 | Seus pets | Nome, espécie, raça, porte, sexo, nascimento, cor, peso, foto, microchip, código do QR e linhagem |
 | Contatos de apoio (opcional) | Nome e telefone de quem você indicar. Peça a autorização dessa pessoa antes |
 | Saúde do pet | Vacinas, consultas, exames e outros registros feitos por clínicas. Registros antigos feitos por tutores podem continuar no cadastro |
-| Linhagem e vínculos | Pedidos de linhagem e a mensagem enviada; pedidos de vínculo de clínicas e a sua resposta |
+| Linhagem e vínculos | Pedidos de linhagem e a mensagem enviada; pedidos de vínculo de clínicas e a sua resposta (aprovar, recusar ou desfazer) |
 | Depoimentos | Nome e texto |
 | Vitrine de anúncios (desligada) | Dados de anúncios feitos antes: animal, cidade, descrição, foto e telefone |
 | Contas de clínica | Nome, e-mail, senha embaralhada, CRMV, CNPJ, telefone, WhatsApp, endereço, descrição, foto, serviços, horários e equipe |
