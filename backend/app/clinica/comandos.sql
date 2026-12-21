@@ -50,7 +50,9 @@ ORDER BY f.mudou_depois_em;
 -- conferido: tira da lista de quem mudou
 UPDATE clinica_conferencias SET mudou_depois_em = NULL WHERE clinic_id = 0;
 
--- desfazer: volta uma decisão para a fila (o painel trava de novo)
+-- desfazer: volta uma decisão para a fila (o painel trava de novo).
+-- A versão sobe: para decidir outra vez, use a que o listar mostrar.
 UPDATE clinica_conferencias
-SET situacao = 'aguardando', motivo = NULL, decidido_em = NULL, crmv_conferido_em = NULL
+SET situacao = 'aguardando', motivo = NULL, decidido_em = NULL, crmv_conferido_em = NULL,
+    versao = versao + 1
 WHERE clinic_id = 0 AND situacao IN ('aprovada', 'recusada');

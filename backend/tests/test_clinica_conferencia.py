@@ -10,6 +10,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -683,21 +684,24 @@ def _comandos():
     return comandos
 
 
+def _rodar(banco, nome, clinic_id=0, crmv="CRMV-XX 00000"):
+    with banco.connect() as conexao:
+        if banco.dialect.name == "postgresql":
+            conexao.execute(text(f'SET search_path TO "{banco.get_execution_options()["schema_translate_map"][None]}"'))
+        comando = _comandos()[nome].replace("clinic_id = 0", f"clinic_id = {clinic_id}")
+        resultado = conexao.execute(text(comando.replace("CRMV-XX 00000", crmv)))
+        saida = resultado.fetchall() if resultado.returns_rows else resultado.rowcount
+        conexao.commit()
+        return saida
+
+
 def test_comandos_prontos_para_o_banco(client, banco):
     comandos = _comandos()
     assert list(comandos) == ["listar", "aprovar", "recusar", "mudaram", "conferido", "desfazer"]
     primeira = cadastrar(client).json()["id"]
     segunda = cadastrar(client, email="outra@example.com").json()["id"]
 
-    def rodar(nome, clinic_id=0, crmv="CRMV-XX 00000"):
-        with banco.connect() as conexao:
-            if banco.dialect.name == "postgresql":
-                conexao.execute(text(f'SET search_path TO "{banco.get_execution_options()["schema_translate_map"][None]}"'))
-            comando = comandos[nome].replace("clinic_id = 0", f"clinic_id = {clinic_id}")
-            resultado = conexao.execute(text(comando.replace("CRMV-XX 00000", crmv)))
-            saida = resultado.fetchall() if resultado.returns_rows else resultado.rowcount
-            conexao.commit()
-            return saida
+    rodar = partial(_rodar, banco)
 
     assert [linha.id for linha in rodar("listar")] == [primeira, segunda]
     for nome in ("aprovar", "recusar", "desfazer"):
@@ -721,6 +725,19 @@ def test_comandos_prontos_para_o_banco(client, banco):
     assert [linha.id for linha in rodar("mudaram")] == [primeira]
     assert rodar("conferido", primeira) == 1
     assert rodar("mudaram") == []
+
+
+def test_link_antigo_nao_vale_depois_de_desfazer(client, banco, correio):
+    clinic_id = cadastrar(client).json()["id"]
+    link = _link(correio)
+    aprovar = {"acao": "aprovar", "crmv_visto": "CRMV-GO 12345"}
+    assert client.post(link, data=aprovar).status_code == 200
+
+    assert _rodar(banco, "desfazer", clinic_id) == 1
+    assert client.get(link).status_code == 410
+    assert client.post(link, data=aprovar).status_code == 410
+    assert registro(banco, clinic_id).situacao == "aguardando"
+    assert registro(banco, clinic_id).versao == 2
 
 
 def test_os_passos_da_conferencia_sao_os_mesmos_no_sql():
