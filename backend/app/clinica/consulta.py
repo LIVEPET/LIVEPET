@@ -3,7 +3,7 @@
 Solução temporária: os serviços não são oficiais. A meta é uma fonte oficial e automática.
 
 Endereços e respostas: https://opencnpj.org/#/api e https://brasilapi.com.br/docs (lidos em 21/12/2026).
-Só o CNPJ é enviado. Sócios, e-mail e telefones da resposta são descartados.
+Só o CNPJ é enviado. Sócios, e-mail, telefones, rua, número, bairro e CEP são descartados.
 """
 import logging
 import re
@@ -28,7 +28,8 @@ CNAE_VETERINARIA = "7500100"  # https://servicodados.ibge.gov.br/api/v2/cnae/sub
 
 def _nome(valor):
     # Razão social de microempreendedor costuma trazer o CPF: não guardar.
-    return re.sub(r"\d{11}", "", str(valor or "")).strip()[:150] or None
+    sem_cpf = re.sub(r"\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}", "", str(valor or ""))
+    return " ".join(sem_cpf.split())[:150] or None
 
 
 def _veterinaria(dados) -> bool:
@@ -48,7 +49,6 @@ def _chamar(provedor: str, cnpj: str) -> dict:
         if resposta.status_code != 200:
             return {**sinal, "resultado": "Sem resposta"}
         dados = resposta.json()
-        partes = ("tipo_logradouro", "logradouro", "numero", "bairro", "municipio", "uf", "cep")
         return {
             **sinal,
             "resultado": ENCONTRADO,
@@ -58,7 +58,8 @@ def _chamar(provedor: str, cnpj: str) -> dict:
             "razao_social": _nome(dados.get("razao_social")),
             "nome_fantasia": _nome(dados.get("nome_fantasia")),
             "atividade_veterinaria": _veterinaria(dados),
-            "endereco": ", ".join(str(dados[p]) for p in partes if dados.get(p))[:300],
+            # Do endereço só cidade e UF: rua, número, bairro e CEP são descartados.
+            "cidade_uf": " - ".join(str(dados[p]) for p in ("municipio", "uf") if dados.get(p))[:110],
             "base_atualizada_em": dados.get("updated_at"),
         }
     except Exception as erro:  # demora ou resposta estranha nunca aprova nem recusa

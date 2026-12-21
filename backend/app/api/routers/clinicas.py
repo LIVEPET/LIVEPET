@@ -1294,6 +1294,7 @@ def _pagina_do_cadastro(clinic: Clinic, aviso: str = "") -> str:
             ("Consulta do CNPJ", servico.resumo_do_sinal(registro.sinal_cnpj)),
         ],
         aviso,
+        bool(registro.sem_cnpj),
     )
 
 

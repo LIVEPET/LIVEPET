@@ -119,6 +119,8 @@ PASSOS = (
     "Conferir o registro do estabelecimento na consulta de empresas do conselho.",
     "Na dúvida, não aprovar.",
 )
+# Sem CNPJ não há o que ver na Receita: os passos 3 e 4 viram este.
+PASSO_SEM_CNPJ = "Sem CNPJ: pular a Receita e procurar o registro do consultório na consulta de empresas do conselho."
 
 _ESTILO = (
     "body{font-family:system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1rem;line-height:1.5;"
@@ -138,13 +140,13 @@ def pagina(titulo: str, miolo: str = "") -> str:
     )
 
 
-def pagina_de_decisao(dados: list, aviso: str = "") -> str:
+def pagina_de_decisao(dados: list, aviso: str = "", sem_cnpj: bool = False) -> str:
     lista = "".join(f"<dt>{escape(r)}</dt><dd>{escape(str(v))}</dd>" for r, v in dados if v not in (None, ""))
     opcoes = "".join(f"<option>{escape(m)}</option>" for m in MOTIVOS)
     erro = f"<p><strong>{escape(aviso)}</strong></p>" if aviso else ""
     passos = "".join(
         "<li>" + re.sub(r"(https://[^ ]+)", r'<a href="\1" rel="noreferrer">\1</a>', escape(p)) + "</li>"
-        for p in PASSOS
+        for p in (PASSOS[:2] + (PASSO_SEM_CNPJ,) + PASSOS[4:] if sem_cnpj else PASSOS)
     )
     return pagina(
         "Conferir cadastro de clínica",

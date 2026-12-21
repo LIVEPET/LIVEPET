@@ -199,6 +199,7 @@ def decidir(db: Session, clinic_id: int, versao: int, aprovar: bool, motivo: str
         clinic = db.get(Clinic, clinic_id)
         if clinic is None or not regras.crmv_confere(crmv_visto, clinic.crmv):
             return False
+    agora = _agora()
     feito = db.execute(
         update(ClinicaConferencia)
         .where(
@@ -209,7 +210,8 @@ def decidir(db: Session, clinic_id: int, versao: int, aprovar: bool, motivo: str
         .values(
             situacao="aprovada" if aprovar else "recusada",
             motivo=None if aprovar else motivo[:500],
-            decidido_em=_agora(),
+            decidido_em=agora,
+            crmv_conferido_em=agora if aprovar else None,
         )
     ).rowcount == 1
     db.commit()
@@ -267,7 +269,7 @@ def resumo_do_sinal(sinal_guardado) -> str:
         partes = [s["resultado"]]
         if s.get("situacao"):
             partes.append(f"situação {s['situacao']}")
-        partes += [p for p in (s.get("razao_social"), s.get("nome_fantasia"), s.get("endereco")) if p]
+        partes += [p for p in (s.get("razao_social"), s.get("nome_fantasia"), s.get("cidade_uf")) if p]
         if "atividade_veterinaria" in s:
             partes.append("atividade veterinária: " + ("sim" if s["atividade_veterinaria"] else "não"))
         base = s.get("base_atualizada_em") or "não informada"

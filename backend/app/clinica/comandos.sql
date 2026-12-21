@@ -8,6 +8,9 @@
 -- 3. Conferir o CNPJ na Receita (nome e situação): https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/cnpjreva_solicitacao.asp
 -- 4. Conferir o registro do estabelecimento na consulta de empresas do conselho.
 -- 5. Na dúvida, não aprovar.
+--
+-- No lugar dos passos 3 e 4, para quem não tem CNPJ (coluna sem_cnpj):
+--    Sem CNPJ: pular a Receita e procurar o registro do consultório na consulta de empresas do conselho.
 
 -- listar: quem está aguardando (não muda nada)
 -- A coluna sinal_cnpj vem de serviço gratuito e não oficial, não substitui a conferência.
@@ -22,7 +25,8 @@ ORDER BY f.enviado_em;
 -- aprovar: troque também 'CRMV-XX 00000' pelo CRMV que você viu no site do CFMV.
 -- Se for diferente do cadastro, ou se ficar o exemplo, nada muda.
 UPDATE clinica_conferencias
-SET situacao = 'aprovada', motivo = NULL, decidido_em = CURRENT_TIMESTAMP
+SET situacao = 'aprovada', motivo = NULL, decidido_em = CURRENT_TIMESTAMP,
+    crmv_conferido_em = CURRENT_TIMESTAMP
 WHERE clinic_id = 0 AND versao = 1 AND situacao = 'aguardando'
   AND EXISTS (
     SELECT 1 FROM clinics c
@@ -48,5 +52,5 @@ UPDATE clinica_conferencias SET mudou_depois_em = NULL WHERE clinic_id = 0;
 
 -- desfazer: volta uma decisão para a fila (o painel trava de novo)
 UPDATE clinica_conferencias
-SET situacao = 'aguardando', motivo = NULL, decidido_em = NULL
+SET situacao = 'aguardando', motivo = NULL, decidido_em = NULL, crmv_conferido_em = NULL
 WHERE clinic_id = 0 AND situacao IN ('aprovada', 'recusada');

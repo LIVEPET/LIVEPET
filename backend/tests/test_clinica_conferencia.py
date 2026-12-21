@@ -446,13 +446,20 @@ def _provedor_falso(monkeypatch, *respostas):
 
 PADRAO_DO_PROVEDOR = ConferenciaSettings.model_fields["CLINICA_CNPJ_PROVEDOR"].default
 ENCONTRADA = dict(situacao_cadastral="Ativa", updated_at="2026-12-01")
+LIGADA = "opencnpj"  # os testes da consulta ligam aqui, com provedor simulado
 
 
-def test_sem_configurar_nada_a_consulta_gratis_fica_ligada(monkeypatch):
+def test_sem_variavel_vale_o_padrao_do_codigo(client, banco, monkeypatch):
+    """Ligar ou desligar é trocar uma linha em config.py: este teste serve para os dois valores."""
     monkeypatch.delenv("CLINICA_CNPJ_PROVEDOR", raising=False)
-    assert ConferenciaSettings(_env_file=None).CLINICA_CNPJ_PROVEDOR == "opencnpj" == PADRAO_DO_PROVEDOR
+    assert ConferenciaSettings(_env_file=None).CLINICA_CNPJ_PROVEDOR == PADRAO_DO_PROVEDOR
+    assert PADRAO_DO_PROVEDOR in ("nao", "opencnpj")
     monkeypatch.setenv("CLINICA_CNPJ_PROVEDOR", "")
     assert ConferenciaSettings(_env_file=None).CLINICA_CNPJ_PROVEDOR == ""
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    chamadas = _provedor_falso(monkeypatch, RespostaFalsa(200, ENCONTRADA))
+    cadastrar(client)
+    assert len(chamadas) == (0 if PADRAO_DO_PROVEDOR == "nao" else 1)
 
 
 @pytest.mark.parametrize("valor", ["nao", "NAO", "não", ""])
@@ -464,7 +471,7 @@ def test_variavel_desliga_a_consulta(client, banco, monkeypatch, valor):
 
 
 def test_sem_cnpj_nao_chama_ninguem(client, banco, monkeypatch):
-    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
     chamadas = _provedor_falso(monkeypatch)
     clinic_id = cadastrar(client, sem_cnpj=True, cnpj=None).json()["id"]
     assert chamadas == [] and registro(banco, clinic_id).sinal_cnpj is None
@@ -477,7 +484,7 @@ def test_sem_cnpj_nao_chama_ninguem(client, banco, monkeypatch):
     (500, 404),
 ])
 def test_falha_demora_ou_nao_encontrado_nao_decidem_nada(client, banco, monkeypatch, respostas):
-    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
     chamadas = _provedor_falso(monkeypatch, *(
         consulta.httpx.ReadTimeout("demorou") if r == "demora" else RespostaFalsa(r) for r in respostas))
     clinic_id = cadastrar(client).json()["id"]
@@ -488,7 +495,7 @@ def test_falha_demora_ou_nao_encontrado_nao_decidem_nada(client, banco, monkeypa
 
 
 def test_sinal_mostra_fonte_data_da_base_e_aviso(client, banco, monkeypatch, correio):
-    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
     _provedor_falso(monkeypatch, RespostaFalsa(200, ENCONTRADA))
     cadastrar(client)
     pagina = client.get(_link(correio)).text
@@ -497,7 +504,7 @@ def test_sinal_mostra_fonte_data_da_base_e_aviso(client, banco, monkeypatch, cor
 
 
 def test_reenviar_nao_repete_a_consulta_ja_respondida(client, banco, monkeypatch):
-    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
     chamadas = _provedor_falso(
         monkeypatch, RespostaFalsa(500), RespostaFalsa(500),
         RespostaFalsa(200, ENCONTRADA), RespostaFalsa(404))
@@ -531,7 +538,7 @@ def test_consulta_lenta_nao_segura_a_conexao_do_banco(tmp_path, monkeypatch):
         presas.append(engine.pool.checkedout())
         raise consulta.httpx.ConnectTimeout("demorou")
 
-    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", PADRAO_DO_PROVEDOR)
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
     monkeypatch.setattr(consulta.httpx, "get", get)
     monkeypatch.setitem(app.dependency_overrides, get_db, trocar)
     with TestClient(app) as cliente:
@@ -557,6 +564,57 @@ def test_consulta_so_envia_o_cnpj_e_nao_aprova(client, banco, monkeypatch):
     assert sinal["razao_social"] == "Fulana de Tal"
     assert "Sócia Falsa" not in linha.sinal_cnpj and "x@example.com" not in linha.sinal_cnpj
     assert "atividade veterinária: sim" in servico.resumo_do_sinal(linha.sinal_cnpj)
+
+
+@pytest.mark.parametrize("provedor", ["opencnpj", "brasilapi"])
+def test_do_endereco_fica_so_cidade_e_uf(client, banco, monkeypatch, provedor):
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", provedor)
+    _provedor_falso(monkeypatch, RespostaFalsa(200, {
+        "tipo_logradouro": "Alameda", "logradouro": "das Acácias", "numero": "4321",
+        "complemento": "Sala 9", "bairro": "Jardim Falso", "municipio": "Anápolis", "uf": "GO",
+        "cep": "75000111",
+    }))
+    linha = registro(banco, cadastrar(client).json()["id"])
+    assert json.loads(linha.sinal_cnpj)["cidade_uf"] == "Anápolis - GO"
+    for sobra in ("Alameda", "Acácias", "4321", "Sala 9", "Jardim Falso", "75000111"):
+        assert sobra not in json.dumps(json.loads(linha.sinal_cnpj), ensure_ascii=False)
+    assert "Anápolis - GO" in servico.resumo_do_sinal(linha.sinal_cnpj)
+
+
+@pytest.mark.parametrize("cpf", ["12345678901", "123.456.789-01", "123.456.789 01", "123456789-01"])
+def test_cpf_nao_fica_no_nome(client, banco, monkeypatch, cpf):
+    monkeypatch.setattr(config, "CLINICA_CNPJ_PROVEDOR", LIGADA)
+    _provedor_falso(monkeypatch, RespostaFalsa(200, {
+        "razao_social": f"Fulana de Tal {cpf}", "nome_fantasia": f"{cpf} Clínica Falsa"}))
+    linha = registro(banco, cadastrar(client).json()["id"])
+    sinal = json.loads(linha.sinal_cnpj)
+    assert (sinal["razao_social"], sinal["nome_fantasia"]) == ("Fulana de Tal", "Clínica Falsa")
+
+
+def test_pagina_de_quem_nao_tem_cnpj_pula_a_receita(client, correio):
+    cadastrar(client)
+    com = client.get(_link(correio)).text
+    assert "Conferir o CNPJ na Receita" in com and "registro do estabelecimento" in com
+    assert mensagens.PASSO_SEM_CNPJ not in com
+    correio.enviados.clear()  # _link lê o primeiro e-mail
+    cadastrar(client, email="outra@example.com", sem_cnpj=True, cnpj=None)
+    sem = client.get(_link(correio)).text
+    assert "solucoes.receita.fazenda.gov.br" not in sem
+    assert mensagens.PASSO_SEM_CNPJ in sem and "registro do consultório" in sem
+    assert "Conferir o registro do estabelecimento" not in sem  # o motivo pronto de recusa continua
+
+
+def test_aprovar_grava_quando_o_crmv_foi_conferido(client, banco, correio):
+    primeira = cadastrar(client).json()["id"]
+    link = _link(correio)
+    assert registro(banco, primeira).crmv_conferido_em is None
+    assert client.post(link, data={"acao": "aprovar", "crmv_visto": "CRMV-GO 1"}).status_code == 422
+    assert registro(banco, primeira).crmv_conferido_em is None
+    assert client.post(link, data={"acao": "aprovar", "crmv_visto": "CRMV-GO 12345"}).status_code == 200
+    assert registro(banco, primeira).crmv_conferido_em == registro(banco, primeira).decidido_em is not None
+    segunda = cadastrar(client, email="outra@example.com").json()["id"]
+    decidir(banco, segunda, aprovar=False)
+    assert registro(banco, segunda).crmv_conferido_em is None
 
 
 def test_provedor_fora_do_ar_tenta_o_segundo_e_nada_trava(client, banco, monkeypatch, caplog):
@@ -634,12 +692,16 @@ def test_comandos_prontos_para_o_banco(client, banco):
         assert rodar(nome) == 0  # sem trocar o número, nada muda
     assert rodar("aprovar", primeira) == 0  # com o CRMV de exemplo, nada muda
     assert rodar("aprovar", primeira, "CRMV-GO 99999") == 0
+    assert registro(banco, primeira).crmv_conferido_em is None
     assert rodar("aprovar", primeira, "crmv-go 12345") == 1
+    assert registro(banco, primeira).crmv_conferido_em is not None
     assert rodar("recusar", segunda) == 1
+    assert registro(banco, segunda).crmv_conferido_em is None
     assert rodar("aprovar", segunda, "CRMV-GO 12345") == 0
     assert rodar("listar") == []
     assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 200
     assert rodar("desfazer", primeira) == 1
+    assert registro(banco, primeira).crmv_conferido_em is None
     assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 403
     with Session(banco) as db:
         db.get(ClinicaConferencia, primeira).mudou_depois_em = datetime.now(timezone.utc)
@@ -653,6 +715,7 @@ def test_os_passos_da_conferencia_sao_os_mesmos_no_sql():
     arquivo = Path(servico.__file__).with_name("comandos.sql").read_text(encoding="utf-8")
     for numero, passo in enumerate(mensagens.PASSOS, 1):
         assert f"-- {numero}. {passo}" in arquivo
+    assert f"--    {mensagens.PASSO_SEM_CNPJ}" in arquivo
 
 
 def test_recusado_so_e_apagado_com_prazo_definido(client, banco, monkeypatch):

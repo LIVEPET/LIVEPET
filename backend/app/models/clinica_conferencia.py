@@ -20,6 +20,7 @@ class ClinicaConferencia(Base):
     enviado_em = Column(DateTime(timezone=True), nullable=False)
     decidido_em = Column(DateTime(timezone=True), nullable=True)
     motivo = Column(String(500), nullable=True)
+    crmv_conferido_em = Column(DateTime(timezone=True), nullable=True)  # aprovou digitando o CRMV visto
 
     responsavel_nome = Column(String(150), nullable=True)
     cidade = Column(String(100), nullable=True)

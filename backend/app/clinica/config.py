@@ -1,4 +1,4 @@
-"""Variáveis da conferência. Sem configurar nada: conferência ligada, consulta grátis do CNPJ e sem e-mail."""
+"""Variáveis da conferência. Sem configurar nada: conferência ligada, consulta do CNPJ desligada e sem e-mail."""
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.config import Settings
@@ -8,9 +8,10 @@ class ConferenciaSettings(BaseSettings):
     CLINICA_CONFERENCIA_LIGADA: str = ""  # "nao" volta ao cadastro sem conferência
     CLINICA_RETENCAO_DIAS: str = ""  # apaga cadastro recusado depois de N dias; vazio = nunca
 
-    # Consulta de CNPJ: "opencnpj" (padrão, com BrasilAPI de reserva) ou "brasilapi".
-    # "nao" ou vazio definido na variável = nenhuma chamada para fora.
-    CLINICA_CNPJ_PROVEDOR: str = "opencnpj"
+    # Consulta de CNPJ: "nao" (padrão, nenhuma chamada para fora), "opencnpj" (com BrasilAPI de
+    # reserva) ou "brasilapi". Para ligar sem variável no servidor, troque só o valor desta linha,
+    # e só junto com o aviso "Como usamos seus dados" na tela.
+    CLINICA_CNPJ_PROVEDOR: str = "nao"
     CLINICA_CNPJ_CHAVE: str = ""  # reservada para um provedor pago
     # CRMV: sem provedor escolhido (não há API oficial). Reservadas.
     CLINICA_CRMV_PROVEDOR: str = ""
