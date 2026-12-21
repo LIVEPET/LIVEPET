@@ -7,6 +7,8 @@ import logging
 import os
 import re
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -15,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateSchema, DropSchema
@@ -24,7 +26,7 @@ from app.api.routers import clinicas
 from app.clinica import consulta, mensagens, servico
 from app.clinica.config import ConferenciaSettings, config, ligada
 from app.core.database import Base, get_db
-from app.core.security import create_access_token
+from app.core.security import create_access_token, get_password_hash
 from app.main import app
 from app.models.clinic import Clinic
 from app.models.clinica_conferencia import ClinicaConferencia
@@ -670,3 +672,150 @@ def test_recusado_so_e_apagado_com_prazo_definido(client, banco, monkeypatch):
     with Session(banco) as db:
         assert db.get(Clinic, recusada) is None and db.get(ClinicaConferencia, recusada) is None
         assert db.get(Clinic, pendente) is not None
+
+
+# ---- Com o servidor de verdade: conexões separadas, em arquivo SQLite ou em PostgreSQL ----
+
+@pytest.fixture
+def banco_vazio(tmp_path, monkeypatch):
+    """Banco sem nenhuma tabela, com uma conexão por pedido."""
+    url = os.getenv("CLINIC_TEST_DATABASE_URL")
+    esquema = None
+    if url:
+        esquema = "test_conf_" + uuid4().hex
+        administrador = create_engine(url)
+        with administrador.begin() as conexao:
+            conexao.execute(CreateSchema(esquema))
+        engine = create_engine(url, connect_args={"options": f"-csearch_path={esquema}"})
+    else:
+        engine = create_engine(f"sqlite:///{tmp_path / 'conf.db'}", connect_args={"check_same_thread": False})
+
+    def trocar():
+        with Session(engine) as db:
+            yield db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, trocar)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+        if esquema:
+            with administrador.begin() as conexao:
+                conexao.execute(DropSchema(esquema, cascade=True))
+            administrador.dispose()
+
+
+def _ao_mesmo_tempo(*pedidos):
+    with ThreadPoolExecutor(max_workers=len(pedidos)) as fila:
+        return [f.result(timeout=60) for f in [fila.submit(p) for p in pedidos]]
+
+
+def _esperar_os_dois(monkeypatch, onde, nome):
+    """Segura os dois pedidos no mesmo ponto, para um não terminar antes de o outro começar."""
+    barreira = threading.Barrier(2, timeout=30)
+    original = getattr(onde, nome)
+
+    def junto(*args):
+        barreira.wait()
+        return original(*args)
+
+    monkeypatch.setattr(onde, nome, junto)
+
+
+def _correcao(**mudar):
+    return {**{k: v for k, v in CADASTRO.items() if k not in ("email", "senha")}, **mudar}
+
+
+def test_servidor_cria_a_tabela_ao_subir_com_clinicas_antigas(banco_vazio, monkeypatch):
+    import app.main as servidor
+
+    antigas = [t for t in Base.metadata.sorted_tables if t.name != "clinica_conferencias"]
+    Base.metadata.create_all(banco_vazio, tables=antigas)
+    with Session(banco_vazio) as db:
+        db.execute(Clinic.__table__.insert().values(
+            nome="De Antes", email="antes@example.com", senha_hash=get_password_hash("senha123")))
+        db.commit()
+    assert "clinica_conferencias" not in inspect(banco_vazio).get_table_names()
+
+    monkeypatch.setattr(servidor, "engine", banco_vazio)
+    with TestClient(app) as cliente:  # entrar no bloco é subir o servidor
+        assert "clinica_conferencias" in inspect(banco_vazio).get_table_names()
+        antiga = entrar(cliente, "antes@example.com")
+        assert cliente.get("/api/clinicas/pacientes", headers=antiga).status_code == 200
+        assert cliente.get("/api/clinicas/me", headers=antiga).json()["conferencia"]["situacao"] == "aprovada"
+        assert cadastrar(cliente).status_code == 201
+        assert cliente.get("/api/clinicas/pacientes", headers=entrar(cliente)).status_code == 403
+        assert [c["nome"] for c in cliente.get("/api/clinicas/publicas").json()] == ["De Antes"]
+
+
+def test_cadastro_e_gravado_por_inteiro_ou_nada(banco_vazio):
+    Base.metadata.create_all(banco_vazio)
+    ClinicaConferencia.__table__.drop(banco_vazio)  # a segunda gravação vai falhar de verdade
+    with TestClient(app) as cliente:
+        assert cadastrar(cliente).status_code == 400
+        with Session(banco_vazio) as db:
+            assert db.query(Clinic.id).count() == 0
+        ClinicaConferencia.__table__.create(banco_vazio)
+        assert cadastrar(cliente).status_code == 201  # e a pessoa consegue tentar de novo
+
+
+def test_dois_cadastros_ao_mesmo_tempo_com_o_mesmo_email(banco_vazio, monkeypatch):
+    Base.metadata.create_all(banco_vazio)
+    _esperar_os_dois(monkeypatch, clinicas, "get_password_hash")  # os dois já viram o e-mail livre
+    with TestClient(app) as cliente:
+        respostas = _ao_mesmo_tempo(lambda: cadastrar(cliente), lambda: cadastrar(cliente))
+    assert sorted(r.status_code for r in respostas) == [201, 400]
+    with Session(banco_vazio) as db:
+        assert db.query(Clinic.id).count() == 1 and db.query(ClinicaConferencia).count() == 1
+
+
+def test_duas_correcoes_ao_mesmo_tempo_contam_as_duas(banco_vazio, monkeypatch):
+    Base.metadata.create_all(banco_vazio)
+    with TestClient(app) as cliente:
+        clinic_id = cadastrar(cliente).json()["id"]
+        sessao = entrar(cliente)
+        _esperar_os_dois(monkeypatch, servico.reenvio_limiter, "is_allowed")  # os dois leram a versão 1
+        respostas = _ao_mesmo_tempo(
+            lambda: cliente.put("/api/clinicas/cadastro", json=_correcao(crmv="CRMV-GO 111"), headers=sessao),
+            lambda: cliente.put("/api/clinicas/cadastro", json=_correcao(crmv="CRMV-GO 222"), headers=sessao),
+        )
+    assert [r.status_code for r in respostas] == [200, 200]
+    # quem decidia sobre o envio 2 não decide mais nada: o que vale é o último
+    with Session(banco_vazio) as db:
+        assert db.get(ClinicaConferencia, clinic_id).versao == 3
+        assert not servico.decidir(db, clinic_id, 2, False, "atrasada")
+
+
+def test_correcao_que_chega_junto_com_a_aprovacao_nao_troca_o_que_foi_aprovado(banco_vazio, monkeypatch):
+    Base.metadata.create_all(banco_vazio)
+    with TestClient(app) as cliente:
+        clinic_id = cadastrar(cliente).json()["id"]
+        sessao = entrar(cliente)
+
+        def aprovar_no_meio(chave):
+            decidir(banco_vazio, clinic_id)  # a aprovação entra depois de a correção ler o cadastro
+            return True
+
+        monkeypatch.setattr(servico.reenvio_limiter, "is_allowed", aprovar_no_meio)
+        resposta = cliente.put("/api/clinicas/cadastro", json=_correcao(crmv="CRMV-GO 999"), headers=sessao)
+    assert resposta.status_code == 409, resposta.text
+    with Session(banco_vazio) as db:
+        assert db.get(Clinic, clinic_id).crmv == CADASTRO["crmv"]
+        assert db.get(ClinicaConferencia, clinic_id).situacao == "aprovada"
+
+
+def test_duas_decisoes_ao_mesmo_tempo_so_uma_vale(banco_vazio, monkeypatch):
+    Base.metadata.create_all(banco_vazio)
+    with TestClient(app) as cliente:
+        clinic_id = cadastrar(cliente).json()["id"]
+    barreira = threading.Barrier(2, timeout=30)
+
+    def decide(aprovar):
+        with Session(banco_vazio) as db:
+            barreira.wait()
+            return servico.decidir(db, clinic_id, 1, aprovar, "Motivo de teste.", CADASTRO["crmv"])
+
+    aprovou, recusou = _ao_mesmo_tempo(lambda: decide(True), lambda: decide(False))
+    assert aprovou != recusou
+    with Session(banco_vazio) as db:
+        assert db.get(ClinicaConferencia, clinic_id).situacao == ("aprovada" if aprovou else "recusada")

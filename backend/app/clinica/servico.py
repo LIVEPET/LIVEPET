@@ -134,23 +134,37 @@ def _ja_consultado(guardado, cnpj) -> bool:
         return False
 
 
-def reenviar(db: Session, clinic: Clinic, limpo: dict) -> None:
-    """PUT /cadastro: grava a correção e volta para a fila."""
+def reenviar(db: Session, clinic: Clinic, limpo: dict) -> bool:
+    """PUT /cadastro: grava a correção e volta para a fila. Falso se foi aprovada nesse meio tempo."""
     registro = clinic.conferencia
     local_anterior = _local(registro.cidade, registro.uf)
+    volta = {c: limpo[c] for c in ("responsavel_nome", "cidade", "uf", "sem_cnpj")}
+    if not _ja_consultado(registro.sinal_cnpj, limpo["cnpj"]):
+        volta.update(sinal_cnpj=None, consultado_em=None)
+    # A conferência primeiro, num comando só: a versão sobe no banco (dois envios juntos contam
+    # os dois) e uma aprovação que acabou de entrar não é levada para dados que ninguém viu.
+    na_fila = db.execute(
+        update(ClinicaConferencia)
+        .where(ClinicaConferencia.clinic_id == clinic.id, ClinicaConferencia.situacao.notin_(APROVADAS))
+        .values(
+            situacao="aguardando",
+            versao=ClinicaConferencia.versao + 1,
+            enviado_em=_agora(),
+            decidido_em=None,
+            motivo=None,
+            **volta,
+        )
+        .execution_options(synchronize_session=False)
+    ).rowcount == 1
+    if not na_fila:
+        db.rollback()
+        return False
     for campo in ("nome", "crmv", "cnpj", "telefone"):
         setattr(clinic, campo, limpo[campo])
     _perfil_publico(clinic, limpo, local_anterior)
-    for campo in ("responsavel_nome", "cidade", "uf", "sem_cnpj"):
-        setattr(registro, campo, limpo[campo])
-    registro.situacao = "aguardando"
-    registro.versao += 1
-    registro.enviado_em = _agora()
-    registro.decidido_em = registro.motivo = None
-    if not _ja_consultado(registro.sinal_cnpj, limpo["cnpj"]):
-        registro.sinal_cnpj = registro.consultado_em = None
     db.commit()
     db.refresh(clinic)
+    return True
 
 
 def depois_do_envio(tarefas, db: Session, clinic: Clinic) -> None:

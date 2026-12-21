@@ -1234,11 +1234,12 @@ def corrigir_cadastro(
     db: Session = Depends(get_db),
 ):
     """Só para quem aguarda ou foi recusado. O cadastro volta para a fila de conferência."""
+    ja_aprovada = HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Este cadastro já foi aprovado. Use o perfil para mudar os dados.",
+    )
     if servico.aprovada(current_clinic):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Este cadastro já foi aprovado. Use o perfil para mudar os dados.",
-        )
+        raise ja_aprovada
     campos = servico.conferir(dados)  # erro de preenchimento não gasta tentativa
     if not servico.reenvio_limiter.is_allowed(f"clinica:{current_clinic.id}"):
         raise HTTPException(
@@ -1246,7 +1247,8 @@ def corrigir_cadastro(
             detail="Muitas tentativas seguidas. Espere um pouco e tente de novo.",
             headers={"Retry-After": str(servico.reenvio_limiter.window_seconds)},
         )
-    servico.reenviar(db, current_clinic, campos)
+    if not servico.reenviar(db, current_clinic, campos):
+        raise ja_aprovada
     servico.depois_do_envio(background, db, current_clinic)
     return current_clinic
 
