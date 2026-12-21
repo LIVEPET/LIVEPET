@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { setStoredAuth } from "@/services/api";
-import { AVISO_DE_DADOS, CADASTRO, ENTRAR, ERROS, ESPERA, FOTO, RECUSA } from "@/content/clinicaEntrada";
+import { ABAS, AVISO_DE_DADOS, CADASTRO, ENTRAR, ERROS, ESPERA, FOTO, RECUSA, SENHA as CAMPO_DE_SENHA } from "@/content/clinicaEntrada";
 import { criarServidor, resposta, SENHA } from "@/test/servidorDaClinica";
 import { escrever, montarEntrada, tocar } from "@/test/entradaDaClinica";
 
@@ -154,6 +154,78 @@ describe("Entrar na área da clínica", () => {
     expect(screen.getByRole("button", { name: ENTRAR.botao })).toBeEnabled();
     expect(localStorage.getItem("livepet_access_token")).toBe("ficha-do-tutor");
     expect(guardado()).not.toContain("Digitada123");
+  });
+
+  it("senha: começa escondida; o olho mostra e esconde sem tirar o foco nem o cursor do lugar", () => {
+    montarEntrada();
+    const senha = screen.getByLabelText(ENTRAR.senha);
+    expect(senha).toHaveAttribute("type", "password");
+    expect(senha).toHaveAttribute("autocomplete", "current-password");
+    escrever(ENTRAR.senha, "Ficticia123");
+    senha.focus();
+    senha.setSelectionRange(3, 5);
+
+    const olho = screen.getByRole("button", { name: CAMPO_DE_SENHA.mostrar });
+    expect(olho).toHaveAttribute("aria-controls", senha.id);
+    expect(olho).toHaveAttribute("type", "button");
+    // Com o ponteiro, o foco continua na caixa de digitar.
+    expect(fireEvent.mouseDown(olho)).toBe(false);
+    fireEvent.click(olho);
+    expect(senha).toHaveAttribute("type", "text");
+    expect(senha).toHaveValue("Ficticia123");
+    expect(senha).toHaveFocus();
+    expect([senha.selectionStart, senha.selectionEnd]).toEqual([3, 5]);
+    expect(screen.getByText(CAMPO_DE_SENHA.ficouVisivel)).toBeInTheDocument();
+    expect(senha).toHaveAttribute("autocapitalize", "none");
+    expect(senha).toHaveAttribute("spellcheck", "false");
+
+    tocar(CAMPO_DE_SENHA.esconder);
+    expect(senha).toHaveAttribute("type", "password");
+    expect(senha).toHaveValue("Ficticia123");
+    expect([senha.selectionStart, senha.selectionEnd]).toEqual([3, 5]);
+    expect(screen.getByText(CAMPO_DE_SENHA.ficouEscondida)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: CAMPO_DE_SENHA.mostrar })).toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/login")).toHaveLength(0);
+    expect(guardado()).not.toContain("Ficticia123");
+  });
+
+  it("senha visível volta a ficar escondida ao enviar e ao trocar de tela, com o mesmo aviso de erro", async () => {
+    montarEntrada();
+    escrever(ENTRAR.email, "ninguem@clinica.exemplo");
+    escrever(ENTRAR.senha, "Ficticia123");
+    tocar(CAMPO_DE_SENHA.mostrar);
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveAttribute("type", "text");
+    tocar(ENTRAR.botao);
+    expect(await screen.findByRole("alert")).toHaveTextContent(ENTRAR.erroDeAcesso);
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveAttribute("type", "password");
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveValue("Ficticia123");
+
+    tocar(CAMPO_DE_SENHA.mostrar);
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveAttribute("type", "text");
+    tocar(ABAS.cadastrar);
+    await screen.findByRole("heading", { name: CADASTRO.titulo });
+    tocar(CADASTRO.voltar);
+    await screen.findByRole("heading", { name: ENTRAR.titulo });
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveAttribute("type", "password");
+  });
+
+  it("avisa quando o Caps Lock está ligado, sem dizer nada sobre a senha estar certa", () => {
+    montarEntrada();
+    const senha = screen.getByLabelText(ENTRAR.senha);
+    expect(screen.queryByText(CAMPO_DE_SENHA.capsLock)).not.toBeInTheDocument();
+    fireEvent.keyDown(senha, { key: "A", modifierCapsLock: true });
+    expect(screen.getByText(CAMPO_DE_SENHA.capsLock)).toBeInTheDocument();
+    fireEvent.keyUp(senha, { key: "CapsLock", modifierCapsLock: false });
+    expect(screen.queryByText(CAMPO_DE_SENHA.capsLock)).not.toBeInTheDocument();
+    fireEvent.keyDown(senha, { key: "B", modifierCapsLock: true });
+    expect(screen.getByText(CAMPO_DE_SENHA.capsLock)).toBeInTheDocument();
+    fireEvent.blur(senha);
+    expect(screen.queryByText(CAMPO_DE_SENHA.capsLock)).not.toBeInTheDocument();
+    // O campo do e-mail não ganha esse aviso.
+    fireEvent.keyDown(screen.getByLabelText(ENTRAR.email), { key: "A", modifierCapsLock: true });
+    expect(screen.queryByText(CAMPO_DE_SENHA.capsLock)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/login")).toHaveLength(0);
   });
 
   it("servidor demorando: avisa que pode esperar e não deixa enviar duas vezes", async () => {
@@ -403,6 +475,58 @@ describe("Cadastro da clínica em três passos", () => {
     montarEntrada("/clinica/entrar#cadastro");
     expect(screen.getByLabelText("Nome da clínica ou consultório")).toHaveValue("Clínica Patinhas");
     expect(screen.getByLabelText("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
+  });
+
+  it("senha do cadastro: as regras são marcadas enquanto a pessoa digita", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    const senha = screen.getByLabelText("Crie uma senha");
+    const marcadas = () => CAMPO_DE_SENHA.regras.map(({ texto }) => screen.getByText(texto).closest("li").dataset.ok);
+    expect(senha).toHaveAttribute("autocomplete", "new-password");
+
+    escrever("Crie uma senha", "");
+    expect(marcadas()).toEqual(["false", "false", "false"]);
+    expect(screen.queryByText(CAMPO_DE_SENHA.contagem(0, 3))).not.toBeInTheDocument();
+    expect(senha).toHaveAccessibleDescription(
+      "A senha precisa ter: Pelo menos 6 caracteres (falta) Pelo menos uma letra (sem acento) (falta) Pelo menos um número (falta)",
+    );
+
+    escrever("Crie uma senha", "abc");
+    expect(marcadas()).toEqual(["false", "true", "false"]);
+    expect(screen.getByText(CAMPO_DE_SENHA.contagem(1, 3))).toBeInTheDocument();
+    escrever("Crie uma senha", "abcdef");
+    expect(marcadas()).toEqual(["true", "true", "false"]);
+    escrever("Crie uma senha", "ééééé1");
+    expect(marcadas()).toEqual(["true", "false", "true"]);
+    escrever("Crie uma senha", "abcde1");
+    expect(marcadas()).toEqual(["true", "true", "true"]);
+    expect(screen.getByText(CAMPO_DE_SENHA.contagem(3, 3))).toBeInTheDocument();
+    expect(senha).toHaveAccessibleDescription(expect.stringContaining("Pelo menos um número (cumprida)"));
+    // As regras não dependem só da cor: cada linha diz se foi cumprida.
+    expect(screen.getAllByText(CAMPO_DE_SENHA.cumprida, { exact: false })).toHaveLength(3);
+    expect(guardado()).not.toContain("abcde1");
+  });
+
+  it("senha do cadastro: o olho mostra a senha e ela se esconde de novo ao enviar", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    escrever("Crie uma senha", "curta");
+    tocar(CAMPO_DE_SENHA.mostrar);
+    expect(screen.getByLabelText("Crie uma senha")).toHaveAttribute("type", "text");
+    tocar("Enviar para conferência");
+    expect(screen.getByText(ERROS.senha)).toBeInTheDocument();
+    expect(screen.getByLabelText("Crie uma senha")).toHaveAttribute("type", "password");
+    expect(screen.getByLabelText("Crie uma senha")).toHaveValue("curta");
+    expect(screen.queryByText(CAMPO_DE_SENHA.capsLock)).not.toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/register")).toHaveLength(0);
+
+    // Trocar de passo e voltar: a senha continua escondida.
+    tocar(CAMPO_DE_SENHA.mostrar);
+    tocar(CADASTRO.voltar);
+    await screen.findByRole("heading", { name: "Responsável técnico" });
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Seu acesso" });
+    expect(screen.getByLabelText("Crie uma senha")).toHaveAttribute("type", "password");
   });
 
   it("entrar em uma conta apaga o rascunho do cadastro deixado nesta aba", async () => {

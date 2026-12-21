@@ -6,7 +6,7 @@ import {
   DIGITOS_DO_CRMV, errosDoPasso, formatarCnpj, PASSO_DO_CAMPO, TAMANHO_MAXIMO_DA_SENHA, UFS,
 } from "@/lib/clinicaCadastro";
 import { AVISO_DE_DADOS, CADASTRO, CAMPOS, ENDERECO_DA_POLITICA, ERROS, PASSOS } from "@/content/clinicaEntrada";
-import { CampoDeTexto, Erro, Estados, Grupo } from "./Campo";
+import { CampoDeSenha, CampoDeTexto, Erro, Estados, Grupo, RegrasDaSenha } from "./Campo";
 import ComoUsamosSeusDados from "./ComoUsamosSeusDados";
 import Patinhas from "./Patinhas";
 
@@ -285,18 +285,19 @@ const FormularioDaClinica = ({
                 value={dados.email}
                 onChange={(e) => mudar("email", e.target.value)}
               />
-              <CampoDeTexto
+              <CampoDeSenha
                 id="ec-senha"
                 rotulo={CAMPOS.senha.rotulo}
-                ajuda={CAMPOS.senha.ajuda}
                 erro={erros.senha}
-                type="password"
+                descritoPor="ec-senha-regras"
                 autoComplete="new-password"
                 placeholder={CAMPOS.senha.exemplo}
                 maxLength={TAMANHO_MAXIMO_DA_SENHA}
                 value={dados.senha}
                 onChange={(e) => mudar("senha", e.target.value)}
-              />
+              >
+                <RegrasDaSenha id="ec-senha-regras" senha={dados.senha} />
+              </CampoDeSenha>
             </>
           )}
 

@@ -8,7 +8,7 @@ import { cadastrar, entrar } from "@/services/clinicEntrada";
 import { ABAS, CADASTRO, ENTRAR, ERROS } from "@/content/clinicaEntrada";
 import { useTituloDaPagina } from "@/hooks/useTituloDaPagina";
 import Moldura from "@/components/clinica-entrada/Moldura";
-import { CampoDeTexto } from "@/components/clinica-entrada/Campo";
+import { CampoDeSenha, CampoDeTexto } from "@/components/clinica-entrada/Campo";
 import FormularioDaClinica from "@/components/clinica-entrada/FormularioDaClinica";
 import { guardarRascunho, lerRascunho, limparRascunho } from "@/components/clinica-entrada/rascunho";
 
@@ -171,11 +171,11 @@ const ClinicLogin = () => {
             value={email}
             onChange={(e) => { setEmail(e.target.value); setFaltas((antes) => ({ ...antes, email: undefined })); }}
           />
-          <CampoDeTexto
+          <CampoDeSenha
             id="ec-entrar-senha"
             rotulo={ENTRAR.senha}
             erro={faltas.senha}
-            type="password"
+            avisaCapsLock
             autoComplete="current-password"
             placeholder={ENTRAR.senhaExemplo}
             maxLength={128}

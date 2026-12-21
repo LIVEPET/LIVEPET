@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CADASTRO_VAZIO, cadastroDaClinica, clinicaAprovada, cnpjValido, corpoDoCadastro, errosDoPasso,
-  formatarCnpj, limparCnpj, montarCrmv, separarCrmv, situacaoDaClinica,
+  formatarCnpj, limparCnpj, montarCrmv, regrasDaSenha, senhaValida, separarCrmv, situacaoDaClinica,
 } from "./clinicaCadastro";
 
 const completo = {
@@ -87,6 +87,34 @@ describe("regras dos passos", () => {
     expect(errosDoPasso(2, CADASTRO_VAZIO)).toEqual({ responsavel: "faltaCampo", crmvUf: "crmvUf", crmvNumero: "crmvNumero" });
     expect(errosDoPasso(2, { ...completo, crmvNumero: "12A" })).toEqual({ crmvNumero: "crmvNumero" });
     expect(errosDoPasso(2, completo)).toEqual({});
+  });
+  it("regras da senha: as mesmas do servidor, uma a uma", () => {
+    // Servidor: 6 a 100 caracteres, uma letra de A a Z e um número.
+    expect(regrasDaSenha("")).toEqual({ tamanho: false, letra: false, numero: false });
+    expect(regrasDaSenha("abc")).toEqual({ tamanho: false, letra: true, numero: false });
+    expect(regrasDaSenha("123456")).toEqual({ tamanho: true, letra: false, numero: true });
+    expect(regrasDaSenha("abcdef")).toEqual({ tamanho: true, letra: true, numero: false });
+    expect(regrasDaSenha("abc12")).toEqual({ tamanho: false, letra: true, numero: true });
+    expect(regrasDaSenha("abc123")).toEqual({ tamanho: true, letra: true, numero: true });
+    // Letra com acento não conta como letra para o servidor.
+    expect(regrasDaSenha("ééééé1")).toEqual({ tamanho: true, letra: false, numero: true });
+    // Um desenho (emoji) conta como um caractere só, como no servidor.
+    expect(regrasDaSenha("a1😀😀😀")).toEqual({ tamanho: false, letra: true, numero: true });
+    expect(regrasDaSenha("a1 !@#")).toEqual({ tamanho: true, letra: true, numero: true });
+    expect(senhaValida("abc123")).toBe(true);
+    expect(senhaValida("ééééé1")).toBe(false);
+    expect(senhaValida("abcdef")).toBe(false);
+  });
+  it("senha: a tela aceita e recusa as mesmas senhas que o servidor", () => {
+    // Resposta do validador do servidor para cada exemplo (conferida em 21/12/2026).
+    const noServidor = [
+      ["", false], ["abc", false], ["123456", false], ["abcdef", false], ["abc12", false], ["abcd1", false],
+      ["abc123", true], ["a12345", true], ["12345a", true], ["ABCDE1", true], ["Senha123", true], ["a1 !@#", true],
+      ["ééééé1", false], ["çã1234", false], ["ａｂｃ１２３", false], ["     1", false],
+      ["a1😀😀😀", false], ["a1😀😀😀😀", true], ["abcde٣", true], ["aaaaa①", false],
+      [`a1${"b".repeat(98)}`, true], [`a1${"b".repeat(99)}`, false],
+    ];
+    for (const [senha, aceita] of noServidor) expect([senha, senhaValida(senha)]).toEqual([senha, aceita]);
   });
   it("passo 3: e-mail e senha com letras e números", () => {
     expect(errosDoPasso(3, CADASTRO_VAZIO)).toEqual({ email: "faltaCampo", senha: "senha" });

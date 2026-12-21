@@ -163,9 +163,27 @@ export const CAMPOS = {
   },
   senha: {
     rotulo: "Crie uma senha",
-    ajuda: "Pelo menos 6 caracteres, com letras e números.",
     exemplo: "Crie uma senha",
   },
+};
+
+// Campo de senha: botão de mostrar, aviso de Caps Lock e regras marcadas ao digitar.
+// As regras são as que o servidor cobra no cadastro; a ordem aqui é a da tela.
+export const SENHA = {
+  mostrar: "Mostrar senha",
+  esconder: "Esconder senha",
+  ficouVisivel: "Senha visível.",
+  ficouEscondida: "Senha escondida.",
+  capsLock: "Caps Lock ligado: as letras saem em maiúsculas.",
+  regrasTitulo: "A senha precisa ter:",
+  regras: [
+    { chave: "tamanho", texto: "Pelo menos 6 caracteres" },
+    { chave: "letra", texto: "Pelo menos uma letra (sem acento)" },
+    { chave: "numero", texto: "Pelo menos um número" },
+  ],
+  cumprida: "(cumprida)",
+  falta: "(falta)",
+  contagem: (feitas, total) => `${feitas} de ${total} regras da senha cumpridas.`,
 };
 
 // Aviso acima do botão de enviar: três versões (consulta ligada, consulta desligada, conferência desligada).

@@ -56,7 +56,18 @@ export const separarCrmv = (crmv) => {
 
 // O servidor aceita senha de até 100 caracteres; o campo da tela não deixa passar disso.
 export const TAMANHO_MAXIMO_DA_SENHA = 100;
-export const senhaValida = (senha) => senha.length >= 6 && /[A-Za-z]/.test(senha) && /\d/.test(senha);
+// As regras da senha são as mesmas que o servidor cobra no cadastro da clínica:
+// de 6 a 100 caracteres, uma letra de A a Z (sem acento) e um número.
+export const regrasDaSenha = (senha) => {
+  const texto = String(senha ?? "");
+  const tamanho = Array.from(texto).length;
+  return {
+    tamanho: tamanho >= 6 && tamanho <= TAMANHO_MAXIMO_DA_SENHA,
+    letra: /[A-Za-z]/.test(texto),
+    numero: /\p{Nd}/u.test(texto),
+  };
+};
+export const senhaValida = (senha) => Object.values(regrasDaSenha(senha)).every(Boolean);
 export const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? "").trim());
 
 /**
