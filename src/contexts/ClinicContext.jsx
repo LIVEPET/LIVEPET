@@ -283,8 +283,14 @@ export const mapAndMergeAppointment = (a, localAppointments = []) => {
   return merged;
 };
 
+const temPeso = (peso) => Boolean(peso && peso !== "—");
+
 // Mescla pacientes vindos da API com os dados clínicos enriquecidos localmente (#213)
 export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
+  // Com vínculo aprovado, o peso e "vacinas em dia" podem vir do cadastro do tutor.
+  // weightFromServer guarda se o peso veio do servidor enquanto havia vínculo.
+  const temVinculo = apiPatient.linked_pet_id != null;
+  const marcaDoPeso = temVinculo ? temPeso(apiPatient.weight) : undefined;
   const localPatient = asArray(localPatients).find(
     (lp) =>
       String(lp.id) === String(apiPatient.id) ||
@@ -297,8 +303,16 @@ export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
       ...apiPatient,
       linked_pet_id: apiPatient.linked_pet_id ?? null,
       photo: apiPatient.photo ?? null,
+      weightFromServer: marcaDoPeso,
     });
   }
+
+  // O vínculo acabou: o peso e "vacinas em dia" que ficaram no navegador podem ser do cadastro do tutor
+  // e não voltam para a tela. Fica só o peso que a clínica digitou quando o servidor não tinha enviado peso.
+  const vinculoAcabou = !temVinculo && localPatient.linked_pet_id != null;
+  const pesoGuardado =
+    vinculoAcabou && localPatient.weightFromServer !== false ? "—" : localPatient.weight || "—";
+  const vacinasGuardadas = vinculoAcabou ? null : localPatient.vaccinesUpToDate;
 
   // Mescla alertas sem duplicar
   const mergedAlerts = Array.from(
@@ -352,16 +366,14 @@ export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
       apiPatient.age && apiPatient.age !== "—"
         ? apiPatient.age
         : localPatient.age || "—",
-    weight:
-      apiPatient.weight && apiPatient.weight !== "—"
-        ? apiPatient.weight
-        : localPatient.weight || "—",
+    weight: temPeso(apiPatient.weight) ? apiPatient.weight : pesoGuardado,
+    weightFromServer: marcaDoPeso,
     ecc: apiPatient.ecc ?? localPatient.ecc ?? null,
     alerts: mergedAlerts,
     vaccines: mergedVaccines,
     vaccinesUpToDate:
       apiPatient.vaccinesUpToDate ??
-      localPatient.vaccinesUpToDate ??
+      vacinasGuardadas ??
       (mergedVaccines.length > 0 ? true : null),
     history: mergedHistory,
   });

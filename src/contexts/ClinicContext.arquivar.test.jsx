@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { clinicService } from "@/services/api";
-import { ClinicProvider, useClinic } from "./ClinicContext";
+import { ClinicProvider, mergePatientWithLocal, useClinic } from "./ClinicContext";
 
 // Arquivar e restaurar no contexto da clínica, com o servidor simulado pelo combinado:
 // DELETE arquiva, GET /agendamentos/arquivados lista, POST /agendamentos/{id}/restaurar devolve, 409 = já mudou.
@@ -306,5 +306,98 @@ describe("Registro que mudou no servidor", () => {
     expect(result.current.patients).toHaveLength(1);
     expect(result.current.patients[0].linked_pet_id).toBeNull();
     expect(result.current.patients[0].photo).toBeFalsy();
+  });
+});
+
+describe("Vínculo encerrado: o que ficou guardado no navegador", () => {
+  // O que o servidor devolve sem vínculo: só o que está no atendimento da clínica.
+  const semVinculo = (extra = {}) => ({
+    id: "31",
+    linked_pet_id: null,
+    name: "Mel",
+    species: "Gato",
+    breed: "—",
+    age: "—",
+    weight: "—",
+    tutor: "Beto",
+    phone: "(62) 90000-0000",
+    photo: null,
+    alerts: [],
+    vaccinesUpToDate: null,
+    history: [],
+    ...extra,
+  });
+  // O que estava guardado enquanto havia vínculo: parte veio do cadastro do tutor, parte a clínica digitou.
+  const guardado = (extra = {}) => ({
+    id: "31",
+    linked_pet_id: 5,
+    name: "Mel",
+    species: "Gato",
+    breed: "Siamês",
+    age: "3 anos",
+    weight: "4.2 kg",
+    tutor: "Roberto Exemplo",
+    phone: "(62) 90000-0000",
+    photo: "https://fotos.exemplo/mel.jpg",
+    alerts: ["Alergia a dipirona"],
+    vaccinesUpToDate: true,
+    vaccines: [],
+    history: [],
+    ...extra,
+  });
+
+  it("foto, raça, tutor, peso e vacinas em dia do cadastro não voltam; o que a clínica digitou fica", () => {
+    const p = mergePatientWithLocal(semVinculo(), [guardado({ weightFromServer: true })]);
+
+    expect(p.linked_pet_id).toBeNull();
+    expect(p.photo).toBeNull();
+    expect(p.breed).toBe("—");
+    expect(p.tutor).toBe("Beto");
+    expect(p.weight).toBe("—");
+    expect(p.vaccinesUpToDate).toBeNull();
+    // Idade e alertas só existem na ficha local da clínica.
+    expect(p.age).toBe("3 anos");
+    expect(p.alerts).toEqual(["Alergia a dipirona"]);
+    expect(p.weightFromServer).toBeUndefined();
+  });
+
+  it("guardado antigo, sem a marca do peso: na dúvida o peso não aparece", () => {
+    expect(mergePatientWithLocal(semVinculo(), [guardado()]).weight).toBe("—");
+  });
+
+  it("vale o que o servidor devolve agora do atendimento", () => {
+    const p = mergePatientWithLocal(semVinculo({ weight: "4 kg", vaccinesUpToDate: true }), [
+      guardado({ weight: "4.2 kg", vaccinesUpToDate: false, weightFromServer: true }),
+    ]);
+    expect(p.weight).toBe("4 kg");
+    expect(p.vaccinesUpToDate).toBe(true);
+  });
+
+  it("peso digitado pela clínica, quando o servidor não tinha enviado peso, continua na ficha", () => {
+    const p = mergePatientWithLocal(semVinculo(), [guardado({ weight: "5 kg", weightFromServer: false })]);
+    expect(p.weight).toBe("5 kg");
+  });
+
+  it("vacina que a própria clínica registrou na ficha mantém vacinas em dia", () => {
+    const vacina = { nome: "V4", data_aplicacao: "2026-12-01", lote: "L1" };
+    const p = mergePatientWithLocal(semVinculo(), [guardado({ vaccinesUpToDate: false, vaccines: [vacina] })]);
+    expect(p.vaccines).toEqual([vacina]);
+    expect(p.vaccinesUpToDate).toBe(true);
+  });
+
+  it("com vínculo, guarda se o peso veio do servidor", () => {
+    const comVinculo = (peso) => semVinculo({ linked_pet_id: 5, weight: peso, vaccinesUpToDate: false });
+    expect(mergePatientWithLocal(comVinculo("4.2 kg"), []).weightFromServer).toBe(true);
+    expect(mergePatientWithLocal(comVinculo("—"), []).weightFromServer).toBe(false);
+
+    const p = mergePatientWithLocal(comVinculo("—"), [guardado({ weight: "5 kg" })]);
+    expect(p.weight).toBe("5 kg");
+    expect(p.weightFromServer).toBe(false);
+  });
+
+  it("ficha que nunca teve vínculo continua como era: o peso e as vacinas guardados ficam", () => {
+    const p = mergePatientWithLocal(semVinculo(), [guardado({ linked_pet_id: null, photo: null })]);
+    expect(p.weight).toBe("4.2 kg");
+    expect(p.vaccinesUpToDate).toBe(true);
   });
 });
