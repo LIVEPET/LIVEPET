@@ -1,11 +1,14 @@
 """Aprovação de vínculo: quais atendimentos da clínica passam a ser do pet."""
+import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.api.deps import get_db
 from app.core.database import Base
@@ -14,11 +17,17 @@ from app.models.clinic_appointment import ClinicAppointment
 from app.models.clinic_link_request import ClinicPetLinkRequest
 from app.models.pet import Pet
 
-engine = create_engine(
-    "sqlite:///:memory:",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# Com CLINIC_TEST_DATABASE_URL, roda num esquema descartável de PostgreSQL.
+URL_POSTGRES = os.getenv("CLINIC_TEST_DATABASE_URL")
+ESQUEMA = "test_vinc_" + uuid4().hex
+if URL_POSTGRES:
+    engine = create_engine(URL_POSTGRES, connect_args={"options": f"-csearch_path={ESQUEMA}"})
+else:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 Sessao = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 SENHA = "senhaExemplo123"
@@ -36,11 +45,18 @@ def _db():
 
 @pytest.fixture
 def client():
+    if URL_POSTGRES:
+        with engine.begin() as conexao:
+            conexao.execute(CreateSchema(ESQUEMA))
     Base.metadata.create_all(bind=engine)
     app.dependency_overrides[get_db] = _db
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
-    Base.metadata.drop_all(bind=engine)
+    if URL_POSTGRES:
+        with engine.begin() as conexao:
+            conexao.execute(DropSchema(ESQUEMA, cascade=True))
+    else:
+        Base.metadata.drop_all(bind=engine)
 
 
 def _tutor(client, nome, telefone):

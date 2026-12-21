@@ -244,7 +244,7 @@ def test_arquivar_paciente_com_pet_encerra_so_o_vinculo_daquele_pet(client, banc
     assert resposta.status_code == 200, resposta.text
 
     assert sorted(ids_dos_arquivados(client)) == sorted([a1, a2]) and ids_da_agenda(client) == [b]
-    assert situacao(banco, pedido_pet1) == situacao(banco, pedido_pet1_outro) == "desfeito"
+    assert situacao(banco, pedido_pet1) == situacao(banco, pedido_pet1_outro) == "encerrado_clinica"
     assert situacao(banco, pendente_pet1) == "cancelado"
     assert situacao(banco, pedido_pet2) == "aprovado"
     assert situacao(banco, pedido_outra_clinica) == "aprovado"
@@ -260,7 +260,7 @@ def test_restaurar_nao_devolve_o_vinculo(client, banco):
     client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(1))
 
     assert client.post(f"{ROTA}/agendamentos/{a}/restaurar", headers=clinica(1)).status_code == 200
-    assert situacao(banco, pedido) == "desfeito"
+    assert situacao(banco, pedido) == "encerrado_clinica"
     assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404
     assert client.get(f"{ROTA}/pacientes?cadastrados=true", headers=clinica(1)).json() == []
     visto = client.get(f"{ROTA}/pacientes", headers=clinica(1)).json()
@@ -300,7 +300,7 @@ def test_dois_pets_homonimos_com_tutores_homonimos_arquivar_um_nao_toca_o_outro(
 
     assert ids_dos_arquivados(client) == [a1]
     assert sorted(ids_da_agenda(client)) == sorted([a3, sem_pet])
-    assert situacao(banco, p1) == "desfeito" and situacao(banco, p3) == "aprovado"
+    assert situacao(banco, p1) == "encerrado_clinica" and situacao(banco, p3) == "aprovado"
     assert client.get(f"{ROTA}/pacientes/3", headers=clinica(1)).status_code == 200
 
     # arquivar a ficha sem pet_id não pega os atendimentos que têm pet_id, nem encerra o vínculo do pet 3
@@ -347,7 +347,7 @@ def test_arquivar_nao_tira_nada_do_que_o_tutor_ve(client, banco):
     assert len(visto_antes["medical_records"]) == 2
     depois = client.get(TUTOR_ROTA, headers=tutor(1)).json()
     assert len(depois) == len(pedidos_antes) == 1
-    assert depois[0]["status"] == "desfeito" and depois[0]["pet_name"] == "Luna" and depois[0]["pet_id"] == 1
+    assert depois[0]["status"] == "encerrado_clinica" and depois[0]["pet_name"] == "Luna" and depois[0]["pet_id"] == 1
 
 
 def test_linha_antiga_com_as_colunas_novas_nulas_funciona(client, banco):
@@ -614,7 +614,7 @@ def test_antes_da_aprovacao_a_clinica_ve_so_nome_e_especie(client, banco):
     assert de_novo.json()["id"] == corpo["id"] and de_novo.json()["tutor_name"] is None and de_novo.json()["pet_id"] is None
 
 
-@pytest.mark.parametrize("estado", ["pendente", "recusado", "desfeito", "cancelado"])
+@pytest.mark.parametrize("estado", ["pendente", "recusado", "desfeito", "cancelado", "encerrado_clinica"])
 def test_lista_da_clinica_so_mostra_nome_e_especie_fora_do_aprovado(client, banco, estado):
     vincular(banco, 1, 1, estado)
     item = client.get(f"{ROTA}/solicitacoes-vinculo", headers=clinica(1)).json()[0]
@@ -722,7 +722,7 @@ def test_a1_pet_cadastrado_so_por_pet_true_e_nunca_pega_o_atendimento_de_mesmo_n
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["arquivados"] == 0
     assert arquivado_em(banco, mimi) is None                      # o atendimento 2 é de outro animal: intocado
-    assert situacao(banco, pedido_thor) == "desfeito" and situacao(banco, pendente_thor) == "cancelado"
+    assert situacao(banco, pedido_thor) == "encerrado_clinica" and situacao(banco, pendente_thor) == "cancelado"
     assert situacao(banco, outra_clinica) == "aprovado"
     assert client.get(f"{ROTA}/pacientes/2", headers=clinica(1)).status_code == 404
     assert client.get(f"{ROTA}/pacientes/2", headers=clinica(2)).status_code == 200
@@ -928,7 +928,7 @@ def test_corrida_dois_cliques_em_restaurar_valem_um_so(client, banco):
     assert ids_da_agenda(client) == [a]
 
 
-def test_corrida_arquivar_paciente_e_desfazer_ao_mesmo_tempo_terminam_desfeito(client, banco):
+def test_corrida_arquivar_paciente_e_desfazer_ao_mesmo_tempo_terminam_sem_acesso(client, banco):
     pedido = vincular(banco, 1, 1)
     a = atender(client, pet_id=1)
     soltar = _segurar_o_primeiro_update(banco, "clinic_pet_link_requests")
@@ -940,5 +940,59 @@ def test_corrida_arquivar_paciente_e_desfazer_ao_mesmo_tempo_terminam_desfeito(c
     finally:
         soltar()
     assert all(r.status_code in (200, 409) for r in respostas), [r.text for r in respostas]
-    assert situacao(banco, pedido) == "desfeito"
+    # Vale quem gravou primeiro: se o tutor conseguiu (200) fica "desfeito"; se a clínica chegou antes, o tutor vê 409.
+    assert situacao(banco, pedido) == ("desfeito" if respostas[1].status_code == 200 else "encerrado_clinica")
     assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404
+
+
+# Vínculo encerrado pela própria clínica (arquivar paciente) não gera a espera de 7 dias
+
+def _pedir_luna(client, banco):
+    return client.post(f"{ROTA}/solicitar-vinculo", headers=clinica(1), json={"pet_identifier": codigo(banco, 1)})
+
+
+@pytest.mark.parametrize("por_pet", [False, True])
+def test_clinica_que_arquivou_pede_de_novo_na_hora_e_o_tutor_aprova_outra_vez(client, banco, por_pet):
+    pedido = vincular(banco, 1, 1)
+    atender(client, pet_name="Zeca", tutor_nome="Caio")            # para o número do pet não coincidir com o do atendimento
+    a = atender(client, pet_id=1)
+    alvo = "1?pet=true" if por_pet else str(a)
+    assert client.delete(f"{ROTA}/pacientes/{alvo}", headers=clinica(1)).status_code == 200
+    assert situacao(banco, pedido) == "encerrado_clinica"
+    assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404
+    assert client.post(f"{TUTOR_ROTA}/{pedido}/desfazer", headers=tutor(1)).status_code == 409
+    assert client.post(f"{TUTOR_ROTA}/{pedido}/responder", headers=tutor(1), json={"acao": "aprovar"}).status_code != 200
+
+    novo = _pedir_luna(client, banco)
+    assert novo.status_code == 201, novo.text
+    assert novo.json()["status"] == "pendente" and novo.json()["id"] != pedido
+    assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 404   # só volta com o tutor aprovando
+    assert client.post(f"{TUTOR_ROTA}/{novo.json()['id']}/responder", headers=tutor(1),
+                       json={"acao": "aprovar"}).status_code == 200
+    assert client.get(f"{ROTA}/pacientes/1", headers=clinica(1)).status_code == 200
+
+
+def test_tutor_que_desfaz_pela_rota_continua_gerando_a_espera(client, banco):
+    pedido = vincular(banco, 1, 1)
+    assert client.post(f"{TUTOR_ROTA}/{pedido}/desfazer", headers=tutor(1)).status_code == 200
+    assert _pedir_luna(client, banco).status_code == 429
+
+
+def test_arquivar_nao_apaga_a_espera_de_quando_o_tutor_recusou_ou_desfez(client, banco):
+    for estado in ("recusado", "desfeito"):
+        pedido = vincular(banco, 1, 1, estado)
+        a = atender(client, pet_name="Luna", tutor_nome="Tutor Um")
+        assert client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(1)).status_code == 200
+        assert situacao(banco, pedido) == estado
+        assert _pedir_luna(client, banco).status_code == 429
+
+
+def test_tutor_que_recusa_o_pedido_feito_depois_de_arquivar_gera_a_espera(client, banco):
+    vincular(banco, 1, 1)
+    a = atender(client, pet_id=1)
+    client.delete(f"{ROTA}/pacientes/{a}", headers=clinica(1))
+    novo = _pedir_luna(client, banco)
+    assert novo.status_code == 201, novo.text
+    assert client.post(f"{TUTOR_ROTA}/{novo.json()['id']}/responder", headers=tutor(1),
+                       json={"acao": "recusar"}).status_code == 200
+    assert _pedir_luna(client, banco).status_code == 429

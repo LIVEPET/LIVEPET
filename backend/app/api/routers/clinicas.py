@@ -180,18 +180,21 @@ def _atendimentos_do_paciente(db, clinic_id, alvo, arquivados):
 
 
 def _encerrar_pedidos(db, clinic_id, filtro):
-    """Ao arquivar o paciente: pedido pendente vira cancelado; aprovado vira desfeito."""
+    """Ao arquivar o paciente: pedido pendente vira "cancelado"; aprovado vira "encerrado_clinica".
+
+    O status próprio registra que foi a clínica que encerrou: não gera a espera para pedir de novo.
+    """
     base = db.query(ClinicPetLinkRequest).filter(ClinicPetLinkRequest.clinic_id == clinic_id, filtro)
     base.filter(ClinicPetLinkRequest.status == "pendente").update(
         {ClinicPetLinkRequest.status: "cancelado"}, synchronize_session=False
     )
     base.filter(ClinicPetLinkRequest.status == "aprovado").update(
-        {ClinicPetLinkRequest.status: "desfeito"}, synchronize_session=False
+        {ClinicPetLinkRequest.status: "encerrado_clinica"}, synchronize_session=False
     )
 
 
 def _resposta_do_pedido(clinic, pedido):
-    """Antes de "aprovado" (e depois de desfeito, recusado ou cancelado) a clínica vê só nome e espécie do pet."""
+    """Fora de "aprovado" (pendente, recusado ou já encerrado) a clínica vê só nome e espécie do pet."""
     pet = pedido.pet
     dados = dict(
         id=pedido.id,
@@ -963,7 +966,7 @@ def delete_clinic_patient(
 ):
     """
     Arquiva os atendimentos da ficha do paciente; nada é apagado e dá para restaurar.
-    O vínculo com o tutor termina: pedido pendente vira "cancelado" e aprovado vira "desfeito".
+    O vínculo com o tutor termina: pedido pendente vira "cancelado" e aprovado vira "encerrado_clinica".
     Restaurar o atendimento não devolve o vínculo. Não mexe na conta do tutor nem nos dados dele.
 
     O número nunca é adivinhado: sem `pet=true` ele é de um atendimento ativo da própria clínica;
@@ -1166,7 +1169,8 @@ def request_pet_link(
         ).first()
         if existing:
             return _resposta_do_pedido(current_clinic, existing)
-    # Depois de recusado ou desfeito, só dá para pedir de novo para este pet depois de 7 dias.
+    # Se o tutor recusou ou desfez, só dá para pedir de novo para este pet depois de 7 dias.
+    # "encerrado_clinica" e "cancelado" (a própria clínica arquivou) não geram espera.
     ultimo = do_par.filter(ClinicPetLinkRequest.status.in_(("recusado", "desfeito"))).order_by(
         ClinicPetLinkRequest.atualizado_em.desc()
     ).first()
