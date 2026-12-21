@@ -1,44 +1,53 @@
 import { Clock, PawPrint, PencilLine, Plus, ShieldCheck } from "lucide-react";
 import { showRegistry, sideStatus } from "./lineageData";
-import ArvoreViva, { Folha, NaArvore, Nome, Parentesco, PlacaDoPet } from "./ArvoreViva";
 
 const STATUS = {
-  linked: { icon: ShieldCheck, label: "Aprovado", tone: "bg-[#14532d] text-white" },
-  pending: { icon: Clock, label: "Aguardando", tone: "bg-[#8a5300] text-white" },
-  typed: { icon: PencilLine, label: "Você informou", tone: "bg-[#e3e9e5] text-[#27352d]" },
+  linked: { icon: ShieldCheck, label: "Aprovado", tone: "bg-primary-soft text-primary" },
+  pending: { icon: Clock, label: "Aguardando", tone: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300" },
+  typed: { icon: PencilLine, label: "Você informou", tone: "bg-muted text-muted-foreground" },
 };
 
 const Seal = ({ status }) => {
   const { icon: Icon, label, tone } = STATUS[status];
   return (
-    <span className={`mt-0.5 inline-flex max-w-full items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none sm:text-[11px] ${tone}`}>
-      <Icon className="hidden h-3 w-3 sm:block" aria-hidden="true" /> {label}
+    <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${tone}`}>
+      <Icon className="h-3 w-3" aria-hidden="true" /> {label}
     </span>
   );
 };
 
-const Slot = ({ tom, role, name, registry, status, fallback, onAdd }) => {
+const Slot = ({ role, name, registry, status, fallback, onAdd, small }) => {
+  const box = `flex w-full min-w-0 flex-col items-center rounded-2xl px-2 text-center ${small ? "py-2" : "py-3"}`;
   if (!name && !status) {
     return (
-      <Folha tom="vazio" onClick={onAdd} rotulo={`Adicionar ${role}`}>
+      <button
+        type="button"
+        onClick={onAdd}
+        className={`${box} min-h-[64px] justify-center border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-primary hover:text-primary`}
+      >
         <Plus className="h-4 w-4" aria-hidden="true" />
-        <Parentesco>{role}</Parentesco>
-      </Folha>
+        <span className="text-xs font-bold">
+          <span className="sr-only">Adicionar </span>
+          {role}
+        </span>
+      </button>
     );
   }
   return (
-    <Folha tom={tom}>
-      <Parentesco>{role}</Parentesco>
-      <Nome>{name || fallback}</Nome>
-      {registry && <span className="max-w-full break-all text-[8px] leading-tight text-[#3d5347] sm:text-[10px]">{registry}</span>}
+    <div className={`${box} border border-border bg-card`}>
+      <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{role}</span>
+      <span className={`max-w-full break-words font-display font-bold text-foreground ${small ? "text-sm" : "text-base"}`}>
+        {name || fallback}
+      </span>
+      {registry && <span className="max-w-full break-all text-[11px] text-muted-foreground">{registry}</span>}
       {status && <Seal status={status} />}
-    </Folha>
+    </div>
   );
 };
 
-// Três gerações: o pet no tronco, os pais nos galhos e os avós na copa.
+// Três gerações: o pet, os pais e os avós.
 const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
-  const lado = (side) => {
+  const column = (side) => {
     const male = side === "pai";
     const status = sideStatus(lineage, side, pet.id, sent);
     const branch = male ? "pat" : "mat";
@@ -46,10 +55,9 @@ const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
       { key: `avo_${branch}_m`, role: male ? "Avô paterno" : "Avô materno" },
       { key: `avo_${branch}_f`, role: male ? "Avó paterna" : "Avó materna" },
     ];
-    return [
-      <NaArvore key={side} lugar={side}>
+    return (
+      <li className="relative flex min-w-0 flex-col items-center gap-2 pt-3 before:absolute before:left-1/2 before:top-0 before:h-3 before:w-0.5 before:-translate-x-1/2 before:bg-primary/60">
         <Slot
-          tom={side}
           role={male ? "Pai" : "Mãe"}
           name={lineage?.[`${side}_nome`]}
           registry={showRegistry(lineage?.[`${side}_registro`], status === "linked")}
@@ -57,38 +65,37 @@ const FamilyTree = ({ pet, photo, lineage, sent, onAdd }) => {
           fallback={status === "pending" ? "Pedido enviado" : "Pet do LivePet"}
           onAdd={onAdd}
         />
-      </NaArvore>,
-      ...grand.map(({ key, role }) => (
-        <NaArvore key={key} lugar={key}>
-          <Slot
-            tom={side}
-            role={role}
-            name={lineage?.[`${key}_nome`]}
-            registry={showRegistry(lineage?.[`${key}_registro`])}
-            onAdd={onAdd}
-          />
-        </NaArvore>
-      )),
-    ];
+        <ul className="grid w-full grid-cols-1 gap-2 border-t-2 border-primary/60 pt-2 sm:grid-cols-2">
+          {grand.map(({ key, role }) => (
+            <li key={key} className="min-w-0">
+              <Slot
+                small
+                role={role}
+                name={lineage?.[`${key}_nome`]}
+                registry={showRegistry(lineage?.[`${key}_registro`])}
+                onAdd={onAdd}
+              />
+            </li>
+          ))}
+        </ul>
+      </li>
+    );
   };
 
   return (
-    <div className="rounded-3xl bg-gradient-to-b from-[#fdfbf0] to-[#e6f4dd] px-1 py-3 dark:from-[#1a3327] dark:to-[#10211a]">
-      <ArvoreViva rotulo={`Árvore genealógica de ${pet.nome}`}>
-        {lado("pai")}
-        {lado("mae")}
-        <NaArvore lugar="pet">
-          <PlacaDoPet
-            foto={<img src={photo} alt="" className="h-14 w-14 rounded-full border-4 border-[#fff8ea] object-cover shadow-lg sm:h-20 sm:w-20" />}
-            nome={pet.nome}
-            detalhe={
-              <span className="inline-flex items-center gap-1">
-                <PawPrint className="h-3 w-3" aria-hidden="true" /> {pet.raca || "Raça não informada"}
-              </span>
-            }
-          />
-        </NaArvore>
-      </ArvoreViva>
+    <div role="group" aria-label={`Árvore genealógica de ${pet.nome}`}>
+      <div className="flex flex-col items-center">
+        <img src={photo} alt="" className="h-20 w-20 rounded-full object-cover ring-4 ring-primary-soft" />
+        <p className="mt-1.5 max-w-full break-words font-display text-lg font-extrabold text-foreground">{pet.nome}</p>
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          <PawPrint className="h-3 w-3" aria-hidden="true" /> {pet.raca || "Raça não informada"}
+        </p>
+        <span className="h-3 w-0.5 bg-primary/60" aria-hidden="true" />
+      </div>
+      <ul className="relative grid grid-cols-2 gap-2 before:absolute before:left-[calc(25%-2px)] before:right-[calc(25%-2px)] before:top-0 before:h-0.5 before:bg-primary/60 sm:gap-4 sm:before:left-[calc(25%-4px)] sm:before:right-[calc(25%-4px)]">
+        {column("pai")}
+        {column("mae")}
+      </ul>
     </div>
   );
 };
