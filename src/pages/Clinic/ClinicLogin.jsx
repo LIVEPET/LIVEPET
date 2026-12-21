@@ -100,6 +100,9 @@ const ClinicLogin = () => {
         logout();
         const clinica = await entrar({ email, senha });
         setSenha("");
+        // Entrou em uma conta: o rascunho de um cadastro deixado nesta aba não fica para a próxima pessoa.
+        setCadastro({ ...CADASTRO_VAZIO });
+        limparRascunho();
         seguir(clinica);
       } catch (falha) {
         setErro(falha?.tipo === "campos" ? ENTRAR.erroDeAcesso : textoDaFalha(falha));

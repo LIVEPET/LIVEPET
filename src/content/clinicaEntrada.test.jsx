@@ -3,10 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AVISO_DE_DADOS,
   CADASTRO,
+  CAMPOS,
   COMO_USAMOS,
   conferenciaLigada,
   CONSULTA_DE_CNPJ_LIGADA,
   CONTATO_DE_PRIVACIDADE,
+  PERFIL_MOSTRA_RESPONSAVEL,
   RESPONSAVEL_PELOS_DADOS,
 } from "@/content/clinicaEntrada";
 import ComoUsamosSeusDados from "@/components/clinica-entrada/ComoUsamosSeusDados";
@@ -66,6 +68,15 @@ describe("Aviso de dados acima do botão de enviar", () => {
   it("sem o responsável no perfil público, a frase do perfil sai", () => {
     expect(AVISO_DE_DADOS.texto({ conferencia: true, consulta: false, perfil: false }))
       .toBe("Usamos estes dados para conferir o cadastro, criar o acesso e mostrar a clínica aos tutores.");
+  });
+
+  it("a frase do perfil no campo do CRMV segue a mesma chave do nome", () => {
+    const base = "É o registro da pessoa, não o da clínica.";
+    expect(CAMPOS.crmv.ajuda(true)).toBe(`${base} Aparece no perfil público.`);
+    expect(CAMPOS.crmv.ajuda(false)).toBe(base);
+    expect(CAMPOS.crmv.ajuda()).toBe(CAMPOS.crmv.ajuda(PERFIL_MOSTRA_RESPONSAVEL));
+    expect(CAMPOS.responsavel.ajuda().includes("perfil público")).toBe(PERFIL_MOSTRA_RESPONSAVEL);
+    expect(CAMPOS.crmv.ajuda().includes("perfil público")).toBe(PERFIL_MOSTRA_RESPONSAVEL);
   });
 
   it("a consulta só pode estar ligada no código com responsável e contato preenchidos", () => {

@@ -405,6 +405,32 @@ describe("Cadastro da clínica em três passos", () => {
     expect(screen.getByLabelText("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
   });
 
+  it("entrar em uma conta apaga o rascunho do cadastro deixado nesta aba", async () => {
+    sessionStorage.setItem(RASCUNHO, JSON.stringify({ nome: "Clínica Patinhas", email: "nova@clinica.exemplo" }));
+    servidor.criar({ email: "aprovada@clinica.exemplo" }, { situacao: "aprovada" });
+    const primeira = montarEntrada();
+    entrarCom("aprovada@clinica.exemplo");
+    expect(await screen.findByText("Painel aberto")).toBeInTheDocument();
+    expect(sessionStorage.getItem(RASCUNHO)).toBeNull();
+    primeira.unmount();
+
+    montarEntrada("/clinica/entrar#cadastro");
+    expect(screen.getByLabelText("Nome da clínica ou consultório")).toHaveValue("");
+  });
+
+  it("entrada que falha (senha errada) mantém o rascunho do cadastro", async () => {
+    sessionStorage.setItem(RASCUNHO, JSON.stringify({ nome: "Clínica Patinhas", email: "nova@clinica.exemplo" }));
+    servidor.criar({ email: "aprovada@clinica.exemplo" }, { situacao: "aprovada" });
+    const primeira = montarEntrada();
+    entrarCom("aprovada@clinica.exemplo", "SenhaErrada123");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ENTRAR.erroDeAcesso);
+    expect(JSON.parse(sessionStorage.getItem(RASCUNHO)).nome).toBe("Clínica Patinhas");
+    primeira.unmount();
+
+    montarEntrada("/clinica/entrar#cadastro");
+    expect(screen.getByLabelText("Nome da clínica ou consultório")).toHaveValue("Clínica Patinhas");
+  });
+
   it("sem a conferência ligada no servidor, os textos não falam dela", async () => {
     vi.stubEnv("VITE_CLINICA_CONFERENCIA", "nao");
     montarEntrada("/clinica/entrar#cadastro");

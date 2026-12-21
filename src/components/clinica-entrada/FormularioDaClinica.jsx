@@ -237,7 +237,7 @@ const FormularioDaClinica = ({
               <Grupo
                 id="ec-crmv"
                 rotulo={CAMPOS.crmv.rotulo}
-                ajuda={CAMPOS.crmv.ajuda}
+                ajuda={CAMPOS.crmv.ajuda()}
                 erros={<><Erro id="ec-crmv-uf-erro">{erros.crmvUf}</Erro><Erro id="ec-crmv-numero-erro">{erros.crmvNumero}</Erro></>}
               >
                 <div className="ec-uf">

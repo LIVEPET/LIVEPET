@@ -9,7 +9,7 @@ import fotoComputador from "@/assets/entrada-clinica-computador.webp";
 export const FOTO = {
   celular: fotoCelular,
   computador: fotoComputador,
-  alt: "Veterinário de máscara e luvas abraçando um cachorro caramelo",
+  alt: "Pessoa de máscara e luvas abraçando um cachorro caramelo",
 };
 
 // A conferência do cadastro nasce ligada, igual ao servidor.
@@ -26,7 +26,7 @@ export const RESPONSAVEL_PELOS_DADOS = "";
 export const CONTATO_DE_PRIVACIDADE = "";
 
 // O perfil público mostra o nome do(a) responsável técnico(a)?
-// Com false, saem a frase do campo e a frase igual do aviso de dados.
+// Com false, saem as frases dos campos (nome e CRMV) e a frase igual do aviso de dados.
 export const PERFIL_MOSTRA_RESPONSAVEL = true;
 
 // A página da Política de Privacidade ainda não existe no site.
@@ -34,6 +34,7 @@ export const PERFIL_MOSTRA_RESPONSAVEL = true;
 export const ENDERECO_DA_POLITICA = "";
 
 const FRASE_RESPONSAVEL_NO_PERFIL = "O nome aparece no perfil público.";
+const FRASE_CRMV_NO_PERFIL = "Aparece no perfil público.";
 const FRASE_PERFIL_NO_AVISO = "No perfil público aparecem nome, cidade, telefone e o responsável técnico com CRMV.";
 
 // Texto de preencher nunca vai para a tela: vazio ou com marca de pendência conta como não informado.
@@ -148,7 +149,8 @@ export const CAMPOS = {
   },
   crmv: {
     rotulo: "CRMV do(a) responsável (estado e número)",
-    ajuda: "É o registro da pessoa, não o da clínica. Aparece no perfil público.",
+    ajuda: (noPerfil = PERFIL_MOSTRA_RESPONSAVEL) => ["É o registro da pessoa, não o da clínica.", noPerfil ? FRASE_CRMV_NO_PERFIL : ""]
+      .filter(Boolean).join(" "),
     ufParaLeitor: "Estado do CRMV",
     numeroParaLeitor: "Número do CRMV",
     ufVazio: "UF",
