@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Qu
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_clinic, oauth2_scheme
-from app.clinica import mensagens, servico
+from app.clinica import mensagens, regras, servico
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -1311,6 +1311,7 @@ def decidir_cadastro_pelo_link(
     acao: str = Form(""),
     motivo: str = Form(""),
     outro: str = Form(""),
+    crmv_visto: str = Form(""),
     db: Session = Depends(get_db),
 ):
     clinic, problema = _cadastro_do_link(db, codigo)
@@ -1322,9 +1323,11 @@ def decidir_cadastro_pelo_link(
     razao = "" if aprovar else (" ".join(outro.split()) or motivo.strip())[:500]
     if not aprovar and not razao:
         return _html(_pagina_do_cadastro(clinic, "Para recusar, escolha ou escreva o motivo."), 422)
+    if aprovar and not regras.crmv_confere(crmv_visto, clinic.crmv):
+        return _html(_pagina_do_cadastro(clinic, "O CRMV digitado não é o do cadastro. Nada mudou."), 422)
     registro = clinic.conferencia
     para, nome, responsavel = clinic.email, clinic.nome, registro.responsavel_nome
-    if not servico.decidir(db, clinic.id, registro.versao, aprovar, razao):
+    if not servico.decidir(db, clinic.id, registro.versao, aprovar, razao, crmv_visto):
         return _html(mensagens.pagina("Este cadastro já foi decidido"), 410)
     mensagens.avisar_clinica(background, para, nome, responsavel, aprovar, razao)
     return _html(mensagens.pagina("Cadastro aprovado" if aprovar else "Cadastro recusado"))

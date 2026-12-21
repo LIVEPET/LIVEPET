@@ -38,6 +38,14 @@ def cnpj_valido(cnpj: str) -> bool:
     return cnpj[12:] == primeiro + _digito(cnpj[:12] + primeiro, _PESOS_2)
 
 
+def crmv_confere(visto, cadastrado) -> bool:
+    """O CRMV que a pessoa viu no CFMV é o do cadastro? Ignora caixa, espaços e pontuação."""
+    def chave(valor):
+        return re.sub(r"[\s\-/.]", "", str(valor or "")).upper().removeprefix("CRMV")
+
+    return bool(chave(visto)) and chave(visto) == chave(cadastrado)
+
+
 def _telefone_valido(valor: str) -> bool:
     digitos = re.sub(r"\D", "", valor)
     if len(digitos) in (12, 13) and digitos.startswith("55"):

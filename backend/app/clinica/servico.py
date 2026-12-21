@@ -125,6 +125,15 @@ def conferir(dados) -> dict:
     return limpo
 
 
+def _ja_consultado(guardado, cnpj) -> bool:
+    """Este CNPJ já teve resposta: reenviar o cadastro não repete a consulta."""
+    try:
+        sinal = json.loads(guardado)
+        return sinal["cnpj"] == cnpj and sinal["resultado"] in (consulta.ENCONTRADO, consulta.NAO_ENCONTRADO)
+    except (TypeError, ValueError, KeyError):
+        return False
+
+
 def reenviar(db: Session, clinic: Clinic, limpo: dict) -> None:
     """PUT /cadastro: grava a correção e volta para a fila."""
     registro = clinic.conferencia
@@ -137,7 +146,9 @@ def reenviar(db: Session, clinic: Clinic, limpo: dict) -> None:
     registro.situacao = "aguardando"
     registro.versao += 1
     registro.enviado_em = _agora()
-    registro.decidido_em = registro.motivo = registro.sinal_cnpj = registro.consultado_em = None
+    registro.decidido_em = registro.motivo = None
+    if not _ja_consultado(registro.sinal_cnpj, limpo["cnpj"]):
+        registro.sinal_cnpj = registro.consultado_em = None
     db.commit()
     db.refresh(clinic)
 
@@ -147,9 +158,11 @@ def depois_do_envio(tarefas, db: Session, clinic: Clinic) -> None:
     registro = clinic.conferencia
     if registro is None or registro.situacao != "aguardando":
         return
+    # Roda depois da resposta: e-mail ou consulta lentos não seguram a conexão do banco.
+    tarefas.add_task(db.close)
     mensagens.avisar_dona(tarefas, clinic.id, registro.versao, clinic.nome, _local(registro.cidade, registro.uf))
     cnpj = regras.limpar_cnpj(clinic.cnpj)
-    if regras.cnpj_valido(cnpj):
+    if regras.cnpj_valido(cnpj) and not registro.sinal_cnpj:
         tarefas.add_task(_guardar_sinal, db.get_bind(), clinic.id, registro.versao, cnpj)
 
 
@@ -166,8 +179,12 @@ def _guardar_sinal(bind, clinic_id: int, versao: int, cnpj: str) -> None:
         db.commit()
 
 
-def decidir(db: Session, clinic_id: int, versao: int, aprovar: bool, motivo: str = "") -> bool:
-    """Só vale uma vez, e só para o envio que a pessoa viu."""
+def decidir(db: Session, clinic_id: int, versao: int, aprovar: bool, motivo: str = "", crmv_visto: str = "") -> bool:
+    """Só vale uma vez, e só para o envio que a pessoa viu. Aprovar exige o CRMV conferido."""
+    if aprovar:
+        clinic = db.get(Clinic, clinic_id)
+        if clinic is None or not regras.crmv_confere(crmv_visto, clinic.crmv):
+            return False
     feito = db.execute(
         update(ClinicaConferencia)
         .where(
@@ -239,7 +256,9 @@ def resumo_do_sinal(sinal_guardado) -> str:
         partes += [p for p in (s.get("razao_social"), s.get("nome_fantasia"), s.get("endereco")) if p]
         if "atividade_veterinaria" in s:
             partes.append("atividade veterinária: " + ("sim" if s["atividade_veterinaria"] else "não"))
-        partes.append(f"fonte {s['fonte']}")
+        base = s.get("base_atualizada_em") or "não informada"
+        partes.append(f"fonte {consulta.NOMES.get(s['fonte'], s['fonte'])}, data da base {base}")
+        partes.append(consulta.AVISO)
         return "; ".join(str(p) for p in partes)
     except (TypeError, ValueError, KeyError):
         return ""

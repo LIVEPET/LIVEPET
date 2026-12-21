@@ -6,6 +6,7 @@ ou uma das variáveis CLINICA_EMAIL_DONA, CLINICA_URL_API e CLINICA_URL_SITE.
 import hashlib
 import hmac
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from html import escape
 
@@ -109,11 +110,22 @@ def avisar_clinica(tarefas, para: str, nome: str, responsavel: str, aprovada: bo
     tarefas.add_task(_enviar, para, assunto, paragrafos, link)
 
 
+# Os mesmos passos estão em comandos.sql (um teste confere).
+PASSOS = (
+    "Abrir https://app.cfmv.gov.br/paginas/busca e procurar o profissional.",
+    "Comparar número, UF, nome e situação do CRMV com o cadastro.",
+    "Conferir o CNPJ na Receita (nome e situação): "
+    "https://solucoes.receita.fazenda.gov.br/Servicos/cnpjreva/cnpjreva_solicitacao.asp",
+    "Conferir o registro do estabelecimento na consulta de empresas do conselho.",
+    "Na dúvida, não aprovar.",
+)
+
 _ESTILO = (
     "body{font-family:system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1rem;line-height:1.5;"
     "background:#fffaf3;color:#2b2119}dt{font-weight:700;margin-top:.6rem}dd{margin:0}"
     "button{font:inherit;min-height:44px;width:100%;border:0;border-radius:999px;margin-top:.8rem;color:#fff}"
-    "select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:.5rem}"
+    "input,select,textarea{font:inherit;width:100%;box-sizing:border-box;padding:.5rem}"
+    "a{overflow-wrap:anywhere}"
     ".sim{background:#1f7a4d}.nao{background:#9c3d2e}"
 )
 
@@ -130,12 +142,17 @@ def pagina_de_decisao(dados: list, aviso: str = "") -> str:
     lista = "".join(f"<dt>{escape(r)}</dt><dd>{escape(str(v))}</dd>" for r, v in dados if v not in (None, ""))
     opcoes = "".join(f"<option>{escape(m)}</option>" for m in MOTIVOS)
     erro = f"<p><strong>{escape(aviso)}</strong></p>" if aviso else ""
+    passos = "".join(
+        "<li>" + re.sub(r"(https://[^ ]+)", r'<a href="\1" rel="noreferrer">\1</a>', escape(p)) + "</li>"
+        for p in PASSOS
+    )
     return pagina(
         "Conferir cadastro de clínica",
         f"{erro}<dl>{lista}</dl>"
-        "<p>Antes de aprovar, confira o CNPJ na Receita e o CRMV em "
-        '<a href="https://app.cfmv.gov.br/paginas/busca" rel="noreferrer">app.cfmv.gov.br/paginas/busca</a>.</p>'
-        '<form method="post"><button class="sim" name="acao" value="aprovar">Aprovar</button></form>'
+        f"<h2>Antes de aprovar</h2><ol>{passos}</ol>"
+        '<form method="post"><label>Digite o CRMV que você viu no site do CFMV'
+        '<input name="crmv_visto" required autocomplete="off" placeholder="CRMV-UF 00000"></label>'
+        '<button class="sim" name="acao" value="aprovar">Aprovar</button></form>'
         '<form method="post"><h2>Recusar</h2>'
         f'<label>Motivo pronto<select name="motivo"><option value="">Escolha</option>{opcoes}</select></label>'
         '<label>Ou escreva (a clínica vai ler)<textarea name="outro" maxlength="500" rows="3"></textarea></label>'

@@ -1,4 +1,6 @@
-"""Consulta de CNPJ, desligada por padrão. O resultado é só um sinal para quem confere.
+"""Consulta de CNPJ em serviço gratuito. O resultado é só um sinal para quem confere.
+
+Solução temporária: os serviços não são oficiais. A meta é uma fonte oficial e automática.
 
 Endereços e respostas: https://opencnpj.org/#/api e https://brasilapi.com.br/docs (lidos em 21/12/2026).
 Só o CNPJ é enviado. Sócios, e-mail e telefones da resposta são descartados.
@@ -17,6 +19,10 @@ ENDERECOS = {
     "opencnpj": "https://api.opencnpj.org/{}",
     "brasilapi": "https://brasilapi.com.br/api/cnpj/v1/{}",
 }
+NOMES = {"opencnpj": "OpenCNPJ", "brasilapi": "BrasilAPI"}
+AVISO = "serviço gratuito e não oficial, não substitui a conferência"
+ENCONTRADO = "Encontrado"
+NAO_ENCONTRADO = "Não encontrado na base; conferir na Receita"
 CNAE_VETERINARIA = "7500100"  # https://servicodados.ibge.gov.br/api/v2/cnae/subclasses/7500100
 
 
@@ -36,7 +42,7 @@ def _chamar(provedor: str, cnpj: str) -> dict:
     try:
         resposta = httpx.get(ENDERECOS[provedor].format(cnpj), timeout=PRAZO_SEGUNDOS)
         if resposta.status_code == 404:
-            return {**sinal, "resultado": "Não encontrado na base; conferir na Receita"}
+            return {**sinal, "resultado": NAO_ENCONTRADO}
         if resposta.status_code == 429:
             return {**sinal, "resultado": "Muitas consultas; tentar depois"}
         if resposta.status_code != 200:
@@ -45,7 +51,7 @@ def _chamar(provedor: str, cnpj: str) -> dict:
         partes = ("tipo_logradouro", "logradouro", "numero", "bairro", "municipio", "uf", "cep")
         return {
             **sinal,
-            "resultado": "Encontrado",
+            "resultado": ENCONTRADO,
             "situacao": dados.get("situacao_cadastral") if provedor == "opencnpj"
             else dados.get("descricao_situacao_cadastral"),
             "situacao_desde": dados.get("data_situacao_cadastral"),
@@ -68,6 +74,6 @@ def consultar_cnpj(cnpj: str):
     sinal = _chamar(provedor, cnpj)
     if provedor == "opencnpj" and sinal["resultado"] in ("Sem resposta", "Muitas consultas; tentar depois"):
         reserva = _chamar("brasilapi", cnpj)
-        if reserva["resultado"] == "Encontrado":
+        if reserva["resultado"] == ENCONTRADO:
             return reserva
     return sinal
