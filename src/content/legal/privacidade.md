@@ -71,7 +71,8 @@ O link do pet pode ser repassado. Use na conta um número que possa ser mostrado
 **Clínicas com conta aprovada:**
 
 - podem consultar o cadastro dos pets **com vínculo que você aprovou**: nome, espécie, raça, porte, sexo, nascimento, cor, peso, foto, microchip e histórico de saúde;
-- quando pedem vínculo, veem antes da sua resposta o nome, a espécie, a raça e a foto do pet, e o seu nome.
+- para pedir vínculo, precisam do código do pet (o do link ou do QR code). Antes da sua resposta, veem só o nome e a espécie do pet.
+- você pode desfazer o vínculo a qualquer hora, em Meus Pets: a clínica deixa de ver o cadastro e o histórico do pet, mas guarda o que ela mesma registrou. Para ver de novo, ela precisa pedir outro vínculo e você precisa aprovar.
 
 Cadastros novos de clínica são conferidos por uma pessoa, que consulta o CRMV antes de aprovar. Clínicas cadastradas antes dessa mudança não passaram por essa conferência. A conferência não é garantia sobre a clínica nem sobre o atendimento.
 
@@ -108,7 +109,7 @@ O servidor é da empresa Render e fica nos Estados Unidos. Por isso, os dados qu
 | Pets, vacinas e histórico de saúde no cadastro | Até o pet ser excluído |
 | Álbum do perfil | Até você apagar |
 | Contatos de apoio | Até você remover ou excluir o pet |
-| Atendimentos registrados por clínicas | Até a clínica apagar. Continuam mesmo que você exclua o pet. A norma do Conselho Federal de Medicina Veterinária manda guardar o prontuário por pelo menos 5 anos após o último atendimento |
+| Atendimentos registrados por clínicas | Ficam guardados. A clínica pode arquivar (sai das listas dela) e restaurar, mas não apaga. Ainda não há prazo definido para apagar. Continuam mesmo que você exclua o pet. A norma do Conselho Federal de Medicina Veterinária manda guardar o prontuário por pelo menos 5 anos após o último atendimento |
 | Perfil da clínica | Enquanto a conta da clínica existir |
 | Cadastro de clínica aguardando ou recusado | Fica guardado; ainda não há prazo definido para apagar |
 | Veterinários cadastrados | Até a clínica apagar |
@@ -129,12 +130,13 @@ A LGPD (art. 18) dá a você o direito de: confirmar se tratamos seus dados; ace
 | Mudar ou excluir um pet | Meus Pets |
 | Adicionar ou remover contato de apoio | Cartão Pet |
 | Aprovar ou recusar o vínculo pedido por uma clínica | Meus Pets |
+| Desfazer o vínculo de uma clínica já aprovado | Meus Pets |
 
-**O que ainda não dá para fazer no site:** excluir a conta; receber uma cópia dos dados; recuperar senha esquecida; deixar em branco um dado já preenchido no perfil; desfazer um vínculo de clínica já aprovado. O contato para esses pedidos ainda não foi publicado.
+**O que ainda não dá para fazer no site:** excluir a conta; receber uma cópia dos dados; recuperar senha esquecida; deixar em branco um dado já preenchido no perfil; apagar um atendimento registrado por uma clínica. O contato para esses pedidos ainda não foi publicado.
 
 **Vacina ou registro de saúde errado:** peça a correção à clínica que registrou.
 
-**Se outra pessoa ou uma clínica cadastrou seu nome ou telefone:** peça a ela para remover.
+**Se outra pessoa cadastrou seu nome ou telefone:** peça a ela para remover. **Se foi uma clínica:** peça a ela para arquivar a ficha. A clínica guarda o registro, e hoje o site não apaga atendimentos.
 
 Você pode levar o assunto à ANPD, a autoridade que fiscaliza a LGPD. O site dela explica como fazer uma denúncia ou uma petição. Também pode procurar os órgãos de defesa do consumidor, como o Procon.
 

@@ -99,10 +99,10 @@ describe("textos publicados", () => {
 
   it("o que a clínica vê antes da aprovação do vínculo está descrito igual nos dois textos", () => {
     expect(DOCUMENTOS.privacidade.texto).toContain(
-      "- quando pedem vínculo, veem antes da sua resposta o nome, a espécie, a raça e a foto do pet, e o seu nome.",
+      "- para pedir vínculo, precisam do código do pet (o do link ou do QR code). Antes da sua resposta, veem só o nome e a espécie do pet.",
     );
     expect(DOCUMENTOS.termos.texto).toContain(
-      "- **Clínicas aprovadas** só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar. Ao pedir o vínculo, já veem o nome, a espécie, a raça e a foto do pet, e o seu nome.",
+      "- **Clínicas aprovadas** só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar. Para pedir o vínculo, precisam do código do pet (o do link ou do QR code) e, antes da sua resposta, veem só o nome e a espécie do pet. Você pode desfazer o vínculo em Meus Pets, e a clínica deixa de ver o cadastro e o histórico do pet.",
     );
   });
 });

@@ -51,7 +51,7 @@ Só pessoas com 18 anos ou mais.
 - **Qualquer pessoa com o link ou o QR code do pet**, mesmo sem conta, vê a foto, o nome e a espécie do pet, as **vacinas registradas** (nome e data) e botões para **ligar ou chamar no WhatsApp** no **telefone da sua conta**. O número não aparece escrito, mas quem tem o link consegue obtê-lo.
 - **Outros tutores com conta** veem no MatchPet o nome, a espécie, a raça e a foto do seu pet, e a sua cidade e estado.
 - Na **busca por código do pedigree**, outros tutores veem os dados do pet (nome, espécie, raça, porte, sexo e foto), seu nome, cidade, estado e nome do canil.
-- **Clínicas aprovadas** só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar. Ao pedir o vínculo, já veem o nome, a espécie, a raça e a foto do pet, e o seu nome.
+- **Clínicas aprovadas** só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar. Para pedir o vínculo, precisam do código do pet (o do link ou do QR code) e, antes da sua resposta, veem só o nome e a espécie do pet. Você pode desfazer o vínculo em Meus Pets, e a clínica deixa de ver o cadastro e o histórico do pet.
 
 ## 6. O que você publica
 
@@ -70,6 +70,7 @@ Só pessoas com 18 anos ou mais.
 - O perfil da clínica é público: nome, e-mail, CRMV, CNPJ, telefone, WhatsApp, endereço, descrição, foto, serviços, horários e equipe.
 - Os dados dos veterinários ativos que a clínica cadastrar (nome, CRMV, especialidade, telefone e e-mail) podem ser vistos por qualquer pessoa na internet. A clínica deve avisar cada profissional antes de cadastrar.
 - A clínica deve guardar os próprios prontuários e documentos conforme as normas da profissão. Não use o LivePet como única cópia.
+- A clínica não apaga atendimentos nem pacientes: arquiva. O que está arquivado sai das listas e continua guardado. Se o tutor desfizer o vínculo, a clínica deixa de ver o cadastro e o histórico do pet e guarda só o que ela mesma registrou.
 
 ## 8. O que não é permitido
 
@@ -99,7 +100,7 @@ Hoje o LivePet não cobra pelo uso. Se isso mudar, avisaremos antes, e nada ser�
 
 ## 12. Parar de usar
 
-Você pode parar de usar quando quiser. No site já dá para excluir seus pets, apagar as fotos do álbum e sair da conta. Ainda não há botão para excluir a conta, e o contato para pedir isso ainda não foi publicado.
+Você pode parar de usar quando quiser. No site já dá para excluir seus pets, apagar as fotos do álbum, desfazer o vínculo de uma clínica e sair da conta. Ainda não há botão para excluir a conta, e o contato para pedir isso ainda não foi publicado.
 
 ## 13. Mudanças nestes Termos
 
