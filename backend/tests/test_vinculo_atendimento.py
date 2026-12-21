@@ -9,6 +9,7 @@ from app.api.deps import get_db
 from app.core.database import Base
 from app.main import app
 from app.models.clinic_appointment import ClinicAppointment
+from app.models.pet import Pet
 
 engine = create_engine(
     "sqlite:///:memory:",
@@ -74,11 +75,16 @@ def _atendimento(client, clinica, pet_name, tutor, phone):
     return r.json()["id"]
 
 
+def _codigo(pet_id):
+    with Sessao() as db:
+        return db.get(Pet, pet_id).token_publico
+
+
 def _pedir(client, clinica, pet_id, local=None):
     r = client.post(
         "/api/clinicas/solicitar-vinculo",
         headers=clinica,
-        json={"pet_identifier": str(pet_id), "local_patient_id": None if local is None else str(local)},
+        json={"pet_identifier": _codigo(pet_id), "local_patient_id": None if local is None else str(local)},
     )
     assert r.status_code == 201
     return r.json()["id"]

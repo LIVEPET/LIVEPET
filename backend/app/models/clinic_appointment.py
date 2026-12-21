@@ -53,6 +53,10 @@ class ClinicAppointment(Base):
     vacina_lote = Column(String(50), nullable=True)
     vacina_proxima_dose = Column(String(10), nullable=True)
 
+    # Arquivado: sai da agenda e das listas, mas o registro continua guardado.
+    # Nulo = ativo. Linhas antigas têm a coluna nula (criada no startup, sem valor padrão).
+    arquivado_em = Column(DateTime(timezone=True), nullable=True)
+
     criado_em = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     atualizado_em = Column(
         DateTime(timezone=True),

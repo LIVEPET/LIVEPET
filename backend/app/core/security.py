@@ -110,4 +110,6 @@ public_qr_rate_limiter = InMemoryRateLimiter(max_requests=60, window_seconds=60)
 # Limites por conta, independentes do IP de origem
 login_account_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=900)
 password_change_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=900)
+# Pedidos de vínculo da clínica com um pet (acertos e erros contam), por clínica
+vinculo_limiter = InMemoryRateLimiter(max_requests=20, window_seconds=3600)
 

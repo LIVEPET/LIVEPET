@@ -68,6 +68,7 @@ def _atendimentos_do_pedido(
         .filter(
             ClinicAppointment.clinic_id == link_req.clinic_id,
             ClinicAppointment.pet_id.is_(None),
+            ClinicAppointment.arquivado_em.is_(None),  # arquivado não volta a se ligar a pet
         )
         .all()
     )
@@ -316,6 +317,87 @@ def respond_clinic_link_request(
                 ClinicAppointment.id.in_(atendimentos),
                 ClinicAppointment.pet_id.is_(None),
             ).update({ClinicAppointment.pet_id: pet.id}, synchronize_session=False)
+
+    db.commit()
+    db.refresh(link_req)
+
+    return ClinicPetLinkResponse(
+        id=link_req.id,
+        clinic_id=link_req.clinic_id,
+        clinic_name=link_req.clinic.nome if link_req.clinic else "Clínica",
+        pet_id=pet.id,
+        pet_name=pet.nome,
+        pet_species=pet.especie,
+        pet_breed=pet.raca,
+        pet_photo=pet.foto_url,
+        tutor_name=current_user.nome,
+        local_patient_id=link_req.local_patient_id,
+        status=link_req.status,
+        mensagem=link_req.mensagem,
+        criado_em=link_req.criado_em,
+        atualizado_em=link_req.atualizado_em,
+    )
+
+
+@router.post(
+    "/pets/solicitacoes-clinica/{request_id}/desfazer",
+    response_model=ClinicPetLinkResponse,
+    summary="Desfazer o vínculo aprovado com uma clínica",
+)
+def undo_clinic_link(
+    request_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    O tutor retira a permissão dada à clínica. Só vale para pedido "aprovado" e só para o dono do pet.
+    Todos os pedidos aprovados da mesma clínica para o mesmo pet viram "desfeito" e os pendentes viram
+    "cancelado". A clínica perde na hora a leitura e a escrita dos dados do pet e só volta com um novo
+    pedido aprovado. O que ela mesma registrou nos atendimentos dela continua com ela.
+    """
+    link_req = db.query(ClinicPetLinkRequest).filter(ClinicPetLinkRequest.id == request_id).first()
+    if not link_req:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Solicitação não encontrada.",
+        )
+
+    pet = link_req.pet
+    if not pet or pet.user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acesso não autorizado a esta solicitação.",
+        )
+
+    # A condição vai junto na gravação para que dois cliques ao mesmo tempo valham um só.
+    desfeito = (
+        db.query(ClinicPetLinkRequest)
+        .filter(
+            ClinicPetLinkRequest.id == link_req.id,
+            ClinicPetLinkRequest.status == "aprovado",
+        )
+        .update({ClinicPetLinkRequest.status: "desfeito"}, synchronize_session=False)
+    )
+    if not desfeito:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Este vínculo não está mais aprovado. Atualize a página para ver a situação dele.",
+        )
+
+    do_par = (
+        db.query(ClinicPetLinkRequest)
+        .filter(
+            ClinicPetLinkRequest.clinic_id == link_req.clinic_id,
+            ClinicPetLinkRequest.pet_id == link_req.pet_id,
+        )
+    )
+    do_par.filter(ClinicPetLinkRequest.status == "aprovado").update(
+        {ClinicPetLinkRequest.status: "desfeito"}, synchronize_session=False
+    )
+    do_par.filter(ClinicPetLinkRequest.status == "pendente").update(
+        {ClinicPetLinkRequest.status: "cancelado"}, synchronize_session=False
+    )
 
     db.commit()
     db.refresh(link_req)
