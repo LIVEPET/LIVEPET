@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CODIGO_DO_PET,
+  clinicasComAcesso,
   erroDoPedidoDeVinculo,
   fichasArquivadas,
   lerCodigoDoPet,
@@ -76,5 +77,30 @@ describe("quandoArquivou", () => {
     expect(quandoArquivou("2026-12-21T15:00:00+00:00")).toBe(quandoArquivou("2026-12-21T15:00:00Z"));
     expect(quandoArquivou(null)).toBe("");
     expect(quandoArquivou("não é data")).toBe("");
+  });
+});
+
+describe("clinicasComAcesso", () => {
+  const p = (id, clinic_id, pet_id, status) => ({ id, clinic_id, pet_id, status, clinic_name: `Clínica ${clinic_id}` });
+
+  it("fica só com os aprovados do pet, uma linha por clínica", () => {
+    const pedidos = [
+      p(9, 1, 5, "aprovado"),
+      p(8, 1, 5, "aprovado"),
+      p(7, 2, 5, "pendente"),
+      p(6, 3, 5, "recusado"),
+      p(5, 4, 5, "desfeito"),
+      p(4, 5, 5, "cancelado"),
+      p(3, 6, 8, "aprovado"),
+      p(2, 7, null, "aprovado"),
+      p(1, 8, "5", "aprovado"),
+    ];
+    expect(clinicasComAcesso(pedidos, 5).map((x) => x.id)).toEqual([9, 1]);
+    expect(clinicasComAcesso(pedidos, "8").map((x) => x.id)).toEqual([3]);
+  });
+
+  it("lista vazia ou resposta estranha não quebra", () => {
+    expect(clinicasComAcesso(null, 5)).toEqual([]);
+    expect(clinicasComAcesso([null, {}, { status: "aprovado" }], 5)).toEqual([]);
   });
 });

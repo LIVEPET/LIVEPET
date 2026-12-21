@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Pets from "./Pets";
 import { getStoredUser, petsService } from "@/services/api";
+import { toast } from "sonner";
 
 vi.mock("@/services/api", () => ({
   getStoredUser: vi.fn(() => ({ id: 7 })),
@@ -11,6 +12,7 @@ vi.mock("@/services/api", () => ({
     list: vi.fn(),
     listClinicLinkRequests: vi.fn(),
     respondClinicLinkRequest: vi.fn(),
+    undoClinicLink: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   },
@@ -152,5 +154,173 @@ describe("Pets", () => {
     expect(screen.getByRole("link", { name: /Cadastrar Meu Primeiro Pet/ })).toHaveAttribute("href", "/pets/novo");
     const outras = within(screen.getByRole("navigation", { name: "Outras áreas" }));
     expect(outras.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/pedigree", "/tasks", "/cartao"]);
+  });
+});
+
+describe("Pets: clínicas com acesso e desfazer vínculo", () => {
+  const pedido = (extra) => ({
+    id: 10,
+    clinic_id: 3,
+    clinic_name: "Clínica Bicho Bom",
+    pet_id: 1,
+    pet_name: "Thor",
+    pet_species: "Cachorro",
+    pet_breed: null,
+    pet_photo: null,
+    status: "aprovado",
+    ...extra,
+  });
+  // Com a confirmação aberta, o resto da tela fica escondido do leitor de tela: por isso "hidden".
+  const acesso = (pet = "Thor") =>
+    screen.getByRole("region", { name: `Clínicas com acesso a ${pet}`, hidden: true });
+  const botao = (clinica = "Clínica Bicho Bom") =>
+    screen.getByRole("button", { name: `Desfazer vínculo de Thor com ${clinica}` });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    localStorage.clear();
+    getStoredUser.mockReturnValue({ id: 7 });
+  });
+
+  it("lista só as clínicas aprovadas do pet escolhido, uma linha por clínica", async () => {
+    petsService.listClinicLinkRequests.mockResolvedValue([
+      pedido(),
+      pedido({ id: 11 }),
+      pedido({ id: 12, clinic_id: 4, clinic_name: "Vet Centro", status: "recusado" }),
+      pedido({ id: 13, clinic_id: 5, clinic_name: "Vet Sul", status: "desfeito" }),
+      pedido({ id: 14, clinic_id: 6, clinic_name: "Vet Norte", status: "cancelado" }),
+      pedido({ id: 15, clinic_id: 7, clinic_name: "Vet Leste", status: "pendente" }),
+      pedido({ id: 16, clinic_id: 8, clinic_name: "Vet da Mia", pet_id: 2, pet_name: "Mia" }),
+      pedido({ id: 17, clinic_id: 9, clinic_name: "Vet Sem Pet", pet_id: null }),
+    ]);
+    await renderizar();
+
+    const lista = within(acesso());
+    expect(lista.getAllByRole("listitem")).toHaveLength(1);
+    expect(lista.getByText("Clínica Bicho Bom")).toBeInTheDocument();
+    expect(lista.queryByText(/Vet/)).not.toBeInTheDocument();
+    // O pedido pendente continua como aviso, com os botões de sempre.
+    expect(screen.getByText("Solicitação de Vínculo Clínico")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Aprovar Vínculo/ })).toHaveLength(1);
+  });
+
+  it("sem clínica aprovada, a lista não aparece", async () => {
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido({ status: "desfeito" })]);
+    await renderizar();
+    expect(screen.queryByRole("region", { name: /Clínicas com acesso/ })).not.toBeInTheDocument();
+  });
+
+  it("a confirmação explica o que muda; manter não chama o servidor e devolve o foco", async () => {
+    const user = userEvent.setup();
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido()]);
+    await renderizar();
+
+    await user.click(botao());
+    const caixa = await screen.findByRole("alertdialog", { name: "Desfazer o vínculo com Clínica Bicho Bom?" });
+    expect(caixa).toHaveTextContent(
+      "A clínica deixa de ver o cadastro e o histórico do seu pet no painel, mas guarda os atendimentos que ela registrou.",
+    );
+    expect(caixa).toHaveTextContent(
+      "Quem tiver o QR code, inclusive a clínica, continua vendo a página pública do pet (foto, nome, espécie e vacinas registradas) e os botões para falar com você, se houver telefone no seu perfil.",
+    );
+    expect(caixa).toHaveTextContent("a clínica precisa enviar outro pedido e você precisa aprovar");
+
+    await user.click(within(caixa).getByRole("button", { name: "Manter vínculo" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(petsService.undoClinicLink).not.toHaveBeenCalled();
+    expect(botao()).toHaveFocus();
+  });
+
+  it("só tira a clínica da lista depois da resposta do servidor", async () => {
+    const user = userEvent.setup();
+    let responder;
+    petsService.undoClinicLink.mockReturnValue(new Promise((ok) => (responder = ok)));
+    petsService.listClinicLinkRequests.mockResolvedValueOnce([pedido()]);
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido({ status: "desfeito" })]);
+    await renderizar();
+
+    await user.click(botao());
+    const caixa = await screen.findByRole("alertdialog");
+    await user.click(within(caixa).getByRole("button", { name: "Desfazer vínculo" }));
+
+    expect(petsService.undoClinicLink).toHaveBeenCalledWith(10);
+    expect(within(caixa).getByRole("button", { name: "Desfazendo..." })).toBeDisabled();
+    expect(within(acesso()).getByText("Clínica Bicho Bom")).toBeInTheDocument();
+
+    responder(pedido({ status: "desfeito" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(petsService.listClinicLinkRequests).toHaveBeenCalledTimes(2);
+    expect(within(acesso()).queryByRole("listitem")).not.toBeInTheDocument();
+    const aviso = within(acesso()).getByRole("status");
+    expect(aviso).toHaveTextContent("Vínculo com Clínica Bicho Bom desfeito.");
+    expect(aviso).toHaveFocus();
+    expect(within(acesso()).getByText("Nenhuma clínica tem acesso a Thor agora.")).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith(
+      "Vínculo com Clínica Bicho Bom desfeito",
+      expect.objectContaining({ description: "A clínica não vê mais os dados de Thor no painel." }),
+    );
+  });
+
+  it("409 avisa que já mudou e recarrega a lista", async () => {
+    const user = userEvent.setup();
+    petsService.undoClinicLink.mockRejectedValue(Object.assign(new Error("Este vínculo não está mais aprovado."), { status: 409 }));
+    petsService.listClinicLinkRequests.mockResolvedValueOnce([pedido()]);
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido({ status: "desfeito" })]);
+    await renderizar();
+
+    await user.click(botao());
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desfazer vínculo" }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Este vínculo já tinha mudado. A lista foi atualizada."));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(petsService.listClinicLinkRequests).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("region", { name: /Clínicas com acesso/ })).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["falha do servidor", Object.assign(new Error("Erro interno"), { status: 500 })],
+    ["servidor ainda sem a rota", Object.assign(new Error("Not Found"), { status: 404 })],
+    ["sem internet", new Error("Failed to fetch")],
+  ])("%s: a clínica continua na lista e a confirmação fica aberta", async (_caso, erro) => {
+    const user = userEvent.setup();
+    petsService.undoClinicLink.mockRejectedValue(erro);
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido()]);
+    await renderizar();
+
+    await user.click(botao());
+    const caixa = await screen.findByRole("alertdialog");
+    await user.click(within(caixa).getByRole("button", { name: "Desfazer vínculo" }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Não foi possível desfazer o vínculo agora. Tente de novo em instantes."),
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(within(caixa).getByRole("button", { name: "Desfazer vínculo" })).toBeEnabled();
+    expect(within(acesso()).getByText("Clínica Bicho Bom")).toBeInTheDocument();
+    expect(within(acesso()).queryByRole("status", { hidden: true })).not.toBeInTheDocument();
+  });
+
+  it("aprovar um pedido pendente leva a clínica para a lista de acesso", async () => {
+    const user = userEvent.setup();
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido({ status: "pendente" })]);
+    petsService.respondClinicLinkRequest.mockResolvedValue(pedido());
+    await renderizar();
+    expect(screen.queryByRole("region", { name: /Clínicas com acesso/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Aprovar Vínculo/ }));
+
+    expect(await within(await screen.findByRole("region", { name: "Clínicas com acesso a Thor" })).findByText("Clínica Bicho Bom")).toBeInTheDocument();
+    expect(petsService.respondClinicLinkRequest).toHaveBeenCalledWith(10, "aprovar");
+    expect(screen.queryByText("Solicitação de Vínculo Clínico")).not.toBeInTheDocument();
+  });
+
+  it("a tela do tutor não tem campo para gravar dado de saúde na lista de acesso", async () => {
+    petsService.listClinicLinkRequests.mockResolvedValue([pedido()]);
+    await renderizar();
+    expect(within(acesso()).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(acesso()).getAllByRole("button")).toHaveLength(1);
   });
 });

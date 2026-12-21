@@ -95,3 +95,28 @@ export const ARQUIVAR = {
   pacienteSemVinculo:
     "O paciente sai das listas, mas os registros ficam guardados. Você pode restaurar na lista de arquivados.",
 };
+
+/** Textos de desfazer o vínculo, na tela do tutor (conferidos pela equipe em 21/12/2026). */
+export const DESFAZER_VINCULO = {
+  oQueMuda:
+    "A clínica deixa de ver o cadastro e o histórico do seu pet no painel, mas guarda os atendimentos que ela registrou. Quem tiver o QR code, inclusive a clínica, continua vendo a página pública do pet (foto, nome, espécie e vacinas registradas) e os botões para falar com você, se houver telefone no seu perfil.",
+  novoAcesso: "Para ter acesso de novo, a clínica precisa enviar outro pedido e você precisa aprovar.",
+  jaMudou: "Este vínculo já tinha mudado. A lista foi atualizada.",
+  naoAchado: "Este vínculo não foi encontrado. A lista foi atualizada.",
+  falhou: "Não foi possível desfazer o vínculo agora. Tente de novo em instantes.",
+};
+
+/**
+ * Clínicas que têm acesso aprovado a um pet, uma linha por clínica.
+ * Qualquer outra situação (pendente, recusado, desfeito, cancelado) fica de fora.
+ */
+export const clinicasComAcesso = (pedidos, petId) => {
+  const vistas = new Set();
+  return (Array.isArray(pedidos) ? pedidos : []).filter((p) => {
+    if (!p || p.status !== "aprovado" || p.pet_id == null || String(p.pet_id) !== String(petId)) return false;
+    const chave = String(p.clinic_id ?? `pedido-${p.id}`);
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+};
