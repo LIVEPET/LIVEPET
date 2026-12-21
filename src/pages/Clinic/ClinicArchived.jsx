@@ -42,7 +42,9 @@ export const ArchiveInlineConfirm = ({ rotulo, pergunta, quem, texto, ocupado, c
       role="alertdialog"
       aria-label={rotulo}
       className={`cp-confirma w-full border border-primary/30 bg-primary-soft/60 text-xs ${
-        compacto ? "mt-2.5 flex flex-col gap-2 rounded-xl p-3" : "mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
+        compacto
+          ? "mt-2.5 flex flex-col gap-2 rounded-xl p-3"
+          : "mt-3 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between"
       }`}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !ocupado) {
@@ -51,7 +53,7 @@ export const ArchiveInlineConfirm = ({ rotulo, pergunta, quem, texto, ocupado, c
         }
       }}
     >
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 space-y-1 sm:flex-1">
         <p className="flex items-center gap-1.5 font-semibold text-foreground">
           <Archive className="h-4 w-4 shrink-0 text-primary" /> {pergunta}
         </p>
@@ -59,7 +61,7 @@ export const ArchiveInlineConfirm = ({ rotulo, pergunta, quem, texto, ocupado, c
           {quem} {texto}
         </p>
       </div>
-      <div className={`flex items-center gap-2 ${compacto ? "justify-end" : ""}`}>
+      <div className="flex shrink-0 items-center justify-end gap-2">
         <Button
           ref={manterRef}
           type="button"
