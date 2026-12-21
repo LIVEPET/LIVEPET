@@ -56,13 +56,14 @@ export const CODIGO_DO_PET = {
     "Ainda não dá para pedir o vínculo deste pet. Depois de uma recusa ou de um vínculo desfeito, a espera é de 7 dias.",
 };
 
-// O código do QR tem sempre 32 caracteres, de 0 a 9 e de a a f.
+// O código do QR colado sozinho tem 32 caracteres, de 0 a 9 e de a a f.
 const FORMATO_DO_CODIGO = /^[0-9a-f]{32}$/i;
 
 /**
  * Lê o que a clínica digitou ou colou e devolve { codigo } ou { erro }.
- * Aceita só o código sozinho ou o link do cartão do pet (/cartao?token=...) com o código nesse formato.
- * Qualquer outra coisa, como o link de outro site, fica na tela: nada é enviado.
+ * Aceita só o código sozinho, nesse formato, ou o link do cartão do pet (/cartao?token=...).
+ * No link do cartão, o código segue como veio. Qualquer outra coisa, como o link de outro site,
+ * fica na tela: nada é enviado.
  */
 export const lerCodigoDoPet = (entrada) => {
   const texto = String(entrada ?? "").trim();
@@ -78,10 +79,9 @@ export const lerCodigoDoPet = (entrada) => {
   const caminho = corte === -1 ? semFragmento : semFragmento.slice(0, corte);
   const consulta = corte === -1 ? "" : semFragmento.slice(corte + 1);
   const codigo = (new URLSearchParams(consulta).get("token") || "").trim();
-  if (!codigo) return { erro: CODIGO_DO_PET.linkSemCodigo };
-  // Link de outro lugar, ou código fora do formato: não é o link do Cartão Animal.
-  if (!/(^|\/)cartao\/?$/i.test(caminho) || !FORMATO_DO_CODIGO.test(codigo)) return { erro: CODIGO_DO_PET.numero };
-  return { codigo: codigo.toLowerCase() };
+  // Link sem código, ou de outro lugar: não é o link do Cartão Animal.
+  if (!codigo || !/(^|\/)cartao\/?$/i.test(caminho)) return { erro: CODIGO_DO_PET.linkSemCodigo };
+  return { codigo };
 };
 
 /** Texto para a clínica quando o servidor recusa o pedido de vínculo. */

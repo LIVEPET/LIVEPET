@@ -26,11 +26,25 @@ describe("lerCodigoDoPet", () => {
     expect(lerCodigoDoPet("#42")).toEqual({ erro: CODIGO_DO_PET.numero });
   });
 
-  it("aceita o link do cartão sem o começo, com barra no fim e com letras maiúsculas", () => {
+  it("aceita o link do cartão sem o começo e com barra no fim; o código sozinho segue em minúsculas", () => {
     expect(lerCodigoDoPet(`livepet.exemplo/cartao?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
     expect(lerCodigoDoPet(`www.livepet.exemplo/cartao/?token=${CODIGO}`)).toEqual({ codigo: CODIGO });
     expect(lerCodigoDoPet(CODIGO.toUpperCase())).toEqual({ codigo: CODIGO });
-    expect(lerCodigoDoPet(`https://livepet.exemplo/cartao?token=${CODIGO.toUpperCase()}`)).toEqual({ codigo: CODIGO });
+  });
+
+  it("no link do cartão o código segue como veio, sem conferir formato nem trocar maiúsculas", () => {
+    expect(lerCodigoDoPet(`https://livepet.exemplo/cartao?token=${CODIGO.toUpperCase()}`)).toEqual({
+      codigo: CODIGO.toUpperCase(),
+    });
+    expect(lerCodigoDoPet("https://livepet.exemplo/cartao?token=Codigo-Antigo_123")).toEqual({
+      codigo: "Codigo-Antigo_123",
+    });
+    expect(lerCodigoDoPet(`/cartao?token=${CODIGO.slice(0, 31)}`)).toEqual({ codigo: CODIGO.slice(0, 31) });
+    // Só os espaços das pontas saem.
+    expect(lerCodigoDoPet("https://livepet.exemplo/cartao?token=%20Codigo-Antigo_123%20")).toEqual({
+      codigo: "Codigo-Antigo_123",
+    });
+    expect(lerCodigoDoPet("https://livepet.exemplo/cartao?token=%20")).toEqual({ erro: CODIGO_DO_PET.linkSemCodigo });
   });
 
   it("link de outro lugar com ?token= não vira código: nada segue para o servidor", () => {
@@ -42,19 +56,11 @@ describe("lerCodigoDoPet", () => {
       `https://livepet.exemplo/meucartao?token=${CODIGO}`,
       `?token=${CODIGO}`,
     ];
-    deFora.forEach((link) => expect(lerCodigoDoPet(link)).toEqual({ erro: CODIGO_DO_PET.numero }));
+    deFora.forEach((link) => expect(lerCodigoDoPet(link)).toEqual({ erro: CODIGO_DO_PET.linkSemCodigo }));
   });
 
-  it("código fora do formato não segue, sozinho ou no link do cartão", () => {
-    const foraDoFormato = [
-      CODIGO.slice(0, 31),
-      `${CODIGO}0`,
-      `${CODIGO.slice(0, 31)}g`,
-      "segredo-de-outro-lugar",
-      `https://livepet.exemplo/cartao?token=${CODIGO.slice(0, 31)}`,
-      "https://livepet.exemplo/cartao?token=segredo-de-outro-lugar",
-      `https://livepet.exemplo/cartao?token=${CODIGO}%20x`,
-    ];
+  it("código sozinho fora do formato não segue e usa o texto do número sozinho", () => {
+    const foraDoFormato = [CODIGO.slice(0, 31), `${CODIGO}0`, `${CODIGO.slice(0, 31)}g`, "Codigo-Antigo_123"];
     foraDoFormato.forEach((valor) => expect(lerCodigoDoPet(valor)).toEqual({ erro: CODIGO_DO_PET.numero }));
   });
 
