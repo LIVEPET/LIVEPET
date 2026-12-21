@@ -35,6 +35,7 @@ export const NotFound = lazy(load.NotFound);
 
 export const ClinicRoot = lazy(() => import("@/pages/Clinic/ClinicRoot"));
 export const ClinicLogin = lazy(() => import("@/pages/Clinic/ClinicLogin"));
+export const ClinicAguardando = lazy(() => import("@/pages/Clinic/ClinicAguardando"));
 export const ClinicLayout = lazy(() => import("@/pages/Clinic/ClinicLayout"));
 export const ClinicDashboard = lazy(() => import("@/pages/Clinic/ClinicDashboard"));
 export const ClinicPatients = lazy(() => import("@/pages/Clinic/ClinicPatients"));

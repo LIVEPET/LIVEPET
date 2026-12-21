@@ -18,7 +18,7 @@ import { VITRINE_ATIVA } from "@/lib/navigation";
 import {
   Login, Pets, PetRegister, PedigreeRoute, Tasks, NewTask, Partnerships, MatchPet,
   PuppiesMarketplace, PetHealth, PetCard, Profile, EditProfile, NotFound,
-  ClinicRoot, ClinicLogin, ClinicLayout, ClinicDashboard, ClinicPatients, ClinicProfile,
+  ClinicRoot, ClinicLogin, ClinicAguardando, ClinicLayout, ClinicDashboard, ClinicPatients, ClinicProfile,
   ClinicSchedule, ClinicNewAppointment, ClinicEditAppointment, ClinicConsultation,
   ClinicDocumentsPage, ClinicPrescriptionPage, ClinicReceiptPage, ClinicInpatient,
   ClinicInpatientAdmitPage, ClinicInpatientBedPage, ClinicInpatientDischargePage,
@@ -44,6 +44,7 @@ const App = () => {
 
           <Route element={<ClinicRoot />}>
             <Route path="/clinica/entrar" element={<ClinicLogin />} />
+            <Route path="/clinica/aguardando" element={<ClinicAguardando />} />
             <Route element={<ProtectedClinicRoute />}>
               <Route path="/clinica" element={<ClinicLayout />}>
                 <Route index element={<ClinicDashboard />} />

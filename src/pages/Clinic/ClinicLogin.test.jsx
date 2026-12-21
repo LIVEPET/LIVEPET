@@ -1,0 +1,369 @@
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
+import { setStoredAuth } from "@/services/api";
+import { CADASTRO, ENTRAR, ERROS, ESPERA, FOTO, RECUSA } from "@/content/clinicaEntrada";
+import { criarServidor, resposta, SENHA } from "@/test/servidorDaClinica";
+import { escrever, montarEntrada, tocar } from "@/test/entradaDaClinica";
+
+vi.mock("sonner", () => {
+  const aviso = vi.fn();
+  return { toast: Object.assign(aviso, { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }) };
+});
+
+const RASCUNHO = "livepet_clinica_cadastro_rascunho";
+const guardado = () => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+
+const entrarCom = (email, senha = SENHA) => {
+  escrever(ENTRAR.email, email);
+  escrever(ENTRAR.senha, senha);
+  tocar(ENTRAR.botao);
+};
+
+const passo1 = ({ cnpj = "12.abc.345/01de-35" } = {}) => {
+  escrever("Nome da clínica ou consultório", "Clínica Patinhas");
+  if (cnpj === null) fireEvent.click(screen.getByLabelText("Sou pessoa física, sem CNPJ"));
+  else escrever("CNPJ", cnpj);
+  escrever("Cidade", "Campinas");
+  escrever("Estado", "SP");
+  escrever("Telefone / WhatsApp", "19987654321");
+};
+const passo2 = () => {
+  escrever("Nome do(a) responsável técnico(a)", "Ana Exemplo");
+  escrever("Estado do CRMV", "SP");
+  escrever("Número do CRMV", "12345");
+};
+const passo3 = (email = "nova@clinica.exemplo") => {
+  escrever("E-mail da clínica", email);
+  escrever("Crie uma senha", SENHA);
+};
+const ateOPasso3 = async (opcoes) => {
+  passo1(opcoes);
+  tocar(CADASTRO.continuar);
+  await screen.findByRole("heading", { name: "Responsável técnico" });
+  passo2();
+  tocar(CADASTRO.continuar);
+  await screen.findByRole("heading", { name: "Seu acesso" });
+  passo3();
+};
+
+let servidor;
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+  servidor = criarServidor();
+  vi.stubGlobal("fetch", servidor.fetch);
+  vi.stubEnv("VITE_CLINICA_CONFERENCIA", "sim");
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("Entrar na área da clínica", () => {
+  it("mostra a identidade, a foto e a volta para o tutor sempre no topo", async () => {
+    montarEntrada();
+    expect(screen.getByRole("heading", { level: 1, name: ENTRAR.titulo })).toBeInTheDocument();
+    expect(screen.getByAltText(FOTO.alt)).toBeInTheDocument();
+    expect(document.title).toBe(ENTRAR.tituloDaPagina);
+    const chave = screen.getByRole("navigation", { name: "Escolha a sua área" });
+    expect(chave).toContainElement(screen.getByRole("link", { name: "Sou tutor" }));
+    expect(screen.getByRole("link", { name: "Sou tutor" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Sou tutor" })).toHaveAccessibleDescription("Cuida de um pet em casa? Entre como tutor.");
+    expect(screen.getByRole("link", { name: "Sou clínica" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Voltar ao site" })).toHaveAttribute("href", "/");
+    // Palavras que o parecer proíbe nesta tela.
+    expect(document.body.textContent).not.toMatch(/parceir|verificad|certificad|conferida pelo/i);
+    fireEvent.click(screen.getByRole("link", { name: "Sou tutor" }));
+    expect(await screen.findByText("Tela do tutor")).toBeInTheDocument();
+  });
+
+  it("clínica aprovada entra no painel", async () => {
+    servidor.criar({ email: "aprovada@clinica.exemplo", nome: "Clínica Aprovada" }, { situacao: "aprovada" });
+    montarEntrada();
+    entrarCom("Aprovada@Clinica.Exemplo");
+    expect(await screen.findByText("Painel aberto")).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("Painel da Clínica Aprovada liberado.");
+    expect(guardado()).not.toContain(SENHA);
+  });
+
+  it("servidor antigo, sem a conferência na resposta, vale como aprovada", async () => {
+    servidor = criarServidor({ antigo: true });
+    vi.stubGlobal("fetch", servidor.fetch);
+    servidor.criar({ email: "antiga@clinica.exemplo" });
+    montarEntrada();
+    entrarCom("antiga@clinica.exemplo");
+    expect(await screen.findByText("Painel aberto")).toBeInTheDocument();
+  });
+
+  it("volta para a tela do painel que a pessoa tentou abrir", async () => {
+    servidor.criar({ email: "aprovada@clinica.exemplo" }, { situacao: "aprovada" });
+    montarEntrada("/clinica/agenda");
+    await screen.findByRole("heading", { name: ENTRAR.titulo });
+    entrarCom("aprovada@clinica.exemplo");
+    expect(await screen.findByText("Agenda aberta")).toBeInTheDocument();
+  });
+
+  it("clínica aguardando vai para a sala de espera e não vê o painel nem o aviso de liberado", async () => {
+    servidor.criar({ email: "aguardando@clinica.exemplo" });
+    montarEntrada();
+    entrarCom("aguardando@clinica.exemplo");
+    expect(await screen.findByRole("heading", { name: ESPERA.titulo })).toBeInTheDocument();
+    expect(screen.queryByText("Painel aberto")).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("clínica recusada vê o motivo e o caminho para corrigir", async () => {
+    servidor.criar({ email: "recusada@clinica.exemplo" }, { situacao: "recusada", motivo: "O CRMV informado não foi encontrado." });
+    montarEntrada();
+    entrarCom("recusada@clinica.exemplo");
+    expect(await screen.findByRole("heading", { name: RECUSA.titulo })).toBeInTheDocument();
+    expect(screen.getByText("O CRMV informado não foi encontrado.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: RECUSA.botao })).toBeInTheDocument();
+  });
+
+  it("campo vazio: avisa no campo e não chama o servidor", async () => {
+    montarEntrada();
+    tocar(ENTRAR.botao);
+    const email = screen.getByLabelText(ENTRAR.email);
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAccessibleDescription(ERROS.faltaCampo);
+    expect(email).toHaveFocus();
+    expect(servidor.pedidosPara("/api/clinicas/login")).toHaveLength(0);
+  });
+
+  it.each([
+    ["e-mail ou senha errados", () => {}, ENTRAR.erroDeAcesso],
+    ["muitas tentativas (429)", (s) => s.umaVez("/api/clinicas/login", () => resposta({ detail: "Too Many Requests" }, 429, { "Retry-After": "60" })), ERROS.muitasTentativas],
+    ["dado recusado pelo servidor (422)", (s) => s.umaVez("/api/clinicas/login", () => resposta({ detail: [{ loc: ["body", "email"], msg: "value is not a valid email address" }] }, 422)), ENTRAR.erroDeAcesso],
+    ["servidor dormindo ou fora do ar", (s) => s.umaVez("/api/clinicas/login", () => resposta({ detail: "Service Unavailable" }, 503)), ERROS.servidor],
+    ["falha de rede", (s) => s.umaVez("/api/clinicas/login", () => { throw new TypeError("Failed to fetch"); }), ERROS.servidor],
+    ["sem internet", () => vi.spyOn(navigator, "onLine", "get").mockReturnValue(false), ERROS.semInternet],
+  ])("%s: mostra o aviso e mantém o que foi digitado", async (_, preparar, texto) => {
+    setStoredAuth("ficha-do-tutor", { id: 1 });
+    preparar(servidor);
+    montarEntrada();
+    entrarCom("clinica@clinica.exemplo", "Digitada123");
+    expect(await screen.findByRole("alert")).toHaveTextContent(texto);
+    expect(screen.getByLabelText(ENTRAR.email)).toHaveValue("clinica@clinica.exemplo");
+    expect(screen.getByLabelText(ENTRAR.senha)).toHaveValue("Digitada123");
+    expect(screen.getByRole("button", { name: ENTRAR.botao })).toBeEnabled();
+    expect(localStorage.getItem("livepet_access_token")).toBe("ficha-do-tutor");
+    expect(guardado()).not.toContain("Digitada123");
+  });
+
+  it("servidor demorando: avisa que pode esperar e não deixa enviar duas vezes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    servidor.criar({ email: "aprovada@clinica.exemplo" }, { situacao: "aprovada" });
+    let soltar;
+    servidor.umaVez("/api/clinicas/login", () => new Promise((feito) => {
+      soltar = () => feito(resposta({ detail: "Service Unavailable" }, 503));
+    }));
+    montarEntrada();
+    entrarCom("aprovada@clinica.exemplo");
+    expect(screen.getByRole("button", { name: ENTRAR.enviando })).toBeDisabled();
+    expect(screen.queryByText(ERROS.demora)).not.toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+    expect(screen.getByRole("status")).toHaveTextContent(ERROS.demora);
+    await act(async () => { soltar(); });
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROS.servidor);
+    expect(screen.queryByText(ERROS.demora)).not.toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/login")).toHaveLength(1);
+  });
+});
+
+describe("Cadastro da clínica em três passos", () => {
+  it("abre pelo botão, mostra os passos e volta para o entrar", async () => {
+    montarEntrada();
+    tocar(ENTRAR.cadastrar);
+    expect(await screen.findByRole("heading", { level: 1, name: CADASTRO.titulo })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Passo 1 de 3: Sua clínica" })).toBeInTheDocument();
+    expect(screen.getByText("São três passos curtos. Antes de abrir o painel, uma pessoa confere o cadastro.")).toBeInTheDocument();
+    expect(document.title).toBe(CADASTRO.tituloDaPagina);
+    expect(screen.getByRole("link", { name: "Sou tutor" })).toHaveAttribute("href", "/login");
+    tocar(CADASTRO.voltar);
+    expect(await screen.findByRole("heading", { name: ENTRAR.titulo })).toBeInTheDocument();
+  });
+
+  it("envia o cadastro com o CNPJ de letras do exemplo oficial e leva para a sala de espera", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    passo1();
+    // No celular o teclado do CNPJ precisa ter letras, e o telefone fica no passo da clínica.
+    expect(screen.getByLabelText("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
+    expect(screen.getByLabelText("CNPJ")).toHaveAttribute("inputmode", "text");
+    expect(screen.getByLabelText("Telefone / WhatsApp")).toHaveValue("(19) 98765-4321");
+    expect(screen.queryByLabelText(/CPF|RG|documento/i)).not.toBeInTheDocument();
+    tocar(CADASTRO.continuar);
+
+    const titulo2 = await screen.findByRole("heading", { level: 1, name: "Responsável técnico" });
+    await waitFor(() => expect(titulo2).toHaveFocus());
+    expect(screen.getByRole("list", { name: "Passo 2 de 3: Responsável técnico" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Telefone / WhatsApp")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/CPF|RG|documento/i)).not.toBeInTheDocument();
+    passo2();
+    tocar(CADASTRO.continuar);
+
+    await screen.findByRole("heading", { level: 1, name: "Seu acesso" });
+    expect(screen.queryByLabelText(/CPF|RG|documento/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Usamos estes dados para conferir o cadastro/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Política de Privacidade" })).not.toBeInTheDocument();
+    passo3("Nova@Clinica.Exemplo");
+    tocar("Enviar para conferência");
+
+    expect(await screen.findByRole("heading", { name: ESPERA.titulo })).toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/register")[0].corpo).toEqual({
+      nome: "Clínica Patinhas", sem_cnpj: false, cnpj: "12ABC34501DE35", cidade: "Campinas", uf: "SP",
+      responsavel_nome: "Ana Exemplo", crmv: "CRMV-SP 12345", telefone: "(19) 98765-4321",
+      email: "nova@clinica.exemplo", senha: SENHA,
+    });
+    expect(toast.success).toHaveBeenCalledWith(CADASTRO.enviado);
+    expect(screen.queryByText("Painel aberto")).not.toBeInTheDocument();
+    expect(guardado()).not.toContain(SENHA);
+    expect(sessionStorage.getItem(RASCUNHO)).toBeNull();
+  });
+
+  it("aceita CNPJ só de números", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3({ cnpj: "11222333000181" });
+    tocar("Enviar para conferência");
+    await screen.findByRole("heading", { name: ESPERA.titulo });
+    expect(servidor.pedidosPara("/api/clinicas/register")[0].corpo).toMatchObject({ sem_cnpj: false, cnpj: "11222333000181" });
+  });
+
+  it("pessoa física: o CNPJ some e o cadastro segue sem ele", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3({ cnpj: null });
+    tocar("Enviar para conferência");
+    await screen.findByRole("heading", { name: ESPERA.titulo });
+    expect(servidor.pedidosPara("/api/clinicas/register")[0].corpo).toMatchObject({ sem_cnpj: true, cnpj: null });
+  });
+
+  it("CNPJ que não fecha: explica no campo, leva o foco para ele e não avança", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    passo1({ cnpj: "12.ABC.345/01DE-36" });
+    tocar(CADASTRO.continuar);
+    const cnpj = screen.getByLabelText("CNPJ");
+    await waitFor(() => expect(cnpj).toHaveFocus());
+    expect(cnpj).toHaveAttribute("aria-invalid", "true");
+    expect(cnpj).toHaveAccessibleDescription(expect.stringContaining(ERROS.cnpj));
+    expect(screen.getByRole("list", { name: "Passo 1 de 3: Sua clínica" })).toBeInTheDocument();
+    // Ao escolher pessoa física, o campo e o erro saem.
+    fireEvent.click(screen.getByLabelText("Sou pessoa física, sem CNPJ"));
+    expect(screen.queryByLabelText("CNPJ")).not.toBeInTheDocument();
+    expect(screen.queryByText(ERROS.cnpj)).not.toBeInTheDocument();
+  });
+
+  it("cada passo aponta o que falta antes de seguir", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    tocar(CADASTRO.continuar);
+    expect(screen.getAllByText(ERROS.faltaCampo).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText(ERROS.faltaCnpj)).toBeInTheDocument();
+    passo1();
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Responsável técnico" });
+    tocar(CADASTRO.continuar);
+    expect(screen.getByText(ERROS.crmvUf)).toBeInTheDocument();
+    expect(screen.getByText(ERROS.crmvNumero)).toBeInTheDocument();
+    passo2();
+    expect(screen.getByLabelText("Número do CRMV")).toHaveAttribute("inputmode", "numeric");
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Seu acesso" });
+    escrever("E-mail da clínica", "sem-arroba");
+    escrever("Crie uma senha", "curta");
+    tocar("Enviar para conferência");
+    expect(screen.getByText(ERROS.confira)).toBeInTheDocument();
+    expect(screen.getByText(ERROS.senha)).toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/register")).toHaveLength(0);
+  });
+
+  it("voltar um passo mantém o que já foi preenchido", async () => {
+    montarEntrada("/clinica/entrar#cadastro");
+    passo1();
+    tocar(CADASTRO.continuar);
+    await screen.findByRole("heading", { name: "Responsável técnico" });
+    passo2();
+    tocar(CADASTRO.voltar);
+    expect(await screen.findByLabelText("Nome da clínica ou consultório")).toHaveValue("Clínica Patinhas");
+    expect(screen.getByLabelText("Estado")).toHaveValue("SP");
+    tocar(CADASTRO.continuar);
+    expect(await screen.findByLabelText("Número do CRMV")).toHaveValue("12345");
+  });
+
+  it("campo recusado pelo servidor (422): volta ao passo dele sem perder o resto", async () => {
+    servidor.umaVez("/api/clinicas/register", () => resposta({
+      detail: [{ loc: ["body", "crmv"], msg: "Value error, Informe o CRMV com estado e número.", type: "value_error" }],
+    }, 422));
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    tocar("Enviar para conferência");
+
+    const numero = await screen.findByLabelText("Número do CRMV");
+    await waitFor(() => expect(numero).toHaveFocus());
+    expect(numero).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Informe o CRMV com estado e número.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(ERROS.camposRecusados);
+    expect(numero).toHaveValue("12345");
+    tocar(CADASTRO.continuar);
+    expect(await screen.findByLabelText("E-mail da clínica")).toHaveValue("nova@clinica.exemplo");
+    expect(screen.getByLabelText("Crie uma senha")).toHaveValue(SENHA);
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("heading", { name: ESPERA.titulo })).toBeInTheDocument();
+  });
+
+  it("e-mail já cadastrado: mostra a resposta do servidor e mantém os dados", async () => {
+    servidor.criar({ email: "nova@clinica.exemplo" }, { senha: "Outra1234" });
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail já cadastrado.");
+    expect(screen.getByLabelText("E-mail da clínica")).toHaveValue("nova@clinica.exemplo");
+    expect(screen.getByLabelText("Crie uma senha")).toHaveValue(SENHA);
+  });
+
+  it("servidor caiu no meio do envio: mantém tudo e, ao tentar de novo, não duplica o cadastro", async () => {
+    // O cadastro foi criado, mas a resposta se perdeu no caminho.
+    servidor.umaVez("/api/clinicas/register", () => {
+      servidor.criar({ email: "nova@clinica.exemplo", nome: "Clínica Patinhas" });
+      throw new TypeError("Failed to fetch");
+    });
+    montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("alert")).toHaveTextContent(ERROS.servidor);
+    expect(screen.getByLabelText("E-mail da clínica")).toHaveValue("nova@clinica.exemplo");
+    expect(screen.getByLabelText("Crie uma senha")).toHaveValue(SENHA);
+    expect(JSON.parse(sessionStorage.getItem(RASCUNHO)).nome).toBe("Clínica Patinhas");
+
+    tocar("Enviar para conferência");
+    expect(await screen.findByRole("heading", { name: ESPERA.titulo })).toBeInTheDocument();
+    expect(servidor.pedidosPara("/api/clinicas/register")).toHaveLength(2);
+  });
+
+  it("guarda um rascunho nesta aba, sem a senha, e traz de volta ao reabrir", async () => {
+    const primeira = montarEntrada("/clinica/entrar#cadastro");
+    await ateOPasso3();
+    const rascunho = JSON.parse(sessionStorage.getItem(RASCUNHO));
+    expect(rascunho).toMatchObject({ nome: "Clínica Patinhas", cnpj: "12.ABC.345/01DE-35", crmvNumero: "12345", email: "nova@clinica.exemplo" });
+    expect(rascunho).not.toHaveProperty("senha");
+    expect(guardado()).not.toContain(SENHA);
+    primeira.unmount();
+
+    montarEntrada("/clinica/entrar#cadastro");
+    expect(screen.getByLabelText("Nome da clínica ou consultório")).toHaveValue("Clínica Patinhas");
+    expect(screen.getByLabelText("CNPJ")).toHaveValue("12.ABC.345/01DE-35");
+  });
+
+  it("sem a conferência ligada no servidor, os textos não falam dela", async () => {
+    vi.stubEnv("VITE_CLINICA_CONFERENCIA", "nao");
+    montarEntrada("/clinica/entrar#cadastro");
+    expect(screen.getByText("São três passos curtos.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/confere o cadastro/);
+    await ateOPasso3();
+    expect(screen.queryByRole("button", { name: "Enviar para conferência" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Criar cadastro" })).toBeInTheDocument();
+  });
+});
