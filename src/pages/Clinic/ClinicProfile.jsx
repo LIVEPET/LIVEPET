@@ -36,6 +36,8 @@ import {
 import { ConfirmRemoveDialog, HoursDialog, ServiceDialog, TeamDialog } from "./ProfileEditors";
 import ClinicDataStatus from "./ClinicDataStatus";
 import { phoneBR } from "@/lib/clinicFormat";
+import { CampoDeSenha } from "@/components/clinica-entrada/Campo";
+import "./protecoes.css";
 
 const headerClass = "flex-row items-center justify-between space-y-0";
 
@@ -104,10 +106,39 @@ const ClinicProfile = () => {
     .map((raw) => ({ raw, ...normalizeMember(raw) }))
     .filter((item) => item.name);
 
-  const save = (e) => {
+  const [senhaAtual, setSenhaAtual] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  // Só pede a senha atual quando troca um e-mail de acesso que já existe no servidor.
+  const emailSalvo = (profile.email || "").trim().toLowerCase();
+  const emailMudou =
+    Boolean(emailSalvo) &&
+    clinicService.isAuthenticated() &&
+    form.email.trim().toLowerCase() !== emailSalvo;
+
+  const save = async (e) => {
     e.preventDefault();
-    saveProfile(form);
-    toast.success("Perfil da clínica atualizado!");
+    if (!emailMudou) {
+      saveProfile(form);
+      toast.success("Perfil da clínica atualizado!");
+      return;
+    }
+    if (!senhaAtual) {
+      toast.error("Informe a senha atual para trocar o e-mail.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      const salvo = await Promise.resolve(saveProfile(form, { senhaAtual }));
+      if (salvo) {
+        toast.success("Perfil da clínica atualizado!");
+      } else {
+        // O servidor recusou: volta a tela para os dados que estão salvos.
+        await refreshData?.();
+      }
+    } finally {
+      setSenhaAtual("");
+      setSalvando(false);
+    }
   };
 
   const field = (key) => ({
@@ -371,6 +402,24 @@ const ClinicProfile = () => {
                   <Label htmlFor="email">E-mail</Label>
                   <Input id="email" type="email" required {...field("email")} />
                 </div>
+                {emailMudou && (
+                  <div className="cp-senha sm:col-span-2">
+                    <CampoDeSenha
+                      id="clinic-current-password"
+                      rotulo="Senha atual"
+                      autoComplete="current-password"
+                      required
+                      avisaCapsLock
+                      value={senhaAtual}
+                      onChange={(e) => setSenhaAtual(e.target.value)}
+                      descritoPor="clinic-current-password-help"
+                    >
+                      <p id="clinic-current-password-help" className="mt-2 text-xs text-muted-foreground">
+                        Para trocar o e-mail de acesso, confirme com a senha atual da clínica.
+                      </p>
+                    </CampoDeSenha>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="phone">Telefone</Label>
                   <Input id="phone" required {...field("phone")} />
@@ -388,7 +437,11 @@ const ClinicProfile = () => {
                 <Label htmlFor="about">Sobre a clínica</Label>
                 <Textarea id="about" rows={4} {...field("about")} />
               </div>
-              <Button type="submit" className="rounded-full gradient-primary text-primary-foreground shadow-soft">
+              <Button
+                type="submit"
+                disabled={salvando}
+                className="rounded-full gradient-primary text-primary-foreground shadow-soft"
+              >
                 <Save className="h-4 w-4" /> Salvar alterações
               </Button>
             </form>

@@ -536,8 +536,12 @@ export const ClinicProvider = ({ children }) => {
     }
   }, [loadClinicData]);
 
-  const saveProfile = useCallback((fields) => {
+  // opcoes.senhaAtual: exigida pelo servidor só para trocar o e-mail ou a senha.
+  // Só nesse caso devolve uma promessa (clínica salva, ou null se o servidor
+  // recusou; o aviso de erro já aparece). Sem opções, segue sem retorno.
+  const saveProfile = useCallback((fields, opcoes = {}) => {
     setData((current) => ({ ...current, profile: { ...current.profile, ...fields } }));
+    let envio = null;
     if (clinicService.isAuthenticated()) {
       const payload = {};
       Object.entries(PROFILE_API_FIELDS).forEach(([key, apiKey]) => {
@@ -550,9 +554,11 @@ export const ClinicProvider = ({ children }) => {
         }
       });
       if (Object.keys(payload).length > 0) {
-        sincronizar(() => clinicService.updateProfile(payload), "Não foi possível salvar o perfil da clínica.");
+        if (opcoes.senhaAtual) payload.senha_atual = opcoes.senhaAtual;
+        envio = sincronizar(() => clinicService.updateProfile(payload), "Não foi possível salvar o perfil da clínica.");
       }
     }
+    if (opcoes.senhaAtual) return envio || Promise.resolve(fields);
   }, []);
 
   const resolveOrAwaitServerId = useCallback((id) => {
