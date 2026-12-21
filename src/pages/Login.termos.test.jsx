@@ -16,6 +16,7 @@ vi.mock("sonner", () => ({
 }));
 
 const original = structuredClone(DOCUMENTOS);
+const versaoOriginal = PUBLICACAO.versao;
 // Versão e textos fictícios, só para o teste.
 const VERSAO = "versao-de-teste";
 const texto = "# Documento de exemplo\n\nParágrafo de exemplo.";
@@ -73,7 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   Object.assign(DOCUMENTOS, structuredClone(original));
-  PUBLICACAO.versao = "";
+  PUBLICACAO.versao = versaoOriginal;
   vi.unstubAllGlobals();
 });
 
@@ -108,13 +109,14 @@ describe("Criar conta: Termos e Política de Privacidade", () => {
   });
 
   it.each([
-    ["sem nada definido", null],
+    ["sem versão e sem textos", { versao: "", termos: "", privacidade: "" }],
     ["com versão e sem textos", { termos: "", privacidade: "" }],
     ["com um texto só", { privacidade: "" }],
     ["com textos e sem versão", { versao: "" }],
     ["com dado por preencher no texto", { termos: "Fale com {EMAIL}." }],
+    ["com marca de trabalho no texto", { privacidade: "# Título\n\nPrazo [CONFIRMAR]." }],
   ])("%s, o cadastro funciona como hoje e não envia o aceite", async (_caso, textos) => {
-    if (textos) publicarTextos(textos);
+    publicarTextos(textos);
     const corpos = servidor();
     renderizar();
     preencher();
@@ -137,6 +139,55 @@ describe("Criar conta: Termos e Política de Privacidade", () => {
 
     await screen.findByText("Entrou no perfil");
     expect(corpos[0]).toMatchObject({ aceita_termos: true, versao_termos: VERSAO });
+  });
+
+  it("com os textos que estão no repositório, envia o aceite com a versão 1.0", async () => {
+    const corpos = servidor();
+    renderizar();
+    preencher();
+    fireEvent.click(caixa());
+    criar();
+
+    await screen.findByText("Entrou no perfil");
+    expect(corpos[0]).toEqual({
+      nome: "Pessoa de Exemplo",
+      email: "exemplo@exemplo.com",
+      senha: "exemplo123",
+      telefone: null,
+      aceita_termos: true,
+      versao_termos: "1.0",
+    });
+  });
+
+  it("servidor que ainda não conhece o aceite e ignora os dois campos: a conta é criada do mesmo jeito", async () => {
+    // Resposta igual à do servidor atual: só os dados da conta, sem nada do aceite.
+    const corpos = servidor({ id: 1, nome: "Pessoa de Exemplo", email: "exemplo@exemplo.com" }, 201);
+    renderizar();
+    preencher();
+    fireEvent.click(caixa());
+    criar();
+
+    await screen.findByText("Entrou no perfil");
+    expect(corpos).toHaveLength(1);
+    expect(toastErro).not.toHaveBeenCalled();
+  });
+
+  it("servidor que recusa campo que não conhece: a tela avisa, não trava e guarda o digitado", async () => {
+    servidor({ detail: [{ type: "extra_forbidden", loc: ["body", "aceita_termos"], msg: "Extra inputs are not permitted" }] }, 422);
+    renderizar();
+    preencher();
+    fireEvent.click(caixa());
+    criar();
+
+    await waitFor(() =>
+      expect(toastErro).toHaveBeenCalledWith("Não foi possível continuar", {
+        description: "Extra inputs are not permitted",
+      }),
+    );
+    expect(screen.queryByText("Entrou no perfil")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Criar conta grátis" })).toBeEnabled();
+    expect(caixa()).toBeChecked();
+    digitadoContinua();
   });
 
   it.each([
