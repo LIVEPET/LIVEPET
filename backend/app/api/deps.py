@@ -125,5 +125,17 @@ def get_current_clinic(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Tokens antigos, sem "sv", valem como versão 0 para não derrubar quem já está logado.
+    try:
+        versao_token = int(payload.get("sv", 0) or 0)
+    except (TypeError, ValueError):
+        versao_token = -1
+    if versao_token != int(clinic.sessao_versao or 0):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sessão encerrada. Entre novamente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return clinic
 

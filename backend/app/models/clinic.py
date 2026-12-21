@@ -26,6 +26,9 @@ class Clinic(Base):
     servicos = Column(Text, nullable=True)  # JSON codificado com lista de serviços/produtos
     horarios = Column(Text, nullable=True)  # JSON codificado com horários de funcionamento
     equipe = Column(Text, nullable=True)    # JSON codificado com profissionais e CRMVs
+    # Versão da sessão: sobe quando a senha muda e invalida os tokens emitidos antes.
+    # Pode ser NULL em linhas antigas (coluna criada no startup sem valor padrão); vale como 0.
+    sessao_versao = Column(Integer, nullable=True, default=0)
     criado_em = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     atualizado_em = Column(
         DateTime(timezone=True),

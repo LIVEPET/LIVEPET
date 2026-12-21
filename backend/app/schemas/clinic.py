@@ -89,6 +89,11 @@ class ClinicUpdate(BaseModel):
     horarios: Optional[str] = Field(None, description="Lista codificada de horários de funcionamento")
     equipe: Optional[str] = Field(None, description="Lista codificada de membros da equipe e CRMVs")
     senha: Optional[str] = Field(None, min_length=6, max_length=100, description="Nova senha (se desejar alterar)")
+    senha_atual: Optional[str] = Field(
+        None,
+        max_length=100,
+        description="Senha atual da clínica. Obrigatória para alterar o e-mail ou a senha.",
+    )
 
     @field_validator("foto_url")
     def check_foto_url(cls, v: Optional[str]) -> Optional[str]:

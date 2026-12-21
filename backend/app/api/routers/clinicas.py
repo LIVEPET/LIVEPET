@@ -12,6 +12,7 @@ from app.core.security import (
     get_password_hash,
     login_account_limiter,
     login_rate_limiter,
+    password_change_limiter,
     register_rate_limiter,
     verify_password,
 )
@@ -251,7 +252,11 @@ def login_clinic(
         )
 
     login_account_limiter.reset(account_key)
-    token = create_access_token(subject=clinic.id, role="clinic")
+    token = create_access_token(
+        subject=clinic.id,
+        role="clinic",
+        extra={"sv": int(clinic.sessao_versao or 0)},
+    )
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -307,7 +312,8 @@ def get_clinic_profile_alias(
     response_description="Perfil da clínica atualizado com sucesso",
     responses={
         200: {"description": "Informações cadastrais atualizadas com sucesso."},
-        400: {"description": "Novo e-mail já em uso por outra clínica ou dados inválidos."},
+        400: {"description": "Senha atual ausente ou incorreta, novo e-mail já em uso por outra clínica ou dados inválidos."},
+        429: {"description": "Muitas tentativas com a senha atual."},
         401: {"description": "Token JWT ausente ou inválido."},
         422: {"description": "Erro de validação dos campos submetidos."},
     },
@@ -322,8 +328,31 @@ def update_clinic_profile(
 
     Permite alteração de nome, telefone, WhatsApp, CRMV, CNPJ, endereço, texto sobre,
     logotipo/foto e senha de acesso. Apenas os campos enviados serão atualizados.
+    Para alterar o e-mail ou a senha é preciso informar a senha atual (`senha_atual`).
+    Ao alterar a senha, as sessões abertas antes da troca são encerradas.
     """
-    if update_data.email and update_data.email.lower() != current_clinic.email.lower():
+    muda_email = bool(update_data.email) and update_data.email.lower() != current_clinic.email.lower()
+    muda_senha = bool(update_data.senha)
+    if muda_email or muda_senha:
+        if not update_data.senha_atual:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Informe a senha atual para alterar o e-mail ou a senha.",
+            )
+        limit_key = f"clinica-senha:{current_clinic.id}"
+        if not password_change_limiter.is_allowed(limit_key):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Muitas tentativas. Por favor, aguarde alguns minutos.",
+            )
+        if not verify_password(update_data.senha_atual, current_clinic.senha_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Senha atual incorreta.",
+            )
+        password_change_limiter.reset(limit_key)
+
+    if muda_email:
         existing = db.query(Clinic).filter(Clinic.email == update_data.email.lower()).first()
         if existing and existing.id != current_clinic.id:
             raise HTTPException(
@@ -355,8 +384,9 @@ def update_clinic_profile(
         current_clinic.horarios = update_data.horarios
     if update_data.equipe is not None:
         current_clinic.equipe = update_data.equipe
-    if update_data.senha:
+    if muda_senha:
         current_clinic.senha_hash = get_password_hash(update_data.senha)
+        current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
 
     db.commit()
     db.refresh(current_clinic)

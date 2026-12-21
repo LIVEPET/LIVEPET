@@ -209,7 +209,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
         resp = self.client.put(
             "/api/clinicas/perfil",
             headers=headers,
-            json={"email": "segunda@clinica.com"},
+            json={"email": "segunda@clinica.com", "senha_atual": "senhaClinica123"},
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn("Este e-mail já está em uso por outra clínica", resp.json()["detail"])
@@ -225,7 +225,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
         resp = self.client.put(
             "/api/clinicas/perfil",
             headers=headers,
-            json={"senha": "novaSenhaSegura456"},
+            json={"senha": "novaSenhaSegura456", "senha_atual": "senhaClinica123"},
         )
         self.assertEqual(resp.status_code, 200)
 

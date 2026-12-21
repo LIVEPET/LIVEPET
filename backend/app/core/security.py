@@ -27,6 +27,7 @@ def create_access_token(
     subject: Union[str, Any],
     expires_delta: Optional[timedelta] = None,
     role: Optional[str] = None,
+    extra: Optional[dict] = None,
 ) -> str:
     """Cria um token JWT assinado para o subject (user_id ou clinic_id)."""
     if expires_delta:
@@ -39,6 +40,8 @@ def create_access_token(
     to_encode = {"exp": expire, "sub": str(subject)}
     if role:
         to_encode["role"] = role
+    if extra:
+        to_encode.update({k: v for k, v in extra.items() if k not in ("exp", "sub", "role")})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
