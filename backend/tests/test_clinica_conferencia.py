@@ -241,6 +241,18 @@ def test_desligar_depois_nao_aprova_quem_ja_aguardava(client, monkeypatch):
     assert client.get("/api/clinicas/pacientes", headers=entrar(client)).status_code == 403
 
 
+def test_desligar_depois_nao_aprova_quem_foi_recusado_e_reenvia(client, banco, monkeypatch):
+    clinic_id = cadastrar(client).json()["id"]
+    decidir(banco, clinic_id, aprovar=False)
+    monkeypatch.setattr(config, "CLINICA_CONFERENCIA_LIGADA", "nao")
+    sessao = entrar(client)
+    assert client.get("/api/clinicas/pacientes", headers=sessao).status_code == 403
+    corpo = {k: v for k, v in CADASTRO.items() if k not in ("email", "senha")}
+    assert client.put("/api/clinicas/cadastro", json=corpo, headers=sessao).status_code == 200
+    assert registro(banco, clinic_id).situacao == "aguardando"
+    assert client.get("/api/clinicas/pacientes", headers=sessao).status_code == 403
+
+
 @pytest.mark.parametrize("mudar, campo", [
     (dict(nome="A" * 2, cidade=""), "cidade"),
     (dict(uf="ZZ"), "uf"),
