@@ -20,7 +20,7 @@ export const DOCUMENTOS = {
   },
 };
 
-export const PUBLICACAO = { versao: "1.0" };
+export const PUBLICACAO = { versao: "1.1" };
 
 const completo = ({ texto }) =>
   Boolean(texto.trim()) &&

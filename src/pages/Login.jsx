@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -24,11 +24,12 @@ import loginDesktop from "@/assets/login-tutores-desktop.webp";
 import loginMobile from "@/assets/login-tutores-mobile.webp";
 import { authService } from "@/services/api";
 import { versaoDosTermos } from "@/content/legal";
+import GoogleButton from "@/components/auth/GoogleButton";
+import GoogleAceite from "@/components/auth/GoogleAceite";
+import { googleClientId } from "@/lib/googleLogin";
+import { TEXTOS_EXCLUSAO, trechos } from "@/components/profile/excluirContaTextos";
 
-// O login com Google ainda não existe na API. O botão só aparece quando
-// VITE_GOOGLE_LOGIN="true" estiver configurado, para não exibir algo que
-// não funciona.
-const GOOGLE_LOGIN_ENABLED = import.meta.env.VITE_GOOGLE_LOGIN === "true";
+const FALTA_ACEITE = "Aceite os Termos para criar sua conta.";
 
 const BENEFITS = [
   { icon: Stethoscope, title: "Prontuário", text: "Histórico de saúde sempre à mão" },
@@ -49,6 +50,17 @@ const FieldError = ({ id, message }) =>
     </p>
   ) : null;
 
+// Recado no alto do formulário: explica por que a pessoa veio parar em "Entrar".
+const Aviso = ({ icon: Icon, role, children }) => (
+  <p
+    role={role}
+    className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary-soft px-4 py-3 text-sm font-semibold leading-snug text-foreground motion-safe:animate-fade-up"
+  >
+    <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+    <span>{children}</span>
+  </p>
+);
+
 const credSchema = z.object({
   email: z.string().trim().email("E-mail inválido").max(255),
   password: z
@@ -56,6 +68,55 @@ const credSchema = z.object({
     .min(6, "Senha precisa ter ao menos 6 caracteres")
     .max(72),
 });
+
+// Despedida de quem acabou de excluir a conta (vem do perfil).
+const Despedida = () => {
+  const D = TEXTOS_EXCLUSAO.despedida;
+  const titulo = useRef(null);
+
+  // O leitor de tela anuncia a despedida assim que ela aparece.
+  useEffect(() => {
+    titulo.current?.focus();
+  }, []);
+
+  return (
+    <section aria-labelledby="despedida-titulo" className="flex flex-col items-center py-4 text-center">
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-primary-soft text-primary motion-safe:animate-float">
+        <PawPrint aria-hidden="true" className="h-8 w-8" />
+      </span>
+      <h2
+        id="despedida-titulo"
+        ref={titulo}
+        tabIndex={-1}
+        className="mt-5 font-display text-2xl font-bold leading-tight text-foreground outline-none sm:text-[1.75rem]"
+      >
+        {D.titulo}
+      </h2>
+      <p className="mt-3 text-base font-semibold text-foreground">{D.pronto}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        {trechos(D.copias).map((parte, i) =>
+          parte.forte ? (
+            <strong key={i} className="font-bold text-foreground">
+              {parte.texto}
+            </strong>
+          ) : (
+            parte.texto
+          ),
+        )}
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{D.clinicas}</p>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        {googleClientId() ? D.voltarComGoogle : D.voltar}
+      </p>
+      <Link
+        to="/"
+        className="mt-6 flex min-h-[3.25rem] w-full items-center justify-center rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-safe:active:scale-[0.98] [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] dark:[@media(hover:hover)]:hover:bg-primary-glow"
+      >
+        {D.botao}
+      </Link>
+    </section>
+  );
+};
 
 const Login = () => {
   const navigate = useNavigate();
@@ -65,6 +126,8 @@ const Login = () => {
   // Quem veio de uma página protegida volta para ela depois de entrar.
   const from = state?.from;
   const destino = from ? `${from.pathname}${from.search || ""}` : "/perfil";
+  // Veio do perfil para entrar de novo e excluir a conta: depois de entrar, a exclusão abre de novo.
+  const voltarParaExcluir = state?.voltarParaExcluir === true;
   const [tab, setTab] = useState(() =>
     new URLSearchParams(search).get("tab") === "signup" ? "signup" : "login",
   );
@@ -72,7 +135,14 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  // Aba "Entrar": o Google confirmou a pessoa, mas a conta ainda não existe e falta o aceite.
+  // A identificação fica só na memória desta tela, até aceitar ou desistir.
+  const [googlePendente, setGooglePendente] = useState(null);
+  const [aceiteGoogle, setAceiteGoogle] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  // Quem acabou de excluir a conta chega aqui e vê a despedida no lugar do formulário.
+  const [despedida] = useState(() => state?.contaExcluida === true);
   const [capsLock, setCapsLock] = useState(false);
   const [errors, setErrors] = useState({});
 
@@ -82,6 +152,7 @@ const Login = () => {
   const changeTab = (next) => {
     setTab(next);
     setErrors({});
+    setGooglePendente(null);
   };
 
   // O erro aparece embaixo do campo e também no aviso flutuante.
@@ -95,6 +166,39 @@ const Login = () => {
       navigate(destino, { replace: true });
     }
   }, [navigate, destino]);
+
+  // Conta nova não tem o que excluir: só quem entrou numa conta que já existia volta à exclusão.
+  const irAoDestino = (contaNova = false) =>
+    navigate(destino, {
+      replace: true,
+      ...(voltarParaExcluir && !contaNova && { state: { excluirConta: true } }),
+    });
+
+  // A despedida aparece uma vez só: recarregar a página volta ao formulário.
+  useEffect(() => {
+    if (state?.contaExcluida) navigate({ search }, { replace: true, state: null });
+  }, [state, search, navigate]);
+
+  // Erro no aceite: o foco vai para a caixa, para a pessoa ver o que falta.
+  useEffect(() => {
+    if (!errors.terms) return;
+    const caixa = document.getElementById("terms");
+    caixa?.focus();
+    caixa?.scrollIntoView?.({ block: "center" });
+  }, [errors.terms]);
+
+  // E-mail que já tem conta com senha: o foco vai para o campo de e-mail.
+  useEffect(() => {
+    if (errors.contaComSenha) document.getElementById("email")?.focus();
+  }, [errors.contaComSenha]);
+
+  // Pedido de aceite na aba "Entrar": o foco vai para a caixa nova.
+  useEffect(() => {
+    if (!googlePendente && !errors.googleAceite) return;
+    const caixa = document.getElementById("terms-google");
+    caixa?.focus();
+    caixa?.scrollIntoView?.({ block: "center" });
+  }, [googlePendente, errors.googleAceite]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -110,7 +214,7 @@ const Login = () => {
       return;
     }
     if (tab === "signup" && !acceptedTerms) {
-      fail("terms", "Aceite os Termos para criar sua conta.");
+      fail("terms", FALTA_ACEITE);
       return;
     }
     setErrors({});
@@ -128,14 +232,14 @@ const Login = () => {
         toast.success("Conta criada com sucesso!", {
           description: "Sua conta foi criada e sua sessão já está iniciada.",
         });
-        navigate(destino, { replace: true });
+        irAoDestino(true);
       } else {
         await authService.login({
           email,
           senha: password,
         });
         toast.success("Bem-vindo de volta!");
-        navigate(destino, { replace: true });
+        irAoDestino();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro";
@@ -149,10 +253,72 @@ const Login = () => {
     }
   };
 
-  const handleGoogle = () => {
-    toast.info("Login com Google em breve", {
-      description: "Por favor, utilize o cadastro direto com e-mail e senha.",
-    });
+  // O servidor confere a identificação do Google ("credential") e abre a sessão.
+  const entrarComGoogle = async (credential, comAceite) => {
+    setErrors({});
+    setGoogleLoading(true);
+    try {
+      const versaoTermos = versaoDosTermos();
+      await authService.google({
+        credential,
+        ...(comAceite && {
+          aceita_termos: true,
+          ...(versaoTermos && { versao_termos: versaoTermos }),
+        }),
+      });
+      toast.success("Você entrou com o Google.");
+      irAoDestino(Boolean(comAceite));
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : "Tente de novo.";
+      if (err?.precisaAceite && !comAceite) {
+        // Ainda não há conta com esse e-mail do Google: criar pede o aceite.
+        setAceiteGoogle(false);
+        setGooglePendente({ credential, mensagem: msg });
+        return;
+      }
+      if (err?.status === 409 && err.codigo === "conta_com_senha") {
+        // Este e-mail já tem conta com senha e o servidor não junta as duas: o caminho é e-mail e senha.
+        setGooglePendente(null);
+        setTab("login");
+        setErrors({ contaComSenha: msg });
+        toast.error("Não foi possível continuar", { description: msg });
+        return;
+      }
+      // Falha passageira (internet, servidor ocupado): o pedido de aceite continua na tela.
+      const passageira = !err?.status || err.status >= 500 || err.status === 429;
+      if (googlePendente && passageira) {
+        setErrors({ googleAceite: msg });
+      } else {
+        // Identificação recusada ou vencida: é preciso tocar no Google de novo.
+        setGooglePendente(null);
+        setErrors({ google: msg });
+      }
+      toast.error("Não foi possível continuar", { description: msg });
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  // O Google devolveu a identificação.
+  const handleGoogle = (credential) => {
+    if (!credential || loading || googleLoading) return;
+    const criando = tab === "signup";
+    // Sem o aceite marcado, a identificação do Google é descartada.
+    if (criando && !acceptedTerms) {
+      fail("terms", FALTA_ACEITE);
+      return;
+    }
+    entrarComGoogle(credential, criando);
+  };
+
+  // "Aceitar e criar conta": só reenvia com a caixa marcada.
+  const criarComGoogle = () => {
+    if (!googlePendente || loading || googleLoading) return;
+    if (!aceiteGoogle) {
+      fail("googleAceite", FALTA_ACEITE);
+      return;
+    }
+    entrarComGoogle(googlePendente.credential, true);
   };
 
   return (
@@ -235,6 +401,10 @@ const Login = () => {
 
         <div className="relative flex flex-1 items-center justify-center lg:py-3">
           <div className="w-full max-w-[440px] motion-safe:animate-fade-up sm:rounded-[1.75rem] sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-card [@media(max-height:760px)]:sm:py-6">
+            {despedida ? (
+              <Despedida />
+            ) : (
+              <>
             {/* Abas: a pílula branca desliza até a aba escolhida */}
             <div className="relative grid grid-cols-2 rounded-2xl bg-muted p-1">
               <span
@@ -269,6 +439,18 @@ const Login = () => {
             </div>
 
             <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
+              {tab === "login" && errors.contaComSenha ? (
+                <Aviso icon={Mail} role="alert">
+                  {errors.contaComSenha}
+                </Aviso>
+              ) : (
+                tab === "login" &&
+                voltarParaExcluir && (
+                  <Aviso icon={Lock} role="status">
+                    {TEXTOS_EXCLUSAO.entrarDeNovo.texto}
+                  </Aviso>
+                )
+              )}
               {tab === "signup" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="name" className="text-sm font-semibold text-foreground">
@@ -364,7 +546,9 @@ const Login = () => {
 
               {tab === "signup" && (
                 <div className="space-y-1.5">
-                  <label className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <label
+                    className={`flex items-start gap-2 rounded-lg text-sm text-muted-foreground motion-safe:transition-[background-color,box-shadow] motion-safe:duration-200 ${errors.terms ? "bg-destructive/5 shadow-[0_0_0_6px_hsl(var(--destructive)/0.05)]" : ""}`}
+                  >
                     <Checkbox
                       id="terms"
                       className="mt-0.5"
@@ -410,7 +594,7 @@ const Login = () => {
 
               <Button
                 type="submit"
-                disabled={loading}
+                disabled={loading || googleLoading}
                 aria-busy={loading}
                 className="mt-1 h-[3.25rem] gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out active:bg-[hsl(152_76%_17%)] active:shadow-none focus-visible:ring-offset-card disabled:bg-[hsl(152_76%_20%)] disabled:opacity-100 dark:active:bg-primary-glow dark:disabled:bg-primary/70 [@media(hover:hover)]:dark:hover:bg-primary-glow [@media(hover:hover)]:hover:bg-[hsl(152_76%_20%)] [@media(hover:hover)]:hover:shadow-md [@media(hover:hover)]:motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]"
               >
@@ -426,44 +610,30 @@ const Login = () => {
                 )}
               </Button>
 
-              {GOOGLE_LOGIN_ENABLED && (
-                <>
-                  <div className="relative my-1 flex items-center">
-                    <div className="flex-1 border-t border-border" />
-                    <span className="px-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                      ou continue com
-                    </span>
-                    <div className="flex-1 border-t border-border" />
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleGoogle}
-                    disabled={loading}
-                    className="h-12 rounded-2xl border-border bg-background font-medium hover:bg-muted"
-                  >
-                    <svg className="h-4 w-4" viewBox="0 0 24 24">
-                      <path
-                        fill="#4285F4"
-                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                      />
-                    </svg>
-                    Entrar com Google
-                  </Button>
-                </>
+              {tab === "login" && googlePendente ? (
+                <GoogleAceite
+                  mensagem={googlePendente.mensagem}
+                  marcado={aceiteGoogle}
+                  onMarcar={(marcado) => {
+                    setAceiteGoogle(marcado);
+                    clearError("googleAceite");
+                  }}
+                  ocupado={googleLoading}
+                  erro={errors.googleAceite}
+                  onCriar={criarComGoogle}
+                  onCancelar={() => {
+                    setGooglePendente(null);
+                    setErrors({});
+                  }}
+                />
+              ) : (
+                <GoogleButton
+                  bloqueado={tab === "signup" && !acceptedTerms}
+                  ocupado={googleLoading}
+                  erro={errors.google}
+                  onBloqueado={() => fail("terms", FALTA_ACEITE)}
+                  onCredential={handleGoogle}
+                />
               )}
             </form>
 
@@ -476,6 +646,8 @@ const Login = () => {
                 É uma clínica? <span className="font-semibold text-primary">Acesse aqui</span>
               </span>
             </Link>
+              </>
+            )}
           </div>
         </div>
       </main>
