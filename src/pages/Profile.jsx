@@ -8,6 +8,7 @@ import MyPets from "@/components/profile/MyPets";
 import ProfilePhotos from "@/components/profile/ProfilePhotos";
 import MyData from "@/components/profile/MyData";
 import AccountCard from "@/components/profile/AccountCard";
+import DeleteAccount from "@/components/profile/DeleteAccount";
 import ProfileSkeleton from "@/components/profile/ProfileSkeleton";
 import LoadErrorAlert from "@/components/profile/LoadErrorAlert";
 import PhotoPreviewDialog from "@/components/profile/PhotoPreviewDialog";
@@ -124,8 +125,24 @@ const Profile = () => {
               <MyPets pets={pets} error={petsError} onRetry={loadProfile} />
               <div className="space-y-5">
                 <MyData user={currentUser} onComplete={openEdit} />
-                <AccountCard email={currentUser?.email ?? ""} onSignOut={signOut} />
+                <AccountCard
+                  email={currentUser?.email ?? ""}
+                  temSenha={currentUser?.tem_senha !== false}
+                  onSignOut={signOut}
+                />
               </div>
+            </div>
+
+            {/* Sozinho no fim da página, longe dos botões do dia a dia. */}
+            <div className="pt-10">
+              <DeleteAccount
+                nome={currentUser?.nome || currentUser?.email}
+                onDeleted={() => navigate("/login", { replace: true, state: { contaExcluida: true } })}
+                onSessionEnded={(mensagem) => {
+                  toast.error(mensagem);
+                  navigate("/login");
+                }}
+              />
             </div>
           </div>
 

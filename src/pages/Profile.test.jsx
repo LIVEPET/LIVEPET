@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import Profile from "./Profile";
@@ -14,6 +14,7 @@ vi.mock("@/services/api", () => ({
     updateMe: vi.fn(),
     verifyPassword: vi.fn(),
     logout: vi.fn(),
+    deleteAccount: vi.fn(),
   },
   petsService: { list: vi.fn() },
   photosService: { list: vi.fn(), add: vi.fn(), remove: vi.fn() },
@@ -50,6 +51,12 @@ const PETS = [
   { id: 11, nome: "Mia", especie: "Gato", raca: "" },
 ];
 
+// A tela de entrar de verdade mostra a despedida quando chega com este aviso do perfil.
+const TelaDeEntrar = () => {
+  const { state } = useLocation();
+  return <p>{state?.contaExcluida ? "Tela de entrar, com a despedida" : "Tela de entrar"}</p>;
+};
+
 const renderizar = (initialEntries = ["/perfil"]) =>
   render(
     <MemoryRouter initialEntries={initialEntries}>
@@ -57,7 +64,7 @@ const renderizar = (initialEntries = ["/perfil"]) =>
         <Route path="/perfil" element={<Profile />}>
           <Route path="editar" element={<EditProfile />} />
         </Route>
-        <Route path="/login" element={<p>Tela de entrar</p>} />
+        <Route path="/login" element={<TelaDeEntrar />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -616,6 +623,90 @@ describe("<Profile />", () => {
     expect(authService.logout).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("Sessão encerrada");
     expect(screen.getByText("Tela de entrar")).toBeInTheDocument();
+  });
+
+  it("Excluir conta fica sozinho no fim da página, depois de Minha conta e fora dela", async () => {
+    renderizar();
+
+    const minhaConta = await screen.findByRole("heading", { name: "Minha conta" });
+    const excluirConta = screen.getByRole("heading", { name: "Excluir conta" });
+    expect(minhaConta.compareDocumentPosition(excluirConta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const botao = screen.getByRole("button", { name: "Excluir conta" });
+    expect(minhaConta.closest("section")).not.toContainElement(botao);
+    // É o último botão da página.
+    expect(screen.getAllByRole("button").at(-1)).toBe(botao);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("Excluir conta: só depois dos três passos chama o servidor e leva para a despedida", async () => {
+    const user = userEvent.setup();
+    authService.deleteAccount.mockResolvedValue(undefined);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Excluir conta" }));
+    const janela = screen.getByRole("dialog", { name: "Excluir sua conta?" });
+    await user.type(within(janela).getByLabelText(/Para continuar, digite/), "EXCLUIR");
+    await user.click(within(janela).getByRole("button", { name: "Continuar" }));
+
+    // No passo 2 aparece o nome de quem está logado.
+    expect(within(janela).getByText("Yasmim Souza")).toBeInTheDocument();
+    await user.click(within(janela).getByRole("button", { name: "Confirmar" }));
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+
+    await user.click(within(janela).getByRole("button", { name: "Excluir minha conta para sempre" }));
+
+    expect(await screen.findByText("Tela de entrar, com a despedida")).toBeInTheDocument();
+    expect(authService.deleteAccount).toHaveBeenCalledTimes(1);
+    expect(authService.logout).not.toHaveBeenCalled();
+  });
+
+  it("Excluir conta: desistir no último passo mantém o perfil e não chama o servidor", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Excluir conta" }));
+    const janela = screen.getByRole("dialog");
+    await user.type(within(janela).getByLabelText(/Para continuar, digite/), "EXCLUIR");
+    await user.click(within(janela).getByRole("button", { name: "Continuar" }));
+    await user.click(within(janela).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(janela).getByRole("button", { name: "Não excluir" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Yasmim Souza")).toBeInTheDocument();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("Excluir conta: com a sessão vencida, avisa e leva para a tela de entrar, sem despedida", async () => {
+    const user = userEvent.setup();
+    authService.deleteAccount.mockRejectedValue(Object.assign(new Error("Sessão expirada."), { status: 401 }));
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Excluir conta" }));
+    const janela = screen.getByRole("dialog");
+    await user.type(within(janela).getByLabelText(/Para continuar, digite/), "EXCLUIR");
+    await user.click(within(janela).getByRole("button", { name: "Continuar" }));
+    await user.click(within(janela).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(janela).getByRole("button", { name: "Excluir minha conta para sempre" }));
+
+    expect(await screen.findByText("Tela de entrar")).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith("Sua sessão terminou. Entre de novo para continuar.");
+  });
+
+  it("conta criada só pelo Google não mostra Alterar senha; as outras mostram", async () => {
+    authService.getMe.mockResolvedValue({ ...TUTOR, tem_senha: false });
+    const { unmount } = renderizar();
+
+    expect(await screen.findByText("Quem entra só com o Google não usa senha do LivePet.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alterar senha" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sair da conta" })).toBeInTheDocument();
+    unmount();
+
+    // Servidor antigo, que ainda não manda o campo: a troca de senha continua lá.
+    authService.getMe.mockResolvedValue(TUTOR);
+    renderizar();
+    expect(await screen.findByRole("button", { name: "Alterar senha" })).toBeInTheDocument();
+    expect(screen.queryByText("Quem entra só com o Google não usa senha do LivePet.")).not.toBeInTheDocument();
   });
 
   const ALBUM = [

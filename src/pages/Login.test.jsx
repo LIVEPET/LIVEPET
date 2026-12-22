@@ -31,10 +31,11 @@ beforeEach(() => {
 });
 
 describe("<Login />", () => {
-  it("não mostra o botão Entrar com Google, que ainda não funciona", () => {
+  it("sem a entrada com Google configurada, não mostra botão do Google", () => {
     renderizar();
 
-    expect(screen.queryByRole("button", { name: /Entrar com Google/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Google/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("google-entrada")).not.toBeInTheDocument();
     expect(screen.queryByText(/ou continue com/i)).not.toBeInTheDocument();
   });
 

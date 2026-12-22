@@ -203,8 +203,10 @@ async function apiFetch(endpoint, options = {}) {
 
   if (!response.ok) {
     let errorDetail = "Ocorreu um erro na requisição.";
+    let errorCode;
     try {
       const errJson = await response.json();
+      if (typeof errJson.codigo === "string") errorCode = errJson.codigo;
       if (errJson.detail) {
         if (typeof errJson.detail === "string") {
           errorDetail = errJson.detail;
@@ -219,14 +221,18 @@ async function apiFetch(endpoint, options = {}) {
     }
 
     // Senha errada no login não é sessão expirada: não derruba quem já está logado (#176).
-    const isLoginEndpoint = endpoint.endsWith("/auth/login");
+    // O mesmo vale para a entrada com Google recusada.
+    const isLoginEndpoint = endpoint.endsWith("/auth/login") || endpoint.endsWith("/auth/google");
     if (response.status === 401 && !isLoginEndpoint) {
       if (isClinicEndpoint) {
         if (getClinicAuthToken() === clinicToken) clearStoredClinicAuth();
       } else if (getAuthToken() === tutorToken) clearStoredAuth();
     }
 
-    throw Object.assign(new Error(errorDetail), { status: response.status });
+    throw Object.assign(new Error(errorDetail), {
+      status: response.status,
+      ...(errorCode && { codigo: errorCode }),
+    });
   }
 
   // 204 No Content
@@ -283,6 +289,63 @@ export const authService = {
 
     setStoredAuth(data.access_token, data.user);
     return data;
+  },
+
+  /**
+   * Entra ou cria a conta com o Google. `credential` é o que o botão oficial do Google entrega.
+   * O aceite só é enviado quando a pessoa marcou a caixa dos Termos e da Política.
+   * Conta nova sem aceite: o servidor recusa e o erro sai com `precisaAceite`, para a tela pedir o aceite.
+   * @param {{ credential: string, aceita_termos?: boolean, versao_termos?: string }} data
+   */
+  async google({ credential, aceita_termos, versao_termos }) {
+    let data;
+    try {
+      data = await apiFetch("/api/v1/auth/google", {
+        method: "POST",
+        body: {
+          credential,
+          ...(aceita_termos === true && {
+            aceita_termos: true,
+            ...(versao_termos && { versao_termos }),
+          }),
+        },
+      });
+    } catch (err) {
+      if (
+        err?.status === 422 &&
+        (err.codigo === "aceite_termos_obrigatorio" || /termos|política de privacidade/i.test(err.message))
+      ) {
+        err.precisaAceite = true;
+      }
+      throw err;
+    }
+    if (!data?.access_token) {
+      throw new Error("Não foi possível entrar com o Google. Tente de novo.");
+    }
+
+    setStoredAuth(data.access_token, data.user);
+    return data;
+  },
+
+  /**
+   * Exclui a conta do tutor logado. Só é chamado no último passo da tela, depois da palavra EXCLUIR.
+   * Com a conta excluída, sai da sessão e apaga o que este navegador guardava dela.
+   */
+  async deleteAccount() {
+    const user = getStoredUser();
+    await apiFetch("/api/v1/auth/me", {
+      method: "DELETE",
+      body: { confirmacao: "EXCLUIR" },
+    });
+
+    // Listas guardadas por usuário (tarefas, favoritos): chaves "<base>__u<id>".
+    if (user?.id != null) {
+      const sufixo = `__u${user.id}`;
+      storage.keys().forEach((key) => {
+        if (key.endsWith(sufixo)) storage.remove(key);
+      });
+    }
+    clearStoredAuth();
   },
 
   /**
