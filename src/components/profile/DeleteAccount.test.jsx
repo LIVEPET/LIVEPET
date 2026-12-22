@@ -5,14 +5,24 @@ import { TEXTOS_EXCLUSAO as T } from "./excluirContaTextos";
 import { authService } from "@/services/api";
 
 vi.mock("@/services/api", () => ({
-  authService: { deleteAccount: vi.fn() },
+  authService: { deleteAccount: vi.fn(), loginRecente: vi.fn() },
 }));
 
 const onDeleted = vi.fn();
 const onSessionEnded = vi.fn();
+const onEntrarDeNovo = vi.fn();
+const PEDE_ENTRAR = "Por segurança, entre de novo para excluir a conta.";
 
-const renderizar = (nome = "Yasmim Souza") =>
-  render(<DeleteAccount nome={nome} onDeleted={onDeleted} onSessionEnded={onSessionEnded} />);
+const renderizar = (nome = "Yasmim Souza", extras = {}) =>
+  render(
+    <DeleteAccount
+      nome={nome}
+      onDeleted={onDeleted}
+      onSessionEnded={onSessionEnded}
+      onEntrarDeNovo={onEntrarDeNovo}
+      {...extras}
+    />,
+  );
 
 const abrir = () => {
   fireEvent.click(screen.getByRole("button", { name: "Excluir conta" }));
@@ -39,6 +49,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "");
   authService.deleteAccount.mockResolvedValue(undefined);
+  // Por padrão a pessoa entrou há pouco: a janela abre no passo 1.
+  authService.loginRecente.mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -235,6 +247,81 @@ describe("<DeleteAccount />", () => {
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it("prazo vencido no meio dos passos: fecha a janela e pede para entrar de novo, voltando depois", async () => {
+    authService.deleteAccount.mockRejectedValueOnce(
+      Object.assign(new Error(PEDE_ENTRAR), { status: 401, codigo: "login_recente_obrigatorio" }),
+    );
+    renderizar();
+    const janela = irAoPasso3();
+
+    fireEvent.click(within(janela).getByRole("button", { name: "Excluir minha conta para sempre" }));
+
+    await waitFor(() => expect(onSessionEnded).toHaveBeenCalledWith(PEDE_ENTRAR, { voltar: true }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onDeleted).not.toHaveBeenCalled();
+  });
+
+  it("quem entrou há mais de 10 minutos vê o pedido para entrar de novo antes do passo 1", () => {
+    authService.loginRecente.mockReturnValue(false);
+    renderizar();
+    const janela = abrir();
+
+    expect(within(janela).getByRole("heading", { name: "Entre de novo" })).toBeInTheDocument();
+    expect(within(janela).getByText(PEDE_ENTRAR)).toBeInTheDocument();
+    // Não é um dos 3 passos: sem a barra de passos e sem o campo da palavra.
+    expect(within(janela).queryByRole("img", { name: /Passo/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Para continuar, digite/)).not.toBeInTheDocument();
+    expect(within(janela).queryByRole("button", { name: "Continuar" })).not.toBeInTheDocument();
+
+    fireEvent.click(within(janela).getByRole("button", { name: "Entrar de novo" }));
+
+    expect(onEntrarDeNovo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("no pedido para entrar de novo, Voltar fecha a janela e não leva a lugar nenhum", () => {
+    authService.loginRecente.mockReturnValue(false);
+    renderizar();
+    const janela = abrir();
+
+    fireEvent.click(within(janela).getByRole("button", { name: "Voltar" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onEntrarDeNovo).not.toHaveBeenCalled();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("quem volta depois de entrar de novo cai direto no passo 1, e os 3 passos continuam os mesmos", async () => {
+    // Mesmo que o relógio do aparelho diga outra coisa, a janela não pede para entrar outra vez.
+    authService.loginRecente.mockReturnValue(false);
+    renderizar("Yasmim Souza", { abrirAoChegar: true });
+
+    const janela = await screen.findByRole("dialog");
+    expect(within(janela).getByRole("heading", { name: "Excluir sua conta?" })).toBeInTheDocument();
+    expect(within(janela).getByRole("img", { name: "Passo 1 de 3" })).toBeInTheDocument();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+
+    digitar("EXCLUIR");
+    fireEvent.click(within(janela).getByRole("button", { name: "Continuar" }));
+    expect(within(janela).getByRole("img", { name: "Passo 2 de 3" })).toBeInTheDocument();
+    fireEvent.click(within(janela).getByRole("button", { name: "Confirmar" }));
+    expect(within(janela).getByRole("img", { name: "Passo 3 de 3" })).toBeInTheDocument();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+
+    fireEvent.click(within(janela).getByRole("button", { name: "Excluir minha conta para sempre" }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
+    expect(authService.deleteAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("com o Google ligado, o passo 2 aponta a página de gerenciamento de conexões da conta Google", () => {
+    vi.stubEnv("VITE_GOOGLE_CLIENT_ID", "id-de-exemplo.apps.googleusercontent.com");
+    renderizar();
+    const janela = irAoPasso2();
+
+    expect(janela).toHaveTextContent("abra a página de gerenciamento de conexões da sua conta Google.");
   });
 
   it("reabrir a janela começa do passo 1, com o campo vazio", () => {

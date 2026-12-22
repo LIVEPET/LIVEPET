@@ -50,6 +50,17 @@ const FieldError = ({ id, message }) =>
     </p>
   ) : null;
 
+// Recado no alto do formulário: explica por que a pessoa veio parar em "Entrar".
+const Aviso = ({ icon: Icon, role, children }) => (
+  <p
+    role={role}
+    className="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary-soft px-4 py-3 text-sm font-semibold leading-snug text-foreground motion-safe:animate-fade-up"
+  >
+    <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+    <span>{children}</span>
+  </p>
+);
+
 const credSchema = z.object({
   email: z.string().trim().email("E-mail inválido").max(255),
   password: z
@@ -115,6 +126,8 @@ const Login = () => {
   // Quem veio de uma página protegida volta para ela depois de entrar.
   const from = state?.from;
   const destino = from ? `${from.pathname}${from.search || ""}` : "/perfil";
+  // Veio do perfil para entrar de novo e excluir a conta: depois de entrar, a exclusão abre de novo.
+  const voltarParaExcluir = state?.voltarParaExcluir === true;
   const [tab, setTab] = useState(() =>
     new URLSearchParams(search).get("tab") === "signup" ? "signup" : "login",
   );
@@ -154,6 +167,13 @@ const Login = () => {
     }
   }, [navigate, destino]);
 
+  // Conta nova não tem o que excluir: só quem entrou numa conta que já existia volta à exclusão.
+  const irAoDestino = (contaNova = false) =>
+    navigate(destino, {
+      replace: true,
+      ...(voltarParaExcluir && !contaNova && { state: { excluirConta: true } }),
+    });
+
   // A despedida aparece uma vez só: recarregar a página volta ao formulário.
   useEffect(() => {
     if (state?.contaExcluida) navigate({ search }, { replace: true, state: null });
@@ -166,6 +186,11 @@ const Login = () => {
     caixa?.focus();
     caixa?.scrollIntoView?.({ block: "center" });
   }, [errors.terms]);
+
+  // E-mail que já tem conta com senha: o foco vai para o campo de e-mail.
+  useEffect(() => {
+    if (errors.contaComSenha) document.getElementById("email")?.focus();
+  }, [errors.contaComSenha]);
 
   // Pedido de aceite na aba "Entrar": o foco vai para a caixa nova.
   useEffect(() => {
@@ -207,14 +232,14 @@ const Login = () => {
         toast.success("Conta criada com sucesso!", {
           description: "Sua conta foi criada e sua sessão já está iniciada.",
         });
-        navigate(destino, { replace: true });
+        irAoDestino(true);
       } else {
         await authService.login({
           email,
           senha: password,
         });
         toast.success("Bem-vindo de volta!");
-        navigate(destino, { replace: true });
+        irAoDestino();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro";
@@ -242,13 +267,21 @@ const Login = () => {
         }),
       });
       toast.success("Você entrou com o Google.");
-      navigate(destino, { replace: true });
+      irAoDestino(Boolean(comAceite));
     } catch (err) {
       const msg = err instanceof Error && err.message ? err.message : "Tente de novo.";
       if (err?.precisaAceite && !comAceite) {
         // Ainda não há conta com esse e-mail do Google: criar pede o aceite.
         setAceiteGoogle(false);
         setGooglePendente({ credential, mensagem: msg });
+        return;
+      }
+      if (err?.status === 409 && err.codigo === "conta_com_senha") {
+        // Este e-mail já tem conta com senha e o servidor não junta as duas: o caminho é e-mail e senha.
+        setGooglePendente(null);
+        setTab("login");
+        setErrors({ contaComSenha: msg });
+        toast.error("Não foi possível continuar", { description: msg });
         return;
       }
       // Falha passageira (internet, servidor ocupado): o pedido de aceite continua na tela.
@@ -406,6 +439,18 @@ const Login = () => {
             </div>
 
             <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
+              {tab === "login" && errors.contaComSenha ? (
+                <Aviso icon={Mail} role="alert">
+                  {errors.contaComSenha}
+                </Aviso>
+              ) : (
+                tab === "login" &&
+                voltarParaExcluir && (
+                  <Aviso icon={Lock} role="status">
+                    {TEXTOS_EXCLUSAO.entrarDeNovo.texto}
+                  </Aviso>
+                )
+              )}
               {tab === "signup" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="name" className="text-sm font-semibold text-foreground">

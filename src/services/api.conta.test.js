@@ -43,6 +43,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Token de exemplo no formato que o servidor usa: o trecho do meio traz a hora da entrada ("iat").
+const tokenDeExemplo = (dados) => {
+  const meio = btoa(JSON.stringify(dados)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `cabecalho.${meio}.assinatura`;
+};
+const agora = () => Math.floor(Date.now() / 1000);
+
+describe("authService.loginRecente", () => {
+  it("entrada de agora ou de até 10 minutos atrás conta como recente", () => {
+    localStorage.setItem(TOKEN, tokenDeExemplo({ sub: "7", iat: agora() }));
+    expect(authService.loginRecente()).toBe(true);
+
+    localStorage.setItem(TOKEN, tokenDeExemplo({ sub: "7", iat: agora() - 590 }));
+    expect(authService.loginRecente()).toBe(true);
+  });
+
+  it("entrada de mais de 10 minutos atrás não conta como recente", () => {
+    localStorage.setItem(TOKEN, tokenDeExemplo({ sub: "7", iat: agora() - 601 }));
+    expect(authService.loginRecente()).toBe(false);
+  });
+
+  it("token sem a hora da entrada, token que não dá para ler ou sem token: não é recente", () => {
+    expect(authService.loginRecente()).toBe(false);
+
+    localStorage.setItem(TOKEN, tokenDeExemplo({ sub: "7" }));
+    expect(authService.loginRecente()).toBe(false);
+
+    localStorage.setItem(TOKEN, tokenDeExemplo({ sub: "7", iat: "ontem" }));
+    expect(authService.loginRecente()).toBe(false);
+
+    localStorage.setItem(TOKEN, "token-de-exemplo");
+    expect(authService.loginRecente()).toBe(false);
+  });
+});
+
 describe("authService.google", () => {
   it("envia só o credential quando não há aceite e guarda a sessão recebida", async () => {
     const pedidos = servidor(responder(200, { access_token: "token-novo", token_type: "bearer", user: TUTOR }));
@@ -60,19 +95,19 @@ describe("authService.google", () => {
   it("com o aceite, envia o aceite como verdadeiro e a versão dos textos", async () => {
     const pedidos = servidor(responder(200, { access_token: "token-novo", user: TUTOR }));
 
-    await authService.google({ credential: "credential-de-exemplo", aceita_termos: true, versao_termos: "1.0" });
+    await authService.google({ credential: "credential-de-exemplo", aceita_termos: true, versao_termos: "1.1" });
 
     expect(pedidos[0].corpo).toEqual({
       credential: "credential-de-exemplo",
       aceita_termos: true,
-      versao_termos: "1.0",
+      versao_termos: "1.1",
     });
   });
 
   it("aceite que não é exatamente verdadeiro não é enviado", async () => {
     const pedidos = servidor(responder(200, { access_token: "token-novo", user: TUTOR }));
 
-    await authService.google({ credential: "credential-de-exemplo", aceita_termos: "sim", versao_termos: "1.0" });
+    await authService.google({ credential: "credential-de-exemplo", aceita_termos: "sim", versao_termos: "1.1" });
 
     expect(pedidos[0].corpo).toEqual({ credential: "credential-de-exemplo" });
   });
@@ -129,8 +164,8 @@ describe("authService.deleteAccount", () => {
     await authService.deleteAccount();
 
     expect(pedidos).toHaveLength(1);
-    expect(pedidos[0].url).toMatch(/\/api\/v1\/auth\/me$/);
-    expect(pedidos[0].metodo).toBe("DELETE");
+    expect(pedidos[0].url).toMatch(/\/api\/v1\/auth\/me\/excluir$/);
+    expect(pedidos[0].metodo).toBe("POST");
     expect(pedidos[0].corpo).toEqual({ confirmacao: "EXCLUIR" });
     expect(pedidos[0].cabecalhos.Authorization).toBe("Bearer token-de-exemplo");
   });

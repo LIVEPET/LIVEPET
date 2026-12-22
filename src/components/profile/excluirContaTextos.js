@@ -10,6 +10,15 @@ export const TEXTOS_EXCLUSAO = {
     texto: "Apaga sua conta e os dados dela do LivePet.",
   },
 
+  // Antes do passo 1, só para quem entrou há mais de 10 minutos. A frase é a mesma do servidor.
+  entrarDeNovo: {
+    titulo: "Entre de novo",
+    texto: "Por segurança, entre de novo para excluir a conta.",
+    depois: "Depois de entrar, você volta para esta tela.",
+    entrar: "Entrar de novo",
+    voltar: "Voltar",
+  },
+
   passo1: {
     titulo: "Excluir sua conta?",
     apaga:
@@ -29,7 +38,7 @@ export const TEXTOS_EXCLUSAO = {
     qr: "O link e o QR code dos seus pets vão parar de funcionar. Se você imprimiu o QR code para uma coleira ou plaquinha, ele deixa de abrir a página do pet.",
     // Só aparece quando a entrada com Google está ligada no site.
     google:
-      "Se você entrou com o Google: sua conta do Google **não** é excluída. Para tirar o LivePet dos apps com acesso à sua conta Google, abra a página de segurança da sua conta Google.",
+      "Se você entrou com o Google: sua conta do Google **não** é excluída. Para tirar o LivePet dos apps com acesso à sua conta Google, abra a página de gerenciamento de conexões da sua conta Google.",
     confirmar: "Confirmar",
     voltar: "Voltar",
   },

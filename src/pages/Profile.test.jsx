@@ -15,6 +15,8 @@ vi.mock("@/services/api", () => ({
     verifyPassword: vi.fn(),
     logout: vi.fn(),
     deleteAccount: vi.fn(),
+    loginRecente: vi.fn(),
+    isAuthenticated: vi.fn(),
   },
   petsService: { list: vi.fn() },
   photosService: { list: vi.fn(), add: vi.fn(), remove: vi.fn() },
@@ -54,6 +56,7 @@ const PETS = [
 // A tela de entrar de verdade mostra a despedida quando chega com este aviso do perfil.
 const TelaDeEntrar = () => {
   const { state } = useLocation();
+  if (state?.voltarParaExcluir) return <p>Tela de entrar, para voltar a {state.from?.pathname} e excluir</p>;
   return <p>{state?.contaExcluida ? "Tela de entrar, com a despedida" : "Tela de entrar"}</p>;
 };
 
@@ -73,6 +76,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   authService.getMe.mockResolvedValue(TUTOR);
+  authService.loginRecente.mockReturnValue(true);
+  authService.isAuthenticated.mockReturnValue(true);
   petsService.list.mockResolvedValue(PETS);
   photosService.list.mockResolvedValue([]);
 });
@@ -691,6 +696,71 @@ describe("<Profile />", () => {
 
     expect(await screen.findByText("Tela de entrar")).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith("Sua sessão terminou. Entre de novo para continuar.");
+  });
+
+  it("Excluir conta: quem entrou há mais de 10 minutos é levado a entrar de novo e depois volta ao perfil", async () => {
+    const user = userEvent.setup();
+    authService.loginRecente.mockReturnValue(false);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Excluir conta" }));
+    const janela = screen.getByRole("dialog", { name: "Entre de novo" });
+    expect(within(janela).getByText("Por segurança, entre de novo para excluir a conta.")).toBeInTheDocument();
+    await user.click(within(janela).getByRole("button", { name: "Entrar de novo" }));
+
+    expect(await screen.findByText("Tela de entrar, para voltar a /perfil e excluir")).toBeInTheDocument();
+    expect(authService.logout).toHaveBeenCalledTimes(1);
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("Excluir conta: se o prazo vence no último passo, leva a entrar de novo para voltar à exclusão", async () => {
+    const user = userEvent.setup();
+    authService.deleteAccount.mockRejectedValue(
+      Object.assign(new Error("Por segurança, entre de novo para excluir a conta."), {
+        status: 401,
+        codigo: "login_recente_obrigatorio",
+      }),
+    );
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Excluir conta" }));
+    const janela = screen.getByRole("dialog");
+    await user.type(within(janela).getByLabelText(/Para continuar, digite/), "EXCLUIR");
+    await user.click(within(janela).getByRole("button", { name: "Continuar" }));
+    await user.click(within(janela).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(janela).getByRole("button", { name: "Excluir minha conta para sempre" }));
+
+    expect(await screen.findByText("Tela de entrar, para voltar a /perfil e excluir")).toBeInTheDocument();
+  });
+
+  it("Excluir conta: quem volta depois de entrar de novo encontra a janela aberta no passo 1", async () => {
+    renderizar([{ pathname: "/perfil", state: { excluirConta: true } }]);
+
+    const janela = await screen.findByRole("dialog", { name: "Excluir sua conta?" });
+    expect(within(janela).getByRole("img", { name: "Passo 1 de 3" })).toBeInTheDocument();
+    expect(authService.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("sem esse aviso, o perfil abre sem nenhuma janela", async () => {
+    renderizar();
+
+    expect(await screen.findByRole("button", { name: "Excluir conta" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("conta excluída ou sessão encerrada em outra aba: o perfil dá lugar à tela de entrar, sem despedida", async () => {
+    renderizar();
+    await screen.findByRole("button", { name: "Excluir conta" });
+
+    // Outra coisa mudou no navegador, mas a sessão continua: o perfil fica.
+    fireEvent(window, new StorageEvent("storage", { key: "livepet_tema" }));
+    expect(screen.getByRole("button", { name: "Excluir conta" })).toBeInTheDocument();
+
+    authService.isAuthenticated.mockReturnValue(false);
+    fireEvent(window, new StorageEvent("storage", { key: "livepet_access_token" }));
+
+    expect(await screen.findByText("Tela de entrar")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Excluir conta" })).not.toBeInTheDocument();
   });
 
   it("conta criada só pelo Google não mostra Alterar senha; as outras mostram", async () => {

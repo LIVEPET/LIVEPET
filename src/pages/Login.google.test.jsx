@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Login from "./Login";
 import { PUBLICACAO } from "@/content/legal";
@@ -53,12 +53,18 @@ const ligarGoogle = () => {
   return window.google.accounts.id;
 };
 
+// O perfil de verdade abre a janela de exclusão quando chega com este aviso da tela de entrar.
+const Perfil = () => {
+  const { state } = useLocation();
+  return <p>{state?.excluirConta ? "Entrou no perfil, com a exclusão aberta" : "Entrou no perfil"}</p>;
+};
+
 const renderizar = (aba = "login", state) =>
   render(
     <MemoryRouter initialEntries={[{ pathname: "/login", search: `?tab=${aba}`, state }]}>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/perfil" element={<p>Entrou no perfil</p>} />
+        <Route path="/perfil" element={<Perfil />} />
         <Route path="/" element={<p>Tela inicial</p>} />
       </Routes>
     </MemoryRouter>,
@@ -306,6 +312,114 @@ describe("Entrar e Criar conta com o Google", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(recusa);
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
     expect(localStorage.getItem("livepet_access_token")).toBeNull();
+  });
+});
+
+describe("E-mail que já tem conta no LivePet", () => {
+  const TEM_SENHA = "Este e-mail já tem conta com senha. Entre com e-mail e senha.";
+  const EM_USO = "Este e-mail já está em uso por outra conta.";
+
+  it("Entrar: conta com senha mostra a frase do servidor no alto e leva para e-mail e senha", async () => {
+    const google = ligarGoogle();
+    const corpos = servidor(responder(409, { detail: TEM_SENHA, codigo: "conta_com_senha" }));
+    renderizar("login");
+    await telaPronta(google);
+
+    await googleDevolve(google);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEM_SENHA);
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Entrar", pressed: true })).toBeInTheDocument();
+    expect(toastErro).toHaveBeenCalledWith("Não foi possível continuar", { description: TEM_SENHA });
+    // Nada entra sozinho nem é reenviado.
+    expect(corpos).toHaveLength(1);
+    expect(localStorage.getItem("livepet_access_token")).toBeNull();
+    expect(screen.queryByText("Entrou no perfil")).not.toBeInTheDocument();
+  });
+
+  it("Criar conta: conta com senha troca para a aba Entrar, com a frase do servidor", async () => {
+    const google = ligarGoogle();
+    servidor(responder(409, { detail: TEM_SENHA, codigo: "conta_com_senha" }));
+    renderizar("signup");
+    await telaPronta(google);
+    fireEvent.click(caixaDoCadastro());
+
+    await googleDevolve(google);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEM_SENHA);
+    expect(screen.getByRole("button", { name: "Entrar", pressed: true })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome completo")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
+  });
+
+  it("a frase some quando a pessoa troca de aba", async () => {
+    const google = ligarGoogle();
+    servidor(responder(409, { detail: TEM_SENHA, codigo: "conta_com_senha" }));
+    renderizar("login");
+    await telaPronta(google);
+    await googleDevolve(google);
+    await screen.findByRole("alert");
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar conta", pressed: false }));
+
+    expect(screen.queryByText(TEM_SENHA)).not.toBeInTheDocument();
+  });
+
+  it("e-mail em uso por outra conta Google: mostra a frase do servidor perto do botão e fica na mesma aba", async () => {
+    const google = ligarGoogle();
+    servidor(responder(409, { detail: EM_USO, codigo: "email_em_uso" }));
+    renderizar("login");
+    await telaPronta(google);
+
+    await googleDevolve(google);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(EM_USO);
+    expect(screen.getByLabelText("E-mail")).not.toHaveFocus();
+    expect(localStorage.getItem("livepet_access_token")).toBeNull();
+  });
+});
+
+describe("Entrar de novo para excluir a conta", () => {
+  const VOLTA = { from: { pathname: "/perfil" }, voltarParaExcluir: true };
+  const PEDE_ENTRAR = "Por segurança, entre de novo para excluir a conta.";
+
+  it("mostra o motivo no alto da aba Entrar e, depois de entrar, volta ao perfil com a exclusão aberta", async () => {
+    const google = ligarGoogle();
+    servidor(ENTROU);
+    renderizar("login", VOLTA);
+    await telaPronta(google);
+
+    expect(screen.getByRole("status")).toHaveTextContent(PEDE_ENTRAR);
+
+    await googleDevolve(google);
+
+    expect(await screen.findByText("Entrou no perfil, com a exclusão aberta")).toBeInTheDocument();
+  });
+
+  it("quem cria uma conta nova nesse caminho chega ao perfil sem a janela de exclusão", async () => {
+    const google = ligarGoogle();
+    servidor(SEM_ACEITE, ENTROU);
+    renderizar("login", VOLTA);
+    await telaPronta(google);
+    await googleDevolve(google);
+    const pedido = await pedidoDeAceite();
+    fireEvent.click(within(pedido).getByRole("checkbox"));
+    fireEvent.click(within(pedido).getByRole("button", { name: "Aceitar e criar conta" }));
+
+    expect(await screen.findByText("Entrou no perfil")).toBeInTheDocument();
+  });
+
+  it("sem esse motivo, a tela de entrar não mostra recado e leva ao perfil como sempre", async () => {
+    const google = ligarGoogle();
+    servidor(ENTROU);
+    renderizar("login");
+    await telaPronta(google);
+
+    expect(screen.queryByText(PEDE_ENTRAR)).not.toBeInTheDocument();
+
+    await googleDevolve(google);
+
+    expect(await screen.findByText("Entrou no perfil")).toBeInTheDocument();
   });
 });
 

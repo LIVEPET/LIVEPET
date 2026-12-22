@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { authService, petsService } from "@/services/api";
 import ProfileHeader from "@/components/profile/ProfileHeader";
@@ -15,9 +15,15 @@ import PhotoPreviewDialog from "@/components/profile/PhotoPreviewDialog";
 import useAlbum from "@/components/profile/useAlbum";
 import { preparePhoto } from "@/components/profile/profilePhoto";
 
+// Quem precisa entrar de novo para excluir a conta volta ao perfil depois de entrar.
+const VOLTA_PARA_EXCLUIR = { from: { pathname: "/perfil" }, voltarParaExcluir: true };
+
 // Página /perfil: guarda o estado (tutor e pets) e repassa para os componentes por props.
 const Profile = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Voltou da tela de entrar para excluir a conta: a janela de exclusão abre sozinha, uma vez só.
+  const [abrirExclusao, setAbrirExclusao] = useState(() => location.state?.excluirConta === true);
   const [currentUser, setCurrentUser] = useState(null);
   const [pets, setPets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +63,25 @@ const Profile = () => {
       isMountedRef.current = false;
     };
   }, [loadProfile]);
+
+  // O aviso de "abrir a exclusão" vale uma vez: recarregar a página não abre a janela de novo.
+  useEffect(() => {
+    if (!location.state?.excluirConta) return;
+    navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
+  }, [location, navigate]);
+
+  useEffect(() => {
+    if (!loading && abrirExclusao) setAbrirExclusao(false);
+  }, [loading, abrirExclusao]);
+
+  // Conta excluída ou sessão encerrada em outra aba: este perfil não vale mais e dá lugar à tela de entrar.
+  useEffect(() => {
+    const aoMudarEmOutraAba = () => {
+      if (!authService.isAuthenticated()) navigate("/login", { replace: true });
+    };
+    window.addEventListener("storage", aoMudarEmOutraAba);
+    return () => window.removeEventListener("storage", aoMudarEmOutraAba);
+  }, [navigate]);
 
   // Abre a janela "Seus dados" (/perfil/editar) por cima do perfil
   const openEdit = (campo = null) => {
@@ -138,7 +163,17 @@ const Profile = () => {
               <DeleteAccount
                 nome={currentUser?.nome || currentUser?.email}
                 onDeleted={() => navigate("/login", { replace: true, state: { contaExcluida: true } })}
-                onSessionEnded={(mensagem) => {
+                abrirAoChegar={abrirExclusao}
+                onEntrarDeNovo={() => {
+                  authService.logout();
+                  navigate("/login", { state: VOLTA_PARA_EXCLUIR });
+                }}
+                onSessionEnded={(mensagem, { voltar } = {}) => {
+                  // Com `voltar`, a própria tela de entrar mostra o motivo e traz a pessoa de volta.
+                  if (voltar) {
+                    navigate("/login", { state: VOLTA_PARA_EXCLUIR });
+                    return;
+                  }
                   toast.error(mensagem);
                   navigate("/login");
                 }}

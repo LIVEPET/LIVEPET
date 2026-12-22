@@ -62,6 +62,19 @@ export const getAuthToken = () => {
   return storage.get(TOKEN_KEY);
 };
 
+// Lê do token do tutor a hora em que a pessoa entrou ("iat", em segundos). Sem token ou sem hora: null.
+const horaDaEntrada = () => {
+  try {
+    const meio = String(getAuthToken() || "").split(".")[1];
+    if (!meio) return null;
+    const base64 = meio.replace(/-/g, "+").replace(/_/g, "/");
+    const { iat } = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+    return typeof iat === "number" && Number.isFinite(iat) ? iat : null;
+  } catch {
+    return null;
+  }
+};
+
 export const getStoredUser = () => {
   if (typeof window === "undefined") return null;
   try {
@@ -333,8 +346,9 @@ export const authService = {
    */
   async deleteAccount() {
     const user = getStoredUser();
-    await apiFetch("/api/v1/auth/me", {
-      method: "DELETE",
+    // POST, e não DELETE: um DELETE pode perder o corpo no caminho, e a confirmação vai no corpo.
+    await apiFetch("/api/v1/auth/me/excluir", {
+      method: "POST",
       body: { confirmacao: "EXCLUIR" },
     });
 
@@ -386,6 +400,16 @@ export const authService = {
    */
   isAuthenticated() {
     return Boolean(getAuthToken());
+  },
+
+  /**
+   * Diz se a pessoa entrou há pouco tempo. O servidor só exclui a conta de quem entrou há até
+   * 10 minutos; a tela confere antes para ninguém passar pelos 3 passos à toa. Quem decide é o servidor.
+   * Token sem a hora da entrada conta como antigo.
+   */
+  loginRecente(limiteSegundos = 600) {
+    const entrouEm = horaDaEntrada();
+    return entrouEm !== null && Date.now() / 1000 - entrouEm <= limiteSegundos;
   },
 
   /**
