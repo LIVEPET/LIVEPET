@@ -24,6 +24,11 @@ class User(Base):
     bio = Column(String, nullable=True)
     criado_em = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
+    @property
+    def tem_senha(self) -> bool:
+        """False para conta criada só pelo Google (não há senha do LivePet para trocar)."""
+        return bool(self.senha_hash) and self.senha_hash != "!conta-criada-pelo-google"
+
     # Relacionamento 1:N com Pets
     pets = relationship(
         "Pet",

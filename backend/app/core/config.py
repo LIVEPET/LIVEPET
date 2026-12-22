@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 dia
 
+    # Login com Google: ID do cliente criado no Google Cloud. Vazio = a rota responde 503 e nada mais muda.
+    # O ID do cliente não é segredo, mas fica só na variável de ambiente.
+    GOOGLE_CLIENT_ID: str = ""
+
     # Vitrine Pet: desligada por padrão. Só com "true" as rotas do marketplace respondem.
     VITRINE_ATIVA: bool = False
 

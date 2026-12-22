@@ -85,6 +85,8 @@ class UserResponse(UserBase):
     """Schema de resposta do usuário (sem expor senha_hash)."""
     id: int
     criado_em: datetime
+    # False para quem criou a conta só pelo Google: a tela esconde "trocar senha".
+    tem_senha: bool = True
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -100,6 +102,19 @@ class LoginRequest(BaseModel):
     """Schema para login via JSON."""
     email: EmailStr
     senha: str = Field(..., min_length=1)
+
+
+class GoogleLoginRequest(BaseModel):
+    """Login com Google: o ID token que o botão do Google entrega à tela (campo "credential")."""
+    credential: str = Field(..., min_length=1, max_length=8192)
+    # Só valem na primeira entrada (conta nova). Mesmos nomes do cadastro com e-mail e senha.
+    aceita_termos: Optional[bool] = Field(None, strict=True, description="Aceite dos Termos e da Política")
+    versao_termos: Optional[str] = Field(None, max_length=20, description="Versão dos textos aceita")
+
+
+class ExclusaoContaRequest(BaseModel):
+    """Exclusão da própria conta: só vale com a palavra exata EXCLUIR."""
+    confirmacao: Optional[str] = Field(None, max_length=50)
 
 
 MAX_FOTO_ALBUM_CHARS = 1_500_000
