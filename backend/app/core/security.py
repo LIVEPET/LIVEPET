@@ -6,6 +6,11 @@ import jwt
 from app.core.config import settings
 
 
+# Valor guardado no lugar do hash quando a conta nasce pelo Google. Não é um hash de bcrypt,
+# então nenhuma senha confere com ele (verify_password devolve False).
+SENHA_INDISPONIVEL = "!conta-criada-pelo-google"
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifica se a senha em texto plano confere com a hash armazenada usando bcrypt direto."""
     try:
@@ -37,7 +42,8 @@ def create_access_token(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
 
-    to_encode = {"exp": expire, "sub": str(subject)}
+    # "iat" = hora do login: a exclusão de conta só aceita login recente.
+    to_encode = {"exp": expire, "iat": datetime.now(timezone.utc), "sub": str(subject)}
     if role:
         to_encode["role"] = role
     if extra:
@@ -47,11 +53,16 @@ def create_access_token(
 
 
 
+# Folga de relógio entre servidores: um token "emitido" até 60 s no futuro ainda vale.
+TOLERANCIA_RELOGIO_SEGUNDOS = 60
+
+
 def decode_access_token(token: str) -> Optional[dict]:
     """Decodifica e valida o token JWT."""
     try:
         payload = jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+            leeway=TOLERANCIA_RELOGIO_SEGUNDOS,
         )
         return payload
     except (jwt.PyJWTError, Exception):
@@ -108,6 +119,8 @@ login_rate_limiter = InMemoryRateLimiter(max_requests=15, window_seconds=60)
 register_rate_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=600)
 public_qr_rate_limiter = InMemoryRateLimiter(max_requests=60, window_seconds=60)
 # Limites por conta, independentes do IP de origem
+# Entrada com o Google: limite próprio, para não travar o login por senha de quem divide a rede
+google_rate_limiter = InMemoryRateLimiter(max_requests=15, window_seconds=60)
 login_account_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=900)
 password_change_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=900)
 # Pedidos de vínculo da clínica com um pet (acertos e erros contam), por clínica
