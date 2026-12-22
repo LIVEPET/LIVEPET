@@ -32,7 +32,11 @@ def excluir_conta(db: Session, user_id: int) -> bool:
             db.rollback()
             return False
 
-        pet_ids = [linha[0] for linha in db.query(Pet.id).filter(Pet.user_id == user_id).all()]
+        # Trava também os pets: uma clínica que peça vínculo no meio da exclusão espera o fim dela.
+        pet_ids = [
+            linha[0]
+            for linha in db.query(Pet.id).filter(Pet.user_id == user_id).with_for_update().all()
+        ]
 
         # Tabelas da clínica: fica o que a clínica registrou; só some o elo com o pet.
         if pet_ids:

@@ -2,16 +2,22 @@
 
 Roda em SQLite ou, com CLINIC_TEST_DATABASE_URL, num esquema descartável de PostgreSQL.
 """
+import logging
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import jwt
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.main import app
 from app.models.care_contact import CareContact
@@ -263,4 +269,155 @@ def test_duas_exclusoes_ao_mesmo_tempo_valem_uma_so(client, banco):
     with ThreadPoolExecutor(max_workers=2) as pool:
         codigos = sorted(pool.map(um_pedido, range(2)))
     assert codigos == [204, 401], codigos
+    assert contar(banco, User, id=1) == 0
+
+
+# --- login recente ---------------------------------------------------------------------------
+
+
+def token_de(numero, emitido_ha=None, com_iat=True, adiante=0):
+    """Token do tutor emitido há `emitido_ha` segundos (ou sem data de emissão)."""
+    agora = int(time.time())
+    carga = {"sub": str(numero), "exp": agora + 3600}
+    if com_iat:
+        carga["iat"] = agora - (emitido_ha or 0) + adiante
+    codificado = jwt.encode(carga, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return {"Authorization": f"Bearer {codificado}"}
+
+
+@pytest.mark.parametrize(
+    "cabecalho",
+    [
+        pytest.param(lambda: token_de(1, emitido_ha=601), id="emitido-ha-mais-de-10-min"),
+        pytest.param(lambda: token_de(1, emitido_ha=86000), id="emitido-ha-quase-um-dia"),
+        pytest.param(lambda: token_de(1, com_iat=False), id="sem-data-de-emissao"),
+    ],
+)
+def test_login_antigo_nao_exclui_e_pede_para_entrar_de_novo(client, banco, cabecalho):
+    antes = tudo_da_ana(banco)
+    r = excluir(client, cabecalho())
+    assert r.status_code == 401, r.text
+    assert r.json()["codigo"] == "login_recente_obrigatorio"
+    assert r.json()["detail"] == "Por segurança, entre de novo para excluir a conta."
+    assert tudo_da_ana(banco) == antes
+
+
+def test_data_de_emissao_no_futuro_nem_vale_como_token(client, banco):
+    assert excluir(client, token_de(1, adiante=3600)).status_code == 401
+    assert contar(banco, User, id=1) == 1
+
+
+def test_login_de_ate_10_minutos_exclui(client, banco):
+    assert excluir(client, token_de(1, emitido_ha=590)).status_code == 204
+    assert contar(banco, User, id=1) == 0
+
+
+def test_depois_de_entrar_de_novo_a_exclusao_passa(client, banco):
+    antigo = token_de(1, emitido_ha=7200)
+    assert excluir(client, antigo).status_code == 401
+    novo = client.post(f"{ROTA}/login", json={"email": "ana@example.com", "senha": SENHA}).json()["access_token"]
+    assert excluir(client, {"Authorization": f"Bearer {novo}"}).status_code == 204
+
+
+def test_palavra_errada_ainda_da_400_mesmo_com_login_antigo(client, banco):
+    r = excluir(client, token_de(1, emitido_ha=7200), {"confirmacao": "sim"})
+    assert r.status_code == 400
+
+
+def test_token_de_clinica_continua_403_e_sem_login_401(client, banco):
+    assert excluir(client, clinica(1)).status_code == 403
+    assert excluir(client, {}).status_code == 401
+
+
+def test_o_login_com_senha_ja_traz_a_data_de_emissao(client, banco):
+    r = client.post(f"{ROTA}/login", json={"email": "bia@example.com", "senha": SENHA})
+    carga = jwt.decode(r.json()["access_token"], settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+    assert abs(carga["iat"] - time.time()) < 60
+
+
+# --- erro registrado sem dado pessoal --------------------------------------------------------
+
+
+def test_a_falha_da_exclusao_vai_para_o_registro_so_com_o_tipo_do_erro(client, banco, caplog):
+    def falha(self, instancia, *a, **k):
+        raise RuntimeError("detalhe com ana@example.com e 62999990001")
+
+    with pytest.MonkeyPatch.context() as sabotagem:
+        sabotagem.setattr(Session, "delete", falha)
+        with caplog.at_level(logging.ERROR):
+            r = excluir(client, tutor(1))
+    assert r.status_code == 500
+    texto = " ".join(registro.getMessage() for registro in caplog.records)
+    assert "RuntimeError" in texto
+    assert "ana@example.com" not in texto and "62999990001" not in texto and "Ana" not in texto
+
+
+# --- banco antigo recebe a coluna e o índice único do Google -----------------------------------
+
+
+def test_banco_que_ja_existia_ganha_a_coluna_e_o_indice_unico_do_google(tmp_path, monkeypatch):
+    from sqlalchemy import inspect
+
+    import app.main as principal
+
+    engine, fechar = abrir_banco(tmp_path)
+    try:
+        with engine.begin() as conexao:  # users do jeito antigo, sem google_sub
+            conexao.execute(text(
+                "CREATE TABLE users (id INTEGER PRIMARY KEY, nome VARCHAR(150) NOT NULL, "
+                "email VARCHAR(255) NOT NULL UNIQUE, senha_hash VARCHAR(255) NOT NULL, "
+                "telefone VARCHAR(20), foto_url VARCHAR, cidade VARCHAR(100), estado VARCHAR(50), "
+                "nome_canil VARCHAR(150), bio VARCHAR, criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)"
+                if engine.dialect.name == "sqlite" else
+                "CREATE TABLE users (id SERIAL PRIMARY KEY, nome VARCHAR(150) NOT NULL, "
+                "email VARCHAR(255) NOT NULL UNIQUE, senha_hash VARCHAR(255) NOT NULL, "
+                "telefone VARCHAR(20), foto_url VARCHAR, cidade VARCHAR(100), estado VARCHAR(50), "
+                "nome_canil VARCHAR(150), bio VARCHAR, criado_em TIMESTAMPTZ DEFAULT now() NOT NULL)"
+            ))
+            conexao.execute(text(
+                "INSERT INTO users (nome, email, senha_hash) VALUES ('Antiga', 'antiga@example.com', 'x')"
+            ))
+        monkeypatch.setattr(principal, "engine", engine)
+        for _ in range(2):  # duas subidas seguidas: a segunda não pode quebrar
+            with TestClient(app):
+                pass
+        colunas = {c["name"] for c in inspect(engine).get_columns("users")}
+        assert "google_sub" in colunas
+        indices = [i for i in inspect(engine).get_indexes("users") if i["name"] == "ix_users_google_sub"]
+        assert indices and indices[0]["unique"]
+        with engine.begin() as conexao:
+            assert conexao.execute(text("SELECT google_sub FROM users")).scalar() is None  # conta antiga intacta
+            conexao.execute(text("INSERT INTO users (nome, email, senha_hash, google_sub) VALUES ('A','a@example.com','!','s1')"))
+        with pytest.raises(Exception):
+            with engine.begin() as conexao:
+                conexao.execute(text("INSERT INTO users (nome, email, senha_hash, google_sub) VALUES ('B','b@example.com','!','s1')"))
+    finally:
+        fechar()
+
+
+# --- trava dos pets (só PostgreSQL) -----------------------------------------------------------
+
+
+@pytest.mark.skipif(not com_postgres(), reason="a trava de linha só vale no PostgreSQL")
+def test_pedido_de_vinculo_no_meio_da_exclusao_espera_e_nao_causa_erro(client, banco):
+    """Uma clínica que acabou de gravar um pedido para o pet não derruba a exclusão: ela espera e termina."""
+    resultado = {}
+    with banco.connect() as conexao:
+        transacao = conexao.begin()
+        conexao.execute(text(
+            "INSERT INTO clinic_pet_link_requests (clinic_id, pet_id, status) VALUES (1, 1, 'pendente')"
+        ))
+
+        def exclui():
+            with TestClient(app) as outro:
+                resultado["codigo"] = excluir(outro, tutor(1)).status_code
+
+        fio = threading.Thread(target=exclui)
+        fio.start()
+        fio.join(timeout=2)
+        assert fio.is_alive(), "a exclusão devia esperar o pedido que ainda não terminou"
+        transacao.commit()
+    fio.join(timeout=30)
+    assert resultado["codigo"] == 204
+    assert contar(banco, ClinicPetLinkRequest, pet_id=1) == 0
     assert contar(banco, User, id=1) == 0

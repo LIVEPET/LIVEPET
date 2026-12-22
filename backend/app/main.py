@@ -29,6 +29,9 @@ async def lifespan(app: FastAPI):
                         else:
                             stmt = f'ALTER TABLE "{table_name}" ADD COLUMN "{col.name}" {col_type};'
                         conn.execute(text(stmt))
+            if "users" in db_tables:
+                # A coluna nova entra pelo laço acima; o índice único dela, em banco que já existia, entra aqui.
+                conn.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_sub ON users (google_sub)'))
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning("Aviso durante sincronização de colunas no startup: %s", e)

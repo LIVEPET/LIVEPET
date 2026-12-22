@@ -145,9 +145,11 @@ def banco(tmp_path, monkeypatch):
 @pytest.fixture
 def google(monkeypatch):
     falso = GoogleFalso()
+    google_login.limpar_copia_das_chaves()
     monkeypatch.setattr(google_login, "_transporte", falso)
     monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", CLIENT_ID)
-    return falso
+    yield falso
+    google_login.limpar_copia_das_chaves()
 
 
 @pytest.fixture
@@ -244,19 +246,60 @@ def test_conta_nova_sem_aceite_dos_termos_nao_e_criada(client, banco, google):
     assert usuarios(banco) == antes
 
 
-def test_e_mail_que_ja_tem_conta_entra_nela_sem_pedir_o_aceite(client, banco, google):
-    token = assinar(email="ANA@example.com", name="Outro Nome Do Google")
-    r = entrar(client, token)
-    assert r.status_code == 200, r.text
-    assert r.json()["user"]["id"] == 1
+def test_e_mail_que_ja_tem_conta_com_senha_e_recusado_sem_ligar_contas(client, banco, google):
+    for extra in ({}, {"aceita_termos": True}):
+        r = entrar(client, assinar(email="ANA@example.com", name="Outro Nome Do Google"), **extra)
+        assert r.status_code == 409, r.text
+        assert r.json() == {
+            "detail": "Este e-mail já tem conta com senha. Entre com e-mail e senha.",
+            "codigo": "conta_com_senha",
+        }
+        assert "access_token" not in r.text
     assert contar(banco, User) == 3  # ninguém novo
     with Session(banco) as db:
         ana = db.get(User, 1)
-        assert ana.nome == "Ana Tutora"  # nada na conta foi mudado pelo Google
-        assert ana.telefone == "62999990001"
+        assert ana.google_sub is None  # nada foi ligado à conta
+        assert ana.nome == "Ana Tutora" and ana.telefone == "62999990001"
         assert db.query(Pet).filter(Pet.user_id == 1).count() == 2
-    # A senha antiga continua valendo.
+    # A senha antiga continua valendo, como antes.
     assert client.post(f"{ROTA}/login", json={"email": "ana@example.com", "senha": SENHA}).status_code == 200
+
+
+def test_e_mail_de_conta_criada_por_outro_google_tambem_e_recusado(client, banco, google):
+    assert entrar(client, assinar(sub="sub-do-primeiro"), aceita_termos=True).status_code == 200
+    r = entrar(client, assinar(sub="sub-de-outro-google"), aceita_termos=True)
+    assert r.status_code == 409
+    assert r.json()["codigo"] == "email_em_uso"
+    assert usuarios(banco).count("novo.tutor@example.com") == 1
+
+
+def test_a_conta_google_e_achada_pelo_sub_mesmo_com_outro_email_no_token(client, banco, google):
+    primeiro = entrar(client, assinar(), aceita_termos=True).json()
+    segundo = entrar(client, assinar(email="outro.email@example.com"))
+    assert segundo.status_code == 200, segundo.text
+    assert segundo.json()["user"]["id"] == primeiro["user"]["id"]
+    assert "outro.email@example.com" not in usuarios(banco)
+    with Session(banco) as db:
+        assert db.query(User).filter_by(google_sub="1100000000000000001").count() == 1
+
+
+def test_o_sub_fica_guardado_e_e_unico(client, banco, google):
+    from sqlalchemy.exc import IntegrityError
+
+    entrar(client, assinar(), aceita_termos=True)
+    with Session(banco) as db:
+        db.add(User(nome="Copia", email="copia@example.com", senha_hash="x", google_sub="1100000000000000001"))
+        with pytest.raises(IntegrityError):
+            db.commit()
+
+
+def test_o_google_nunca_vira_login_de_conta_antiga_nem_com_aceite_na_mao(client, banco, google):
+    # A vítima ainda não usou o Google; alguém já tinha criado a conta com o e-mail dela e uma senha.
+    client.post(f"{ROTA}/register", json={"nome": "Intruso", "email": "vitima@example.com", "senha": "intruso123"})
+    r = entrar(client, assinar(email="vitima@example.com", sub="sub-da-vitima"), aceita_termos=True)
+    assert r.status_code == 409 and r.json()["codigo"] == "conta_com_senha"
+    with Session(banco) as db:
+        assert db.query(User).filter_by(google_sub="sub-da-vitima").count() == 0
 
 
 def test_sem_nome_no_token_a_conta_se_chama_tutor(client, banco, google):
@@ -295,6 +338,11 @@ def test_entrar_de_novo_com_o_mesmo_google_reaproveita_a_conta(client, banco, go
         pytest.param(lambda: assinar(email=None), id="sem-email"),
         pytest.param(lambda: assinar(email="   "), id="email-em-branco"),
         pytest.param(lambda: assinar(sub=None), id="sem-sub"),
+        pytest.param(lambda: assinar(email="sem-arroba"), id="email-sem-arroba"),
+        pytest.param(lambda: assinar(email="a" * 300 + "@example.com"), id="email-enorme"),
+        pytest.param(lambda: assinar(email=["lista@example.com"]), id="email-nao-e-texto"),
+        pytest.param(lambda: assinar(sub="s" * 300), id="sub-enorme"),
+        pytest.param(lambda: assinar(sub=12345), id="sub-nao-e-texto"),
         pytest.param(lambda: forjado("none"), id="alg-none"),
         pytest.param(lambda: forjado("HS256", segredo=CERT_GOOGLE.encode()), id="hs256-com-o-certificado-como-segredo"),
         pytest.param(lambda: "abc", id="lixo"),
@@ -328,7 +376,53 @@ def test_credential_vazio_ou_grande_demais_e_recusado(client, banco, google):
 
 def test_token_de_lixo_nem_chega_a_perguntar_ao_google(client, banco, google):
     assert entrar(client, "abc").status_code == 401
-    assert google.chamadas == []
+    assert entrar(client, "a.b.c").status_code == 401
+    assert entrar(client, forjado("none")).status_code == 401
+    assert entrar(client, forjado("HS256", segredo=b"x")).status_code == 401
+    assert google.chamadas == []  # cabeçalho que não é RS256 com chave: recusado antes de buscar chaves
+
+
+def test_as_chaves_do_google_ficam_em_memoria_pelo_tempo_informado(client, banco, google, monkeypatch):
+    relogio = {"agora": 1000.0}
+    monkeypatch.setattr(google_login, "_agora", lambda: relogio["agora"])
+    entrar(client, assinar(), aceita_termos=True)
+    entrar(client, assinar())
+    entrar(client, assinar(pem=PEM_OUTRO))  # token ruim também usa a cópia
+    assert len(google.chamadas) == 1
+    relogio["agora"] += 3601  # passou a validade padrão (1 hora)
+    entrar(client, assinar())
+    assert len(google.chamadas) == 2
+
+
+def test_se_o_google_oscilar_vale_a_ultima_copia_boa(client, banco, google, monkeypatch):
+    relogio = {"agora": 1000.0}
+    monkeypatch.setattr(google_login, "_agora", lambda: relogio["agora"])
+    assert entrar(client, assinar(), aceita_termos=True).status_code == 200
+    relogio["agora"] += 4000  # a cópia venceu
+    google.erro = google_exceptions.TransportError("sem rede")
+    assert entrar(client, assinar()).status_code == 200  # usa a cópia velha
+    relogio["agora"] += 25 * 3600  # velha demais
+    assert entrar(client, assinar()).status_code == 503
+
+
+def test_o_tempo_da_copia_segue_o_cache_control_do_google(client, banco, google, monkeypatch):
+    relogio = {"agora": 1000.0}
+    monkeypatch.setattr(google_login, "_agora", lambda: relogio["agora"])
+    original = google.__call__
+
+    def com_cabecalho(*a, **k):
+        resposta = original(*a, **k)
+        resposta.headers = {"Cache-Control": "public, max-age=300, must-revalidate"}
+        return resposta
+
+    monkeypatch.setattr(google_login, "_transporte", com_cabecalho)
+    entrar(client, assinar(), aceita_termos=True)
+    relogio["agora"] += 200
+    entrar(client, assinar())
+    assert len(google.chamadas) == 1
+    relogio["agora"] += 200  # 400 s > 300 s
+    entrar(client, assinar())
+    assert len(google.chamadas) == 2
 
 
 # --- Google fora do ar -------------------------------------------------------------------------
@@ -361,6 +455,9 @@ def test_muitas_tentativas_seguidas_do_mesmo_endereco_levam_429(client, banco, g
     codigos = [entrar(client, "abc").status_code for _ in range(40)]
     assert 429 in codigos
     assert set(codigos) <= {401, 429}
+    # O limite do Google é só dele: o login por senha do mesmo endereço segue livre.
+    r = client.post(f"{ROTA}/login", json={"email": "ana@example.com", "senha": SENHA})
+    assert r.status_code == 200
 
 
 def test_conta_criada_pelo_google_pode_ser_excluida_e_o_google_cria_outra_do_zero(client, banco, google):
