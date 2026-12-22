@@ -160,7 +160,7 @@ O LivePet é para maiores de 18 anos. Menores de idade não devem criar conta.
 O LivePet não cria cookies próprios. Ele usa o armazenamento do navegador para:
 
 - manter você conectado (apagado quando você sai da conta);
-- guardar tarefas de rotina e favoritos (continuam no aparelho depois de sair; ao excluir a conta, o LivePet apaga do navegador as tarefas, os favoritos e o acesso desse usuário);
+- guardar tarefas de rotina e favoritos (continuam no aparelho depois de sair; ao excluir a conta, o LivePet apaga deste navegador as tarefas, os favoritos e o acesso desse usuário; em outros aparelhos o acesso deixa de valer, mas as tarefas e os favoritos que ficaram lá continuam até você limpar os dados do site);
 - lembrar o tema claro ou escuro e a versão do site;
 - guardar os dados da área da clínica enquanto ela estiver conectada.
 
