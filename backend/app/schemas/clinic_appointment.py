@@ -131,6 +131,7 @@ class ClinicPatientUpdate(BaseModel):
 class ClinicAppointmentResponse(ClinicAppointmentBase):
     id: int
     clinic_id: int
+    arquivado_em: Optional[datetime] = None
     criado_em: datetime
     atualizado_em: datetime
 

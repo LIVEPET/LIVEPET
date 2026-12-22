@@ -1,20 +1,33 @@
 """Aprovação de vínculo: quais atendimentos da clínica passam a ser do pet."""
+import os
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app.api.deps import get_db
 from app.core.database import Base
 from app.main import app
 from app.models.clinic_appointment import ClinicAppointment
+from app.models.clinic_link_request import ClinicPetLinkRequest
+from app.models.pet import Pet
 
-engine = create_engine(
-    "sqlite:///:memory:",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# Com CLINIC_TEST_DATABASE_URL, roda num esquema descartável de PostgreSQL.
+URL_POSTGRES = os.getenv("CLINIC_TEST_DATABASE_URL")
+ESQUEMA = "test_vinc_" + uuid4().hex
+if URL_POSTGRES:
+    engine = create_engine(URL_POSTGRES, connect_args={"options": f"-csearch_path={ESQUEMA}"})
+else:
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
 Sessao = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 SENHA = "senhaExemplo123"
@@ -32,11 +45,18 @@ def _db():
 
 @pytest.fixture
 def client():
+    if URL_POSTGRES:
+        with engine.begin() as conexao:
+            conexao.execute(CreateSchema(ESQUEMA))
     Base.metadata.create_all(bind=engine)
     app.dependency_overrides[get_db] = _db
     yield TestClient(app)
     app.dependency_overrides.pop(get_db, None)
-    Base.metadata.drop_all(bind=engine)
+    if URL_POSTGRES:
+        with engine.begin() as conexao:
+            conexao.execute(DropSchema(ESQUEMA, cascade=True))
+    else:
+        Base.metadata.drop_all(bind=engine)
 
 
 def _tutor(client, nome, telefone):
@@ -74,14 +94,26 @@ def _atendimento(client, clinica, pet_name, tutor, phone):
     return r.json()["id"]
 
 
+def _codigo(pet_id):
+    with Sessao() as db:
+        return db.get(Pet, pet_id).token_publico
+
+
 def _pedir(client, clinica, pet_id, local=None):
     r = client.post(
         "/api/clinicas/solicitar-vinculo",
         headers=clinica,
-        json={"pet_identifier": str(pet_id), "local_patient_id": None if local is None else str(local)},
+        json={"pet_identifier": _codigo(pet_id), "local_patient_id": None if local is None else str(local)},
     )
     assert r.status_code == 201
     return r.json()["id"]
+
+
+def _passaram_8_dias(pedido):
+    """Depois de recusa ou de vínculo desfeito a clínica espera 7 dias para pedir de novo."""
+    with Sessao() as db:
+        db.get(ClinicPetLinkRequest, pedido).atualizado_em = datetime.now(timezone.utc) - timedelta(days=8)
+        db.commit()
 
 
 def _responder(client, tutor, pedido, acao="aprovar"):
@@ -148,7 +180,7 @@ def test_tutor_com_dois_pets_de_mesmo_nome_nao_liga_sozinho(client, segundo_nome
     segundo = _atendimento(client, clinica, "Luna", *ANA)
     do_thor = _atendimento(client, clinica, "Thor", *ANA)
 
-    for pet, local in ((luna, primeiro), (outra, segundo), (outra, None)):
+    for pet, local in ((luna, primeiro), (outra, segundo)):
         assert _responder(client, tutor, _pedir(client, clinica, pet, local)).status_code == 200
     assert (_ligado(primeiro), _ligado(segundo)) == (None, None)
 
@@ -243,8 +275,10 @@ def test_pedido_novo_vale_depois_de_uma_recusa(client):
     pet = _pet(client, tutor, "Thor")
     atendimento = _atendimento(client, clinica, "Thor", *ANA)
 
-    assert _responder(client, tutor, _pedir(client, clinica, pet), "recusar").status_code == 200
+    recusado = _pedir(client, clinica, pet)
+    assert _responder(client, tutor, recusado, "recusar").status_code == 200
     assert _ligado(atendimento) is None
+    _passaram_8_dias(recusado)
     assert _responder(client, tutor, _pedir(client, clinica, pet)).status_code == 200
     assert _ligado(atendimento) == pet
 
@@ -297,10 +331,40 @@ def test_pedido_novo_liga_depois_de_corrigir_a_ficha(client):
     tutor, clinica = _tutor(client, *ANA), _clinica(client)
     pet = _pet(client, tutor, "Thor")
     atendimento = _atendimento(client, clinica, "Thor", "Ana", ANA[1])
-    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    pedido = _pedir(client, clinica, pet, atendimento)
+    assert _responder(client, tutor, pedido).status_code == 200
     assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None
 
     r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"tutor": ANA[0]})
     assert r.status_code == 200
-    assert _responder(client, tutor, _pedir(client, clinica, pet, atendimento)).status_code == 200
+    # Com o vínculo já aprovado não nasce pedido novo: o mesmo pedido volta.
+    assert _pedir(client, clinica, pet, atendimento) == pedido
+    assert _paciente(client, clinica, atendimento)["linked_pet_id"] is None
+    # A clínica liga a ficha ao pet pelo próprio atendimento, já que o vínculo está aprovado.
+    r = client.put(f"/api/clinicas/atendimentos/{atendimento}", headers=clinica, json={"pet_id": pet})
+    assert r.status_code == 200
     assert _paciente(client, clinica, atendimento)["linked_pet_id"] == pet
+
+
+def test_consulta_de_pets_e_lista_seguem_o_mesmo_vinculo(client):
+    tutor, clinica, outra = _tutor(client, *ANA), _clinica(client), _clinica(client, "beta")
+    pet = _pet(client, tutor, "Thor")
+    ligado = _atendimento(client, clinica, "Thor", *ANA)
+    solto = _atendimento(client, clinica, "Thor", "Ana", ANA[1])
+    pedido = _pedir(client, clinica, pet, ligado)
+
+    def catalogo(quem):
+        return [p["id"] for p in client.get("/api/clinicas/pacientes?cadastrados=true", headers=quem).json()]
+
+    def detalhe(quem, caminho=""):
+        return client.get(f"/api/clinicas/pacientes/{pet}{caminho}", headers=quem)
+
+    assert catalogo(clinica) == [] and detalhe(clinica).status_code == 404
+
+    assert _responder(client, tutor, pedido).status_code == 200
+    assert catalogo(clinica) == [pet] and detalhe(clinica).status_code == 200
+    assert [a["id"] for a in detalhe(clinica, "/atendimentos").json()] == [ligado]
+    assert _paciente(client, clinica, ligado)["linked_pet_id"] == pet
+    assert _paciente(client, clinica, solto)["linked_pet_id"] is None
+    assert catalogo(outra) == [] and detalhe(outra).status_code == 404
+    assert detalhe(outra, "/atendimentos").status_code == 404

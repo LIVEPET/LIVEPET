@@ -1,8 +1,10 @@
-from datetime import date as date_type
+from datetime import date as date_type, datetime, timedelta, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Request, status
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
-from app.api.deps import get_current_clinic
+from app.api.deps import get_current_clinic, oauth2_scheme
+from app.clinica import mensagens, regras, servico
 from app.core.database import get_db
 from app.core.security import (
     create_access_token,
@@ -10,8 +12,10 @@ from app.core.security import (
     get_password_hash,
     login_account_limiter,
     login_rate_limiter,
+    password_change_limiter,
     register_rate_limiter,
     verify_password,
+    vinculo_limiter,
 )
 from app.models.clinic import Clinic
 from app.models.clinic_appointment import ClinicAppointment
@@ -21,8 +25,10 @@ from app.models.pet import Pet
 from app.models.vaccine import Vaccine
 from app.models.veterinario import Veterinario
 from app.schemas.clinic import (
+    CadastroCorrecao,
     ClinicCreate,
     ClinicLogin,
+    ClinicPublicResponse,
     ClinicResponse,
     ClinicToken,
     ClinicUpdate,
@@ -44,19 +50,40 @@ from app.schemas.clinic_link import (
 )
 from app.schemas.veterinario import (
     VeterinarioCreate,
+    VeterinarioPublicResponse,
     VeterinarioResponse,
     VeterinarioUpdate,
 )
 
-router = APIRouter(tags=["Clínicas"])
+
+def _trava_da_conferencia(
+    request: Request,
+    db: Session = Depends(get_db),
+    token: Optional[str] = Depends(oauth2_scheme),
+):
+    """Vale para toda rota deste arquivo: só entra quem já foi conferido.
+
+    Rota nova nasce travada. Para abrir uma, é preciso pôr em _SEM_TRAVA, no fim do arquivo.
+    """
+    if request.scope.get("endpoint") in _SEM_TRAVA:
+        return
+    if not servico.aprovada(get_current_clinic(db=db, token=token)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="O painel é liberado depois que o cadastro for conferido.",
+        )
+
+
+router = APIRouter(tags=["Clínicas"], dependencies=[Depends(_trava_da_conferencia)])
 
 
 def _registered_pet(db, pet_id, clinic_id=None):
+    """Com clinic_id, pet sem vínculo aprovado e pet inexistente respondem igual (404, mesma mensagem)."""
+    if clinic_id is not None:
+        return _linked_pet(db, clinic_id, pet_id)
     pet = db.get(Pet, pet_id)
     if not pet:
         raise HTTPException(status_code=404, detail="Pet não encontrado.")
-    if clinic_id is not None and not _approved_link(db, clinic_id, pet_id):
-        raise HTTPException(status_code=403, detail="O tutor deve aprovar o vínculo com a clínica.")
     return pet
 
 
@@ -64,6 +91,131 @@ def _approved_link(db, clinic_id, pet_id):
     return db.query(ClinicPetLinkRequest).filter_by(
         clinic_id=clinic_id, pet_id=pet_id, status="aprovado"
     ).first() is not None
+
+
+def _linked_pet(db, clinic_id, pet_id):
+    """Para leitura: pet inexistente e pet sem vínculo respondem igual."""
+    pet = db.get(Pet, pet_id)
+    if not pet or not _approved_link(db, clinic_id, pet_id):
+        raise HTTPException(status_code=404, detail="Pet não encontrado.")
+    return pet
+
+
+ESPERA_NOVO_PEDIDO = timedelta(days=7)
+
+
+def _agora_utc():
+    return datetime.now(timezone.utc)
+
+
+def _ativos(query):
+    """Atendimentos não arquivados. Toda leitura da clínica passa por aqui."""
+    return query.filter(ClinicAppointment.arquivado_em.is_(None))
+
+
+def _pets_vinculados(db, clinic_id, pet_ids):
+    """Dos pet_ids dados, os que a clínica ainda pode ver (vínculo aprovado agora)."""
+    ids = {i for i in pet_ids if i}
+    if not ids:
+        return set()
+    linhas = db.query(ClinicPetLinkRequest.pet_id).filter(
+        ClinicPetLinkRequest.clinic_id == clinic_id,
+        ClinicPetLinkRequest.status == "aprovado",
+        ClinicPetLinkRequest.pet_id.in_(ids),
+    ).distinct().all()
+    return {linha[0] for linha in linhas}
+
+
+def _respostas_de_atendimento(db, clinic_id, atendimentos):
+    """O atendimento guarda o que a clínica registrou; o elo com o pet só aparece com vínculo aprovado."""
+    vinculados = _pets_vinculados(db, clinic_id, [a.pet_id for a in atendimentos])
+    respostas = []
+    for a in atendimentos:
+        resposta = ClinicAppointmentResponse.model_validate(a)
+        if a.pet_id and a.pet_id not in vinculados:
+            resposta = resposta.model_copy(update={"pet_id": None})
+        respostas.append(resposta)
+    return respostas
+
+
+def _resposta_de_atendimento(db, clinic_id, atendimento):
+    return _respostas_de_atendimento(db, clinic_id, [atendimento])[0]
+
+
+def _atendimento_editavel(db, clinic_id, appointment_id):
+    """Atendimento da própria clínica e não arquivado; arquivado só volta a ser editável depois de restaurado."""
+    atendimento = db.query(ClinicAppointment).filter_by(id=appointment_id, clinic_id=clinic_id).first()
+    if not atendimento:
+        raise HTTPException(status_code=404, detail="Atendimento não encontrado.")
+    if atendimento.arquivado_em is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Este atendimento está arquivado. Restaure para poder alterar.",
+        )
+    return atendimento
+
+
+def _chave_da_ficha(atendimento):
+    return (atendimento.pet_name or "").strip().lower(), (atendimento.tutor or "").strip().lower()
+
+
+def _atendimentos_do_paciente(db, clinic_id, alvo, arquivados):
+    """Os atendimentos da mesma ficha do alvo.
+
+    Com pet_id, a ficha é o pet. Nome do pet + nome do tutor só valem para ficha sem pet_id,
+    e nunca pegam atendimento que já tem pet_id.
+    """
+    consulta = db.query(ClinicAppointment).filter(ClinicAppointment.clinic_id == clinic_id)
+    if arquivados:
+        consulta = consulta.filter(
+            ClinicAppointment.arquivado_em.isnot(None),
+            ClinicAppointment.arquivado_em == alvo.arquivado_em,
+        )
+    else:
+        consulta = _ativos(consulta)
+    if alvo.pet_id:
+        return consulta.filter(ClinicAppointment.pet_id == alvo.pet_id).all()
+    chave = _chave_da_ficha(alvo)
+    return [a for a in consulta.filter(ClinicAppointment.pet_id.is_(None)).all() if _chave_da_ficha(a) == chave]
+
+
+def _encerrar_pedidos(db, clinic_id, filtro):
+    """Ao arquivar o paciente: pedido pendente vira "cancelado"; aprovado vira "encerrado_clinica".
+
+    O status próprio registra que foi a clínica que encerrou: não gera a espera para pedir de novo.
+    """
+    base = db.query(ClinicPetLinkRequest).filter(ClinicPetLinkRequest.clinic_id == clinic_id, filtro)
+    base.filter(ClinicPetLinkRequest.status == "pendente").update(
+        {ClinicPetLinkRequest.status: "cancelado"}, synchronize_session=False
+    )
+    base.filter(ClinicPetLinkRequest.status == "aprovado").update(
+        {ClinicPetLinkRequest.status: "encerrado_clinica"}, synchronize_session=False
+    )
+
+
+def _resposta_do_pedido(clinic, pedido):
+    """Fora de "aprovado" (pendente, recusado ou já encerrado) a clínica vê só nome e espécie do pet."""
+    pet = pedido.pet
+    dados = dict(
+        id=pedido.id,
+        clinic_id=clinic.id,
+        clinic_name=clinic.nome,
+        pet_name=pet.nome if pet else "Pet",
+        pet_species=pet.especie if pet else None,
+        local_patient_id=pedido.local_patient_id,
+        status=pedido.status,
+        mensagem=pedido.mensagem,
+        criado_em=pedido.criado_em,
+        atualizado_em=pedido.atualizado_em,
+    )
+    if pedido.status == "aprovado" and pet:
+        dados.update(
+            pet_id=pet.id,
+            pet_breed=pet.raca,
+            pet_photo=pet.foto_url,
+            tutor_name=pet.tutor.nome if pet.tutor else "Tutor",
+        )
+    return ClinicPetLinkResponse(**dados)
 
 
 
@@ -101,6 +253,7 @@ def _approved_link(db, clinic_id, pet_id):
 def register_clinic(
     request: Request,
     clinic_in: ClinicCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     """
@@ -128,13 +281,14 @@ def register_clinic(
             detail="Já existe uma clínica cadastrada com este e-mail.",
         )
 
+    campos = servico.preparar_cadastro(clinic_in)
     clinic = Clinic(
-        nome=clinic_in.nome,
+        nome=campos["nome"],
         email=clinic_in.email.lower(),
         senha_hash=get_password_hash(clinic_in.senha),
-        crmv=clinic_in.crmv,
-        cnpj=clinic_in.cnpj,
-        telefone=clinic_in.telefone,
+        crmv=campos["crmv"],
+        cnpj=campos["cnpj"],
+        telefone=campos["telefone"],
         whatsapp=clinic_in.whatsapp,
         endereco=clinic_in.endereco,
         sobre=clinic_in.sobre,
@@ -142,6 +296,7 @@ def register_clinic(
     )
     try:
         db.add(clinic)
+        servico.registrar(db, clinic, campos)
         db.commit()
         db.refresh(clinic)
     except Exception:
@@ -150,6 +305,8 @@ def register_clinic(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Erro ao cadastrar clínica. Verifique os dados fornecidos.",
         )
+    servico.expurgar_recusados(db)
+    servico.depois_do_envio(background, db, clinic)
     return clinic
 
 
@@ -214,7 +371,11 @@ def login_clinic(
         )
 
     login_account_limiter.reset(account_key)
-    token = create_access_token(subject=clinic.id, role="clinic")
+    token = create_access_token(
+        subject=clinic.id,
+        role="clinic",
+        extra={"sv": int(clinic.sessao_versao or 0)},
+    )
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -270,7 +431,8 @@ def get_clinic_profile_alias(
     response_description="Perfil da clínica atualizado com sucesso",
     responses={
         200: {"description": "Informações cadastrais atualizadas com sucesso."},
-        400: {"description": "Novo e-mail já em uso por outra clínica ou dados inválidos."},
+        400: {"description": "Senha atual ausente ou incorreta, novo e-mail já em uso por outra clínica ou dados inválidos."},
+        429: {"description": "Muitas tentativas com a senha atual."},
         401: {"description": "Token JWT ausente ou inválido."},
         422: {"description": "Erro de validação dos campos submetidos."},
     },
@@ -285,8 +447,31 @@ def update_clinic_profile(
 
     Permite alteração de nome, telefone, WhatsApp, CRMV, CNPJ, endereço, texto sobre,
     logotipo/foto e senha de acesso. Apenas os campos enviados serão atualizados.
+    Para alterar o e-mail ou a senha é preciso informar a senha atual (`senha_atual`).
+    Ao alterar o e-mail ou a senha, as sessões abertas antes da troca são encerradas.
     """
-    if update_data.email and update_data.email.lower() != current_clinic.email.lower():
+    muda_email = bool(update_data.email) and update_data.email.lower() != current_clinic.email.lower()
+    muda_senha = bool(update_data.senha)
+    if muda_email or muda_senha:
+        if not update_data.senha_atual:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Informe a senha atual para alterar o e-mail ou a senha.",
+            )
+        limit_key = f"clinica-senha:{current_clinic.id}"
+        if not password_change_limiter.is_allowed(limit_key):
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Muitas tentativas. Por favor, aguarde alguns minutos.",
+            )
+        if not verify_password(update_data.senha_atual, current_clinic.senha_hash):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Senha atual incorreta.",
+            )
+        password_change_limiter.reset(limit_key)
+
+    if muda_email:
         existing = db.query(Clinic).filter(Clinic.email == update_data.email.lower()).first()
         if existing and existing.id != current_clinic.id:
             raise HTTPException(
@@ -294,9 +479,12 @@ def update_clinic_profile(
                 detail="Este e-mail já está em uso por outra clínica.",
             )
         current_clinic.email = update_data.email.lower()
+        # Trocar o e-mail também encerra as sessões abertas antes da troca.
+        current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
 
     if update_data.nome is not None:
         current_clinic.nome = update_data.nome
+    servico.anotar_mudanca(current_clinic, update_data)  # antes de trocar CRMV e CNPJ
     if update_data.crmv is not None:
         current_clinic.crmv = update_data.crmv
     if update_data.cnpj is not None:
@@ -317,8 +505,10 @@ def update_clinic_profile(
         current_clinic.horarios = update_data.horarios
     if update_data.equipe is not None:
         current_clinic.equipe = update_data.equipe
-    if update_data.senha:
+    if muda_senha:
         current_clinic.senha_hash = get_password_hash(update_data.senha)
+        if not muda_email:
+            current_clinic.sessao_versao = int(current_clinic.sessao_versao or 0) + 1
 
     db.commit()
     db.refresh(current_clinic)
@@ -379,7 +569,81 @@ def list_clinic_appointments(
             raise HTTPException(status_code=422, detail="Status de atendimento inválido.")
         query = query.filter(ClinicAppointment.status == status)
 
-    return query.order_by(ClinicAppointment.date.asc(), ClinicAppointment.time.asc()).all()
+    query = _ativos(query)
+    atendimentos = query.order_by(ClinicAppointment.date.asc(), ClinicAppointment.time.asc()).all()
+    return _respostas_de_atendimento(db, current_clinic.id, atendimentos)
+
+
+@router.get(
+    "/agendamentos/arquivados",
+    response_model=List[ClinicAppointmentResponse],
+    summary="Listar atendimentos arquivados da clínica autenticada",
+)
+def list_archived_appointments(
+    current_clinic: Clinic = Depends(get_current_clinic),
+    db: Session = Depends(get_db),
+):
+    """Os atendimentos que a própria clínica arquivou, do mais recente para o mais antigo."""
+    atendimentos = (
+        db.query(ClinicAppointment)
+        .filter(
+            ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.isnot(None),
+        )
+        .order_by(ClinicAppointment.arquivado_em.desc(), ClinicAppointment.id.desc())
+        .all()
+    )
+    return _respostas_de_atendimento(db, current_clinic.id, atendimentos)
+
+
+@router.post(
+    "/agendamentos/{appointment_id}/restaurar",
+    response_model=ClinicAppointmentResponse,
+    summary="Restaurar um atendimento arquivado",
+)
+def restore_clinic_appointment(
+    appointment_id: int,
+    paciente: bool = Query(
+        False,
+        description="Restaura junto os atendimentos da mesma ficha arquivados na mesma hora. O vínculo encerrado não volta.",
+    ),
+    current_clinic: Clinic = Depends(get_current_clinic),
+    db: Session = Depends(get_db),
+):
+    """Só a própria clínica restaura. Restaurar não devolve vínculo com o tutor: é preciso um novo pedido."""
+    alvo = db.query(ClinicAppointment).filter_by(id=appointment_id, clinic_id=current_clinic.id).first()
+    if not alvo:
+        raise HTTPException(status_code=404, detail="Atendimento não encontrado.")
+    if alvo.arquivado_em is None:
+        raise HTTPException(status_code=409, detail="Este atendimento não está arquivado.")
+    outros = []
+    if paciente:
+        outros = [
+            a.id for a in _atendimentos_do_paciente(db, current_clinic.id, alvo, arquivados=True)
+            if a.id != alvo.id
+        ]
+    # A condição vai junto na gravação: dois cliques ao mesmo tempo restauram uma vez só.
+    restaurado = (
+        db.query(ClinicAppointment)
+        .filter(
+            ClinicAppointment.id == alvo.id,
+            ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.isnot(None),
+        )
+        .update({ClinicAppointment.arquivado_em: None}, synchronize_session=False)
+    )
+    if not restaurado:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Este atendimento já foi restaurado.")
+    if outros:
+        db.query(ClinicAppointment).filter(
+            ClinicAppointment.id.in_(outros),
+            ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.isnot(None),
+        ).update({ClinicAppointment.arquivado_em: None}, synchronize_session=False)
+    db.commit()
+    db.refresh(alvo)
+    return _resposta_de_atendimento(db, current_clinic.id, alvo)
 
 
 @router.post("/agendamentos", response_model=ClinicAppointmentResponse, status_code=201)
@@ -423,7 +687,7 @@ def create_clinic_appointment(
     db.add(appointment)
     db.commit()
     db.refresh(appointment)
-    return appointment
+    return _resposta_de_atendimento(db, current_clinic.id, appointment)
 
 
 @router.put("/agendamentos/{appointment_id}", response_model=ClinicAppointmentResponse)
@@ -434,20 +698,21 @@ def update_clinic_appointment(
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
-    appointment = db.query(ClinicAppointment).filter_by(
-        id=appointment_id, clinic_id=current_clinic.id
-    ).first()
-    if not appointment:
-        raise HTTPException(status_code=404, detail="Atendimento não encontrado.")
-    if update.pet_id is not None:
+    appointment = _atendimento_editavel(db, current_clinic.id, appointment_id)
+    # Trocar para outro pet exige vínculo aprovado. Repetir o pet que o atendimento já tem não exige:
+    # é só a clínica editando o que ela mesma registrou.
+    if update.pet_id is not None and update.pet_id != appointment.pet_id:
         _registered_pet(db, update.pet_id, current_clinic.id)
+    sem_vinculo = bool(appointment.pet_id) and not _approved_link(db, current_clinic.id, appointment.pet_id)
     for field, value in update.model_dump(exclude_unset=True).items():
         if field == "date" and value is None:
             raise HTTPException(status_code=422, detail="Data não pode ser nula.")
+        if field == "pet_id" and value is None and sem_vinculo:
+            continue  # a resposta esconde o pet_id sem vínculo; devolvê-lo vazio não apaga o elo guardado
         setattr(appointment, field, value)
     db.commit()
     db.refresh(appointment)
-    return appointment
+    return _resposta_de_atendimento(db, current_clinic.id, appointment)
 
 
 @router.patch("/agendamentos/{appointment_id}/status", response_model=ClinicAppointmentResponse)
@@ -465,31 +730,19 @@ def update_appointment_status(
     """
     Atualiza o status de um atendimento da clínica (ex.: 'Em atendimento', 'Concluído', 'Cancelado').
     """
-    appointment = (
-        db.query(ClinicAppointment)
-        .filter(
-            ClinicAppointment.id == appointment_id,
-            ClinicAppointment.clinic_id == current_clinic.id,
-        )
-        .first()
-    )
-    if not appointment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Atendimento não encontrado.",
-        )
+    appointment = _atendimento_editavel(db, current_clinic.id, appointment_id)
 
     appointment.status = status_update.status
     db.commit()
     db.refresh(appointment)
-    return appointment
+    return _resposta_de_atendimento(db, current_clinic.id, appointment)
 
 
 @router.delete("/agendamentos/{appointment_id}", status_code=204)
 @router.delete(
     "/atendimentos/{appointment_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Remover atendimento da clínica",
+    summary="Arquivar atendimento da clínica",
 )
 def delete_clinic_appointment(
     appointment_id: int,
@@ -497,23 +750,25 @@ def delete_clinic_appointment(
     db: Session = Depends(get_db),
 ):
     """
-    Exclui um atendimento da clínica autenticada.
+    Arquiva um atendimento da clínica autenticada: ele sai da agenda e das listas, mas nada é apagado.
+    Para ver ou restaurar, use a lista de arquivados.
     """
-    appointment = (
+    arquivados = (
         db.query(ClinicAppointment)
         .filter(
             ClinicAppointment.id == appointment_id,
             ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.is_(None),
         )
-        .first()
+        .update({ClinicAppointment.arquivado_em: _agora_utc()}, synchronize_session=False)
     )
-    if not appointment:
+    if not arquivados:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Atendimento não encontrado.",
         )
 
-    db.delete(appointment)
     db.commit()
     return None
 
@@ -524,7 +779,7 @@ def delete_clinic_appointment(
     response_description="Lista de pacientes com histórico e dados cadastrais",
 )
 def list_clinic_patients(
-    cadastrados: bool = Query(False, description="Consultar catálogo de pets oficiais, inclusive sem atendimento"),
+    cadastrados: bool = Query(False, description="Pets oficiais com vínculo aprovado, inclusive sem atendimento"),
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
@@ -533,13 +788,15 @@ def list_clinic_patients(
     sincronizando dados e fotos de pets oficiais quando vinculados.
     """
     if cadastrados:
-        return [RegisteredPatientResponse.model_validate(pet) for pet in db.query(Pet).order_by(Pet.nome, Pet.id).all()]
+        aprovados = db.query(ClinicPetLinkRequest.pet_id).filter_by(clinic_id=current_clinic.id, status="aprovado")
+        pets = db.query(Pet).filter(Pet.id.in_(aprovados)).order_by(Pet.nome, Pet.id).all()
+        return [RegisteredPatientResponse.model_validate(pet) for pet in pets]
     appointments = (
-        db.query(ClinicAppointment)
-        .filter(ClinicAppointment.clinic_id == current_clinic.id)
+        _ativos(db.query(ClinicAppointment).filter(ClinicAppointment.clinic_id == current_clinic.id))
         .order_by(ClinicAppointment.date.desc(), ClinicAppointment.time.desc())
         .all()
     )
+    vinculados = _pets_vinculados(db, current_clinic.id, [a.pet_id for a in appointments])
     seen = {}
     patients = []
     for a in appointments:
@@ -547,9 +804,10 @@ def list_clinic_patients(
         if key not in seen:
             seen[key] = len(patients)
 
-            # Só conta como vinculado o atendimento já ligado ao pet; pedido aprovado não basta.
+            # Os dados atuais do pet só aparecem com o vínculo aprovado agora e o atendimento já ligado ao pet.
+            # Sem vínculo, vale só o que a clínica registrou no atendimento.
             official_pet = None
-            if a.pet_id:
+            if a.pet_id and a.pet_id in vinculados:
                 official_pet = db.query(Pet).filter(Pet.id == a.pet_id).first()
 
             pet_photo = official_pet.foto_url if official_pet else None
@@ -593,9 +851,9 @@ def get_registered_patient(
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
-    pet = _registered_pet(db, pet_id)
+    pet = _linked_pet(db, current_clinic.id, pet_id)
     result = RegisteredPatientResponse.model_validate(pet).model_dump()
-    result["medical_records"] = pet.medical_records if _approved_link(db, current_clinic.id, pet_id) else []
+    result["medical_records"] = pet.medical_records
     return result
 
 
@@ -605,10 +863,11 @@ def get_patient_appointments(
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
-    _registered_pet(db, pet_id)
-    return db.query(ClinicAppointment).filter_by(
+    _linked_pet(db, current_clinic.id, pet_id)
+    atendimentos = _ativos(db.query(ClinicAppointment).filter_by(
         pet_id=pet_id, clinic_id=current_clinic.id
-    ).order_by(ClinicAppointment.date.desc(), ClinicAppointment.time.desc(), ClinicAppointment.id.desc()).all()
+    )).order_by(ClinicAppointment.date.desc(), ClinicAppointment.time.desc(), ClinicAppointment.id.desc()).all()
+    return _respostas_de_atendimento(db, current_clinic.id, atendimentos)
 
 
 @router.post("/pacientes/{pet_id}/atendimentos", response_model=ClinicAppointmentResponse, status_code=201)
@@ -636,8 +895,14 @@ def update_clinic_patient(
     """
     Atualiza os dados de identificação do paciente e do tutor nos registros da clínica.
     """
-    query = db.query(ClinicAppointment).filter(ClinicAppointment.clinic_id == current_clinic.id)
+    query = _ativos(db.query(ClinicAppointment).filter(ClinicAppointment.clinic_id == current_clinic.id))
     target = query.filter(ClinicAppointment.id == int(patient_id)).first() if patient_id.isdigit() else None
+    if target is None and patient_id.isdigit() and db.query(ClinicAppointment.id).filter(
+        ClinicAppointment.id == int(patient_id),
+        ClinicAppointment.clinic_id == current_clinic.id,
+        ClinicAppointment.arquivado_em.isnot(None),
+    ).first():
+        raise HTTPException(status_code=409, detail="Este paciente está arquivado. Restaure para poder alterar.")
 
     if target:
         pet_name_match = target.pet_name
@@ -685,36 +950,76 @@ def update_clinic_patient(
 
 @router.delete(
     "/pacientes/{patient_id}",
-    summary="Remover paciente e histórico local dos registros da clínica",
+    summary="Arquivar paciente e o histórico dele na clínica",
 )
 def delete_clinic_patient(
     patient_id: str,
+    pet: bool = Query(
+        False,
+        description=(
+            "Falso (padrão): o número é o de um atendimento da ficha local da própria clínica. "
+            "Verdadeiro: o número é o do pet cadastrado (pet_id) com vínculo aprovado."
+        ),
+    ),
     current_clinic: Clinic = Depends(get_current_clinic),
     db: Session = Depends(get_db),
 ):
     """
-    Remove os atendimentos locais do paciente da clínica e solicitações de vínculo pendentes.
-    Não exclui a conta oficial do tutor, apenas desvincula/remove da clínica.
+    Arquiva os atendimentos da ficha do paciente; nada é apagado e dá para restaurar.
+    O vínculo com o tutor termina: pedido pendente vira "cancelado" e aprovado vira "encerrado_clinica".
+    Restaurar o atendimento não devolve o vínculo. Não mexe na conta do tutor nem nos dados dele.
+
+    O número nunca é adivinhado: sem `pet=true` ele é de um atendimento ativo da própria clínica;
+    com `pet=true` ele é o do pet cadastrado e a clínica precisa ter o vínculo aprovado. Número que
+    não é da clínica responde 404 e nada é arquivado.
     """
-    query = db.query(ClinicAppointment).filter(ClinicAppointment.clinic_id == current_clinic.id)
-    target = query.filter(ClinicAppointment.id == int(patient_id)).first() if patient_id.isdigit() else None
+    nao_achou = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paciente não encontrado.")
+    if not patient_id.isdigit():
+        raise nao_achou
+    numero = int(patient_id)
 
-    if target:
-        query.filter(
-            ClinicAppointment.pet_name == target.pet_name,
-            ClinicAppointment.tutor == target.tutor,
-        ).delete(synchronize_session=False)
-    elif patient_id.isdigit():
-        query.filter(ClinicAppointment.id == int(patient_id)).delete(synchronize_session=False)
+    if pet:
+        _linked_pet(db, current_clinic.id, numero)
+        ids = [
+            a.id for a in _ativos(db.query(ClinicAppointment)).filter(
+                ClinicAppointment.clinic_id == current_clinic.id,
+                ClinicAppointment.pet_id == numero,
+            ).all()
+        ]
+        alvo = None
+    else:
+        alvo = _ativos(db.query(ClinicAppointment)).filter(
+            ClinicAppointment.id == numero,
+            ClinicAppointment.clinic_id == current_clinic.id,
+        ).first()
+        if not alvo:
+            raise nao_achou
+        ids = [a.id for a in _atendimentos_do_paciente(db, current_clinic.id, alvo, arquivados=False)]
 
-    # Remove solicitações de vínculo pendentes para este paciente local se houver
-    db.query(ClinicPetLinkRequest).filter(
-        ClinicPetLinkRequest.clinic_id == current_clinic.id,
-        ClinicPetLinkRequest.local_patient_id == str(patient_id),
-    ).delete(synchronize_session=False)
+    arquivados = (
+        db.query(ClinicAppointment)
+        .filter(
+            ClinicAppointment.id.in_(ids),
+            ClinicAppointment.clinic_id == current_clinic.id,
+            ClinicAppointment.arquivado_em.is_(None),
+        )
+        .update({ClinicAppointment.arquivado_em: _agora_utc()}, synchronize_session=False)
+    )
+    if pet:
+        _encerrar_pedidos(db, current_clinic.id, ClinicPetLinkRequest.pet_id == numero)
+    elif alvo.pet_id:
+        # Só o vínculo daquele pet.
+        _encerrar_pedidos(db, current_clinic.id, ClinicPetLinkRequest.pet_id == alvo.pet_id)
+    else:
+        _encerrar_pedidos(
+            db, current_clinic.id, ClinicPetLinkRequest.local_patient_id.in_([str(i) for i in ids])
+        )
 
     db.commit()
-    return {"message": "Paciente e atendimentos excluídos com sucesso dos registros da clínica."}
+    return {
+        "message": "Paciente arquivado. Os atendimentos continuam guardados e podem ser restaurados.",
+        "arquivados": arquivados,
+    }
 
 
 @router.post(
@@ -733,19 +1038,7 @@ def conclude_clinic_appointment(
     diagnóstico, prescrição e aplicação opcional de vacina.
     Caso o paciente esteja vinculado a um Pet oficial, gera automaticamente o histórico em MedicalRecord e Vaccine.
     """
-    appointment = (
-        db.query(ClinicAppointment)
-        .filter(
-            ClinicAppointment.id == appointment_id,
-            ClinicAppointment.clinic_id == current_clinic.id,
-        )
-        .first()
-    )
-    if not appointment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Atendimento não encontrado.",
-        )
+    appointment = _atendimento_editavel(db, current_clinic.id, appointment_id)
 
     appointment.status = "Concluído"
     if conclusion.queixa_principal is not None:
@@ -830,7 +1123,7 @@ def conclude_clinic_appointment(
 
     db.commit()
     db.refresh(appointment)
-    return appointment
+    return _resposta_de_atendimento(db, current_clinic.id, appointment)
 
 
 @router.post(
@@ -845,47 +1138,53 @@ def request_pet_link(
     db: Session = Depends(get_db),
 ):
     """
-    Inicia uma solicitação de vínculo com o Pet oficial do tutor pelo ID ou Token do Pet.
+    Inicia uma solicitação de vínculo com o Pet oficial do tutor pelo código (token público) completo do pet.
+    O número do pet não vale: responde igual a um código que não existe. Há um limite de pedidos por hora,
+    contando também os códigos errados.
+    Antes de "aprovado", a resposta traz só o nome e a espécie do pet.
     """
-    identifier = link_in.pet_identifier.strip()
-    pet = None
-    if identifier.isdigit():
-        pet = db.query(Pet).filter(Pet.id == int(identifier)).first()
-    if not pet:
-        pet = db.query(Pet).filter(Pet.token_publico == identifier).first()
+    if not vinculo_limiter.is_allowed(f"vinculo:{current_clinic.id}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitos pedidos de vínculo seguidos. Espere cerca de uma hora e tente de novo.",
+            headers={"Retry-After": str(vinculo_limiter.window_seconds)},
+        )
+    codigo = link_in.pet_identifier.strip()
+    pet = db.query(Pet).filter(Pet.token_publico == codigo).first()
 
     if not pet:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Pet não encontrado no LivePet. Verifique o ID ou token do pet.",
+            detail="Pet não encontrado no LivePet. Confira o código do pet.",
         )
 
-    existing = (
-        db.query(ClinicPetLinkRequest)
-        .filter(
-            ClinicPetLinkRequest.clinic_id == current_clinic.id,
-            ClinicPetLinkRequest.pet_id == pet.id,
-            ClinicPetLinkRequest.status == "pendente",
-        )
-        .first()
+    do_par = db.query(ClinicPetLinkRequest).filter(
+        ClinicPetLinkRequest.clinic_id == current_clinic.id,
+        ClinicPetLinkRequest.pet_id == pet.id,
     )
-    if existing:
-        return ClinicPetLinkResponse(
-            id=existing.id,
-            clinic_id=current_clinic.id,
-            clinic_name=current_clinic.nome,
-            pet_id=pet.id,
-            pet_name=pet.nome,
-            pet_species=pet.especie,
-            pet_breed=pet.raca,
-            pet_photo=pet.foto_url,
-            tutor_name=pet.tutor.nome if pet.tutor else "Tutor",
-            local_patient_id=existing.local_patient_id,
-            status=existing.status,
-            mensagem=existing.mensagem,
-            criado_em=existing.criado_em,
-            atualizado_em=existing.atualizado_em,
-        )
+    # Já aprovado ou pendente: devolve o pedido que existe, sem criar outro.
+    for situacao_atual in ("aprovado", "pendente"):
+        existing = do_par.filter(ClinicPetLinkRequest.status == situacao_atual).order_by(
+            ClinicPetLinkRequest.id.desc()
+        ).first()
+        if existing:
+            return _resposta_do_pedido(current_clinic, existing)
+    # Se o tutor recusou ou desfez, só dá para pedir de novo para este pet depois de 7 dias.
+    # "encerrado_clinica" e "cancelado" (a própria clínica arquivou) não geram espera.
+    ultimo = do_par.filter(ClinicPetLinkRequest.status.in_(("recusado", "desfeito"))).order_by(
+        ClinicPetLinkRequest.atualizado_em.desc()
+    ).first()
+    if ultimo and ultimo.atualizado_em is not None:
+        quando = ultimo.atualizado_em
+        if quando.tzinfo is None:
+            quando = quando.replace(tzinfo=timezone.utc)
+        falta = int((quando + ESPERA_NOVO_PEDIDO - _agora_utc()).total_seconds())
+        if falta > 0:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Este pet não aceitou o vínculo há pouco tempo. Espere 7 dias para pedir de novo.",
+                headers={"Retry-After": str(falta)},
+            )
 
     req = ClinicPetLinkRequest(
         clinic_id=current_clinic.id,
@@ -898,22 +1197,7 @@ def request_pet_link(
     db.commit()
     db.refresh(req)
 
-    return ClinicPetLinkResponse(
-        id=req.id,
-        clinic_id=current_clinic.id,
-        clinic_name=current_clinic.nome,
-        pet_id=pet.id,
-        pet_name=pet.nome,
-        pet_species=pet.especie,
-        pet_breed=pet.raca,
-        pet_photo=pet.foto_url,
-        tutor_name=pet.tutor.nome if pet.tutor else "Tutor",
-        local_patient_id=req.local_patient_id,
-        status=req.status,
-        mensagem=req.mensagem,
-        criado_em=req.criado_em,
-        atualizado_em=req.atualizado_em,
-    )
+    return _resposta_do_pedido(current_clinic, req)
 
 
 @router.get(
@@ -934,33 +1218,12 @@ def list_clinic_link_requests(
         .order_by(ClinicPetLinkRequest.criado_em.desc())
         .all()
     )
-    out = []
-    for r in requests:
-        pet = r.pet
-        out.append(
-            ClinicPetLinkResponse(
-                id=r.id,
-                clinic_id=current_clinic.id,
-                clinic_name=current_clinic.nome,
-                pet_id=pet.id if pet else 0,
-                pet_name=pet.nome if pet else "Pet",
-                pet_species=pet.especie if pet else None,
-                pet_breed=pet.raca if pet else None,
-                pet_photo=pet.foto_url if pet else None,
-                tutor_name=pet.tutor.nome if pet and pet.tutor else "Tutor",
-                local_patient_id=r.local_patient_id,
-                status=r.status,
-                mensagem=r.mensagem,
-                criado_em=r.criado_em,
-                atualizado_em=r.atualizado_em,
-            )
-        )
-    return out
+    return [_resposta_do_pedido(current_clinic, r) for r in requests]
 
 
 @router.get(
     "/publicas",
-    response_model=List[ClinicResponse],
+    response_model=List[ClinicPublicResponse],
     summary="Listar clínicas veterinárias parceiras públicas para busca de tutores",
     response_description="Lista de clínicas veterinárias disponíveis com dados cadastrais e contatos públicos",
 )
@@ -972,7 +1235,7 @@ def list_public_clinics(
     Retorna as clínicas veterinárias cadastradas na plataforma para consulta pública pelos tutores.
     Permite filtrar por nome, endereço, CRMV ou texto de apresentação.
     """
-    query = db.query(Clinic)
+    query = servico.so_aprovadas(db.query(Clinic))
     if q and q.strip():
         term = f"%{q.strip().lower()}%"
         from sqlalchemy import func, or_
@@ -989,7 +1252,7 @@ def list_public_clinics(
 
 @router.get(
     "/publicas/{clinic_id}",
-    response_model=ClinicResponse,
+    response_model=ClinicPublicResponse,
     summary="Consultar dados públicos de uma clínica parceira específica",
 )
 def get_public_clinic_details(
@@ -1000,7 +1263,7 @@ def get_public_clinic_details(
     Retorna a vitrine e dados de contato públicos de uma clínica veterinária parceira pelo ID.
     """
     clinic = db.query(Clinic).filter(Clinic.id == clinic_id).first()
-    if not clinic:
+    if not clinic or not servico.aprovada(clinic):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Clínica veterinária não encontrada.",
@@ -1148,7 +1411,7 @@ def delete_veterinario(
 
 @router.get(
     "/publicas/{clinic_id}/veterinarios",
-    response_model=List[VeterinarioResponse],
+    response_model=List[VeterinarioPublicResponse],
     summary="Listar veterinários ativos de uma clínica (consulta pública)",
 )
 def get_public_clinic_veterinarios(
@@ -1159,7 +1422,7 @@ def get_public_clinic_veterinarios(
     Retorna a lista de médicos veterinários ativos de uma clínica parceira específica para consulta pública.
     """
     clinic = db.query(Clinic).filter(Clinic.id == clinic_id).first()
-    if not clinic:
+    if not clinic or not servico.aprovada(clinic):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Clínica veterinária não encontrada.",
@@ -1170,5 +1433,131 @@ def get_public_clinic_veterinarios(
     ).order_by(Veterinario.nome.asc()).all()
 
 
+# ==============================================================================
+# Conferência do cadastro
+# ==============================================================================
+
+@router.put("/cadastro", response_model=ClinicResponse, summary="Corrigir e reenviar o cadastro")
+def corrigir_cadastro(
+    dados: CadastroCorrecao,
+    background: BackgroundTasks,
+    current_clinic: Clinic = Depends(get_current_clinic),
+    db: Session = Depends(get_db),
+):
+    """Só para quem aguarda ou foi recusado. O cadastro volta para a fila de conferência."""
+    ja_aprovada = HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Este cadastro já foi aprovado. Use o perfil para mudar os dados.",
+    )
+    if servico.aprovada(current_clinic):
+        raise ja_aprovada
+    campos = servico.conferir(dados)  # erro de preenchimento não gasta tentativa
+    if not servico.reenvio_limiter.is_allowed(f"clinica:{current_clinic.id}"):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Muitas tentativas seguidas. Espere um pouco e tente de novo.",
+            headers={"Retry-After": str(servico.reenvio_limiter.window_seconds)},
+        )
+    if not servico.reenviar(db, current_clinic, campos):
+        raise ja_aprovada
+    servico.depois_do_envio(background, db, current_clinic)
+    return current_clinic
 
 
+_CABECALHOS_DO_LINK = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex",
+}
+
+
+def _html(conteudo: str, codigo_http: int = 200) -> HTMLResponse:
+    return HTMLResponse(conteudo, status_code=codigo_http, headers=_CABECALHOS_DO_LINK)
+
+
+def _cadastro_do_link(db: Session, codigo: str):
+    """(clínica, "") se o link ainda decide algo; senão (None, motivo)."""
+    lido = mensagens.ler_codigo(codigo)
+    if lido is None:
+        return None, "Este link não vale mais"
+    clinic = db.get(Clinic, lido[0])
+    registro = clinic.conferencia if clinic else None
+    if registro is None:
+        return None, "Este link não vale mais"
+    if registro.versao != lido[1]:
+        return None, "O cadastro mudou: use o e-mail mais recente"
+    if registro.situacao != "aguardando":
+        return None, "Este cadastro já foi decidido"
+    return clinic, ""
+
+
+def _pagina_do_cadastro(clinic: Clinic, aviso: str = "") -> str:
+    registro = clinic.conferencia
+    return mensagens.pagina_de_decisao(
+        [
+            ("Clínica", clinic.nome),
+            ("Responsável técnico", registro.responsavel_nome),
+            ("CRMV", clinic.crmv),
+            ("CNPJ", "Pessoa física, sem CNPJ" if registro.sem_cnpj else clinic.cnpj),
+            ("Cidade", " - ".join(p for p in (registro.cidade, registro.uf) if p)),
+            ("Telefone", clinic.telefone),
+            ("E-mail", clinic.email),
+            ("Consulta do CNPJ", servico.resumo_do_sinal(registro.sinal_cnpj)),
+        ],
+        aviso,
+        bool(registro.sem_cnpj),
+    )
+
+
+@router.get("/conferencia/decidir/{codigo}", response_class=HTMLResponse, include_in_schema=False)
+def ver_cadastro_para_decidir(codigo: str, db: Session = Depends(get_db)):
+    """Abrir o link só mostra os dados: quem decide é o botão."""
+    clinic, problema = _cadastro_do_link(db, codigo)
+    if clinic is None:
+        return _html(mensagens.pagina(problema), 410)
+    return _html(_pagina_do_cadastro(clinic))
+
+
+@router.post("/conferencia/decidir/{codigo}", response_class=HTMLResponse, include_in_schema=False)
+def decidir_cadastro_pelo_link(
+    codigo: str,
+    background: BackgroundTasks,
+    acao: str = Form(""),
+    motivo: str = Form(""),
+    outro: str = Form(""),
+    crmv_visto: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    clinic, problema = _cadastro_do_link(db, codigo)
+    if clinic is None:
+        return _html(mensagens.pagina(problema), 410)
+    if acao not in ("aprovar", "recusar"):
+        return _html(_pagina_do_cadastro(clinic, "Escolha aprovar ou recusar."), 422)
+    aprovar = acao == "aprovar"
+    razao = "" if aprovar else (" ".join(outro.split()) or motivo.strip())[:500]
+    if not aprovar and not razao:
+        return _html(_pagina_do_cadastro(clinic, "Para recusar, escolha ou escreva o motivo."), 422)
+    if aprovar and not regras.crmv_confere(crmv_visto, clinic.crmv):
+        return _html(_pagina_do_cadastro(clinic, "O CRMV digitado não é o do cadastro. Nada mudou."), 422)
+    registro = clinic.conferencia
+    para, nome, responsavel = clinic.email, clinic.nome, registro.responsavel_nome
+    if not servico.decidir(db, clinic.id, registro.versao, aprovar, razao, crmv_visto):
+        return _html(mensagens.pagina("Este cadastro já foi decidido"), 410)
+    mensagens.avisar_clinica(background, para, nome, responsavel, aprovar, razao)
+    return _html(mensagens.pagina("Cadastro aprovado" if aprovar else "Cadastro recusado"))
+
+
+# Únicas rotas que respondem sem o cadastro aprovado (ou sem sessão).
+_SEM_TRAVA = frozenset({
+    register_clinic,
+    login_clinic,
+    get_current_clinic_profile,
+    get_clinic_profile_alias,
+    get_clinic_species,
+    list_public_clinics,
+    get_public_clinic_details,
+    get_public_clinic_veterinarios,
+    corrigir_cadastro,
+    ver_cadastro_para_decidir,
+    decidir_cadastro_pelo_link,
+})

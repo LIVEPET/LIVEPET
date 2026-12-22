@@ -76,12 +76,13 @@ def approve(engine):
 
 def test_catalog_details_and_consent(api):
     client, headers, payload, engine = api
+    assert client.get("/api/clinicas/pacientes?cadastrados=true", headers=headers).json() == []
+    assert client.get("/api/clinicas/pacientes/1", headers=headers).status_code == 404
+    assert client.post("/api/clinicas/agendamentos", headers=headers, json=payload).status_code == 404
+    approve(engine)
     catalog = client.get("/api/clinicas/pacientes?cadastrados=true", headers=headers).json()
     assert catalog[0]["id"] == 1
     assert "token_publico" not in catalog[0] and "senha_hash" not in catalog[0]
-    assert client.get("/api/clinicas/pacientes/1", headers=headers).json()["medical_records"] == []
-    assert client.post("/api/clinicas/agendamentos", headers=headers, json=payload).status_code == 403
-    approve(engine)
     assert len(client.get("/api/clinicas/pacientes/1", headers=headers).json()["medical_records"]) == 1
     assert client.get("/api/clinicas/pacientes/999", headers=headers).status_code == 404
     assert client.get("/api/clinicas/pacientes?cadastrados=true").status_code == 401
@@ -110,7 +111,7 @@ def test_schedule_lifecycle_history_and_clinic_isolation(api):
     assert client.patch(path + "/status", headers=headers, json={"status": "Em atendimento"}).status_code == 200
     other = {"Authorization": "Bearer " + create_access_token(subject=2, role="clinic")}
     assert client.get("/api/clinicas/agendamentos", headers=other).json() == []
-    assert client.get("/api/clinicas/pacientes/1/atendimentos", headers=other).json() == []
+    assert client.get("/api/clinicas/pacientes/1/atendimentos", headers=other).status_code == 404
     for method, endpoint, body in [("put", path, {"notes": "Intrusão"}),
                                    ("patch", path + "/status", {"status": "Cancelado"}),
                                    ("delete", path, None)]:
@@ -140,3 +141,27 @@ def test_missing_pet_mismatched_path_and_invalid_updates(api):
 def test_invalid_schedule_rejected(api, changes):
     client, headers, payload, _ = api
     assert client.post("/api/clinicas/agendamentos", headers=headers, json={**payload, **changes}).status_code == 422
+
+
+def test_dados_de_pet_so_com_vinculo_aprovado_da_propria_clinica(api):
+    client, headers, payload, engine = api
+    other = {"Authorization": "Bearer " + create_access_token(subject=2, role="clinic")}
+    with Session(engine) as db:
+        db.add(Pet(id=2, user_id=1, nome="Bento", especie="Cão"))
+        db.flush()
+        db.add(ClinicPetLinkRequest(clinic_id=1, pet_id=2, status="pendente"))
+        db.add(ClinicPetLinkRequest(clinic_id=2, pet_id=2, status="recusado"))
+        db.commit()
+    approve(engine)  # só a clínica 1 com o pet 1
+
+    lista = "/api/clinicas/pacientes?cadastrados=true"
+    assert [p["nome"] for p in client.get(lista, headers=headers).json()] == ["Luna"]
+    assert client.get(lista, headers=other).json() == []
+
+    for sufixo in ("", "/atendimentos"):
+        inexistente = client.get(f"/api/clinicas/pacientes/999{sufixo}", headers=headers)
+        assert inexistente.status_code == 404
+        for sessao, pet_id in ((headers, 2), (other, 1), (other, 2)):
+            sem_vinculo = client.get(f"/api/clinicas/pacientes/{pet_id}{sufixo}", headers=sessao)
+            assert (sem_vinculo.status_code, sem_vinculo.json()) == (404, inexistente.json())
+        assert client.get(f"/api/clinicas/pacientes/1{sufixo}", headers=headers).status_code == 200

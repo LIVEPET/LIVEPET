@@ -26,7 +26,7 @@ class ClinicPetLinkRequest(Base):
         index=True,
     )
     local_patient_id = Column(String(100), nullable=True)
-    status = Column(String(20), nullable=False, default="pendente")  # pendente, aprovado, recusado
+    status = Column(String(20), nullable=False, default="pendente")  # pendente, aprovado, recusado, desfeito (tutor retirou), cancelado e encerrado_clinica (clínica arquivou o paciente: pedido pendente / aprovado)
     mensagem = Column(Text, nullable=True)
 
     criado_em = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

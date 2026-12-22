@@ -36,3 +36,18 @@ class VeterinarioResponse(VeterinarioBase):
     atualizado_em: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class VeterinarioPublicResponse(BaseModel):
+    """Consulta pública: sem o e-mail do profissional."""
+    id: int
+    clinic_id: int
+    nome: str
+    crmv: str
+    especialidade: Optional[str] = None
+    telefone: Optional[str] = None
+    ativo: bool = True
+    criado_em: datetime
+    atualizado_em: datetime
+
+    model_config = ConfigDict(from_attributes=True)

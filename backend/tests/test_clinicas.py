@@ -209,7 +209,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
         resp = self.client.put(
             "/api/clinicas/perfil",
             headers=headers,
-            json={"email": "segunda@clinica.com"},
+            json={"email": "segunda@clinica.com", "senha_atual": "senhaClinica123"},
         )
         self.assertEqual(resp.status_code, 400)
         self.assertIn("Este e-mail já está em uso por outra clínica", resp.json()["detail"])
@@ -225,7 +225,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
         resp = self.client.put(
             "/api/clinicas/perfil",
             headers=headers,
-            json={"senha": "novaSenhaSegura456"},
+            json={"senha": "novaSenhaSegura456", "senha_atual": "senhaClinica123"},
         )
         self.assertEqual(resp.status_code, 200)
 
@@ -495,6 +495,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
         )
         self.assertEqual(pet_resp.status_code, 201)
         official_pet_id = pet_resp.json()["id"]
+        official_pet_token = pet_resp.json()["token_publico"]
 
         # 2. Clínica faz login e solicita vínculo
         clinic_login = self.client.post(
@@ -508,7 +509,7 @@ class TestClinicasAuthAndProfile(unittest.TestCase):
             "/api/clinicas/solicitar-vinculo",
             headers=clinic_headers,
             json={
-                "pet_identifier": str(official_pet_id),
+                "pet_identifier": official_pet_token,
                 "local_patient_id": "123",
                 "mensagem": "Gostaríamos de vincular o prontuário do Max à nossa clínica",
             },
