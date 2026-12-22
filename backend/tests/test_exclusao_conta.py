@@ -421,3 +421,89 @@ def test_pedido_de_vinculo_no_meio_da_exclusao_espera_e_nao_causa_erro(client, b
     assert resultado["codigo"] == 204
     assert contar(banco, ClinicPetLinkRequest, pet_id=1) == 0
     assert contar(banco, User, id=1) == 0
+
+
+# --- POST /auth/me/excluir (mesma regra do DELETE) e folga de relógio ---------------------------
+
+
+def excluir_post(client, headers, corpo=CONFIRMA):
+    kwargs = {"json": corpo} if corpo is not None else {}
+    return client.post(f"{ROTA}/me/excluir", headers=headers, **kwargs)
+
+
+def test_post_exclui_a_conta_e_tudo_que_depende_dela(client, banco):
+    r = excluir_post(client, tutor(1))
+    assert r.status_code == 204, r.text
+    assert r.content == b""
+    assert tudo_da_ana(banco) == {chave: 0 for chave in tudo_da_ana(banco)}
+    assert client.get(f"{ROTA}/me", headers=tutor(1)).status_code == 401
+    assert contar(banco, User) == 2
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [None, {}, {"confirmacao": None}, {"confirmacao": ""}, {"confirmacao": "excluir"}, {"confirmacao": "SIM"}],
+)
+def test_post_sem_a_palavra_exata_recusa_igual_ao_delete(client, banco, corpo):
+    antes = tudo_da_ana(banco)
+    r = excluir_post(client, tutor(1), corpo)
+    assert r.status_code == 400, r.text
+    assert 'EXCLUIR' in r.json()["detail"]
+    assert tudo_da_ana(banco) == antes
+
+
+def test_post_sem_login_ou_com_clinica_ou_com_login_antigo_recusa(client, banco):
+    assert excluir_post(client, {}).status_code == 401
+    assert excluir_post(client, {"Authorization": "Bearer lixo"}).status_code == 401
+    assert excluir_post(client, clinica(1)).status_code == 403
+    antes = tudo_da_ana(banco)
+    for cab in (token_de(1, emitido_ha=601), token_de(1, com_iat=False)):
+        r = excluir_post(client, cab)
+        assert r.status_code == 401
+        assert r.json()["codigo"] == "login_recente_obrigatorio"
+        assert r.json()["detail"] == "Por segurança, entre de novo para excluir a conta."
+    assert tudo_da_ana(banco) == antes
+    assert contar(banco, User) == 3
+
+
+def test_post_responde_igual_ao_delete_nos_casos_de_recusa(client, banco):
+    casos = [
+        (tutor(1), {"confirmacao": "x"}),
+        (token_de(1, emitido_ha=7200), CONFIRMA),
+        ({}, CONFIRMA),
+        (clinica(1), CONFIRMA),
+    ]
+    for cab, corpo in casos:
+        a = excluir(client, cab, corpo)
+        b = excluir_post(client, cab, corpo)
+        assert (a.status_code, a.json()) == (b.status_code, b.json())
+
+
+def test_post_com_login_de_ate_10_minutos_exclui_e_so_a_conta_certa(client, banco):
+    assert excluir_post(client, token_de(1, emitido_ha=590)).status_code == 204
+    assert contar(banco, User, id=1) == 0
+    assert contar(banco, User, id=2) == 1
+
+
+def test_post_se_algo_falhar_no_meio_nada_e_apagado(client, banco, monkeypatch):
+    import app.api.routers.auth as rota
+
+    def quebra(*a, **k):
+        raise RuntimeError("falha de teste")
+
+    monkeypatch.setattr(rota, "excluir_conta", quebra)
+    antes = tudo_da_ana(banco)
+    r = excluir_post(client, tutor(1))
+    assert r.status_code == 500
+    assert r.json()["detail"] == "Não foi possível excluir a conta agora. Nada foi apagado. Tente de novo."
+    assert tudo_da_ana(banco) == antes
+
+
+def test_o_delete_continua_existindo(client, banco):
+    assert excluir(client, tutor(1)).status_code == 204
+
+
+def test_token_emitido_ate_60s_no_futuro_ainda_vale(client, banco):
+    assert client.get(f"{ROTA}/me", headers=token_de(1, adiante=30)).status_code == 200
+    assert client.get(f"{ROTA}/me", headers=token_de(1, adiante=300)).status_code == 401
+    assert excluir_post(client, token_de(1, adiante=30)).status_code == 204

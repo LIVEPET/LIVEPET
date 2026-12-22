@@ -53,11 +53,16 @@ def create_access_token(
 
 
 
+# Folga de relógio entre servidores: um token "emitido" até 60 s no futuro ainda vale.
+TOLERANCIA_RELOGIO_SEGUNDOS = 60
+
+
 def decode_access_token(token: str) -> Optional[dict]:
     """Decodifica e valida o token JWT."""
     try:
         payload = jwt.decode(
-            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+            leeway=TOLERANCIA_RELOGIO_SEGUNDOS,
         )
         return payload
     except (jwt.PyJWTError, Exception):

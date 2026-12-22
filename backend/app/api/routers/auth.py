@@ -314,17 +314,7 @@ def _login_recente(token: Optional[str]) -> bool:
     return -60 <= idade <= LOGIN_RECENTE_SEGUNDOS
 
 
-@router.delete(
-    "/me",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Excluir a conta do tutor autenticado",
-)
-def delete_me(
-    dados: Optional[ExclusaoContaRequest] = Body(None),
-    current_user: User = Depends(get_current_user),
-    token: Optional[str] = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-):
+def _excluir_conta_logada(dados, current_user, token, db):
     """
     Exclui a conta de quem está logado, junto com os pets e tudo que depende deles. Só vale com o corpo
     {"confirmacao": "EXCLUIR"} (palavra exata). Tudo é apagado numa transação só, ou nada é.
@@ -358,6 +348,39 @@ def delete_me(
             detail="Usuário associado ao token não foi encontrado.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+@router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Excluir a conta do tutor autenticado",
+)
+def delete_me(
+    dados: Optional[ExclusaoContaRequest] = Body(None),
+    current_user: User = Depends(get_current_user),
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
+    """Exclui a conta de quem está logado (ver _excluir_conta_logada)."""
+    return _excluir_conta_logada(dados, current_user, token, db)
+
+
+@router.post(
+    "/me/excluir",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Excluir a conta do tutor autenticado (mesma regra do DELETE /me)",
+)
+def excluir_me(
+    dados: Optional[ExclusaoContaRequest] = Body(None),
+    current_user: User = Depends(get_current_user),
+    token: Optional[str] = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+):
+    """
+    Igual ao DELETE /auth/me, com as mesmas conferências e respostas. Existe porque alguns caminhos
+    de rede descartam o corpo de um DELETE; a tela usa esta rota.
+    """
+    return _excluir_conta_logada(dados, current_user, token, db)
 
 
 LIMITE_FOTOS = 6
