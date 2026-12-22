@@ -1,6 +1,6 @@
 # Termos de Uso do LivePet
 
-Versão 1.0, de 21 de dezembro de 2026. Vale a partir da publicação.
+Versão 1.1, de 22 de dezembro de 2026. Vale a partir da publicação.
 
 ## 1. Quem somos
 
@@ -42,6 +42,7 @@ Só pessoas com 18 anos ou mais.
 - Informe dados verdadeiros e mantenha-os atualizados.
 - Guarde sua senha e não a compartilhe.
 - Você pode criar a conta ou entrar com o Google. O Google envia ao LivePet seu nome, e-mail e foto. A sua conta Google continua sendo sua e segue as regras do Google.
+- Se o seu e-mail já tem conta com senha, o LivePet não junta essa conta com o Google. Entre com e-mail e senha.
 - Se suspeitar de uso indevido, troque a senha no Perfil.
 - Ainda não há recuperação de senha no site, e o contato para pedir ajuda ainda não foi publicado. Quem entra só com o Google não usa senha do LivePet.
 
@@ -101,7 +102,7 @@ Hoje o LivePet não cobra pelo uso. Se isso mudar, avisaremos antes, e nada ser�
 
 ## 12. Parar de usar
 
-Você pode parar de usar quando quiser. No site já dá para excluir seus pets, apagar as fotos do álbum, desfazer o vínculo de uma clínica e sair da conta. Você também pode excluir a conta no Perfil, em **Excluir conta**. Ao excluir, a conta, os pets e os dados do tutor saem do LivePet e não dá para desfazer. Os atendimentos que uma clínica registrou ficam com a clínica, e cópias de segurança guardam dados por até 30 dias. Excluir a conta do LivePet não exclui a sua conta Google.
+Você pode parar de usar quando quiser. No site já dá para excluir seus pets, apagar as fotos do álbum, desfazer o vínculo de uma clínica e sair da conta. Você também pode excluir a conta no Perfil, em **Excluir conta**. Ao excluir, a conta, os pets e os dados do tutor saem do LivePet e não dá para desfazer. Os atendimentos que uma clínica registrou ficam com a clínica, e cópias de segurança guardam dados por até 30 dias. Excluir a conta do LivePet não exclui a sua conta Google. Por segurança, a exclusão só vale para quem entrou há até 10 minutos; se passou, a tela pede para entrar de novo.
 
 ## 13. Mudanças nestes Termos
 
@@ -115,12 +116,12 @@ Veja também a Política de Privacidade.
 
 ## Fontes
 
-Consultadas em 21/12/2026.
+Consultadas em 21/12/2026 e 22/12/2026 (cada linha nova diz a sua data).
 
 | Fonte | Publicação | Endereço |
 |---|---|---|
 | Código de Defesa do Consumidor, Lei nº 8.078/1990, arts. 37, 51, I, e 101, I | 11/09/1990, texto atualizado | https://www2.camara.leg.br/legin/fed/lei/1990/lei-8078-11-setembro-1990-365086-normaatualizada-pl.html |
 | Resolução CFMV nº 1.321/2020, sobre prontuários e documentos veterinários | 27/04/2020 | https://manual.cfmv.gov.br/arquivos/resolucao/1321.pdf |
 | Google, dados enviados na entrada com o Google (em inglês), consultada em 22/12/2026 | atualizada em 19/11/2026 | https://developers.google.com/identity/openid-connect/openid-connect |
-| Ajuda da Conta do Google, conexões com terceiros, consultada em 22/12/2026 | sem data na página | https://support.google.com/accounts/answer/12917337 |
+| Ajuda da Conta do Google, "Corrigir problemas de conexões da Conta do Google com terceiros", consultada em 22/12/2026 | sem data na página | https://support.google.com/accounts/answer/12917337?hl=pt-BR |
 | Neon, validade das cópias do banco de dados (em inglês), consultada em 22/12/2026 | atualizada em 10/11/2026 | https://neon.com/docs/guides/branch-expiration |

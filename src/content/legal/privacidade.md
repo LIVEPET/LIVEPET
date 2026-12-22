@@ -1,6 +1,6 @@
 # Política de Privacidade do LivePet
 
-Versão 1.0, de 21 de dezembro de 2026. Vale a partir da publicação.
+Versão 1.1, de 22 de dezembro de 2026. Vale a partir da publicação.
 
 Esta página explica quais dados o LivePet usa, para quê, quem pode ver e o que você pode fazer. A lei sobre isso é a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).
 
@@ -20,7 +20,7 @@ O LivePet decide como os dados descritos aqui são usados. O nome de quem respon
 
 | Grupo | Dados |
 |---|---|
-| Sua conta | Nome, e-mail, senha (guardada de forma embaralhada, não em texto) e telefone, se informado. Se o perfil não tiver telefone, o cadastro do pet pede um e o salva no perfil. Se você entra com o Google, o Google envia seu nome, e-mail e foto de perfil e um código que identifica a sua conta Google. Quem entra só com o Google não tem senha no LivePet |
+| Sua conta | Nome, e-mail, senha (guardada de forma embaralhada, não em texto) e telefone, se informado. Se o perfil não tiver telefone, o cadastro do pet pede um e o salva no perfil. Se você entra com o Google, o Google envia seu nome, e-mail, foto de perfil e um código que identifica a sua conta Google. O LivePet guarda o nome, o e-mail e o código, e não guarda a foto. Quem entra só com o Google não tem senha no LivePet |
 | Perfil (opcional) | Foto, cidade, estado e nome do canil |
 | Álbum do perfil (opcional) | Até 6 fotos; só você vê |
 | Seus pets | Nome, espécie, raça, porte, sexo, nascimento, cor, peso, foto, microchip, código do QR e linhagem |
@@ -92,7 +92,7 @@ O nome e o CRMV do responsável podem aparecer na equipe do perfil público da c
 
 - WhatsApp e Google Agenda: ao tocar no botão, o texto preparado vai para esse serviço, que tem regras próprias.
 - Comandos de voz: usam o reconhecimento de voz do navegador. Dependendo do navegador, o áudio pode ser enviado ao serviço de reconhecimento dele. O LivePet não grava nem recebe o áudio.
-- Entrar com o Google: ao tocar no botão, você sai do LivePet para a tela do Google e volta com seu nome, e-mail e foto. Excluir a conta no LivePet não exclui a sua conta Google; para tirar o acesso do LivePet, use a página de segurança da sua conta Google.
+- Entrar com o Google: ao tocar no botão, você sai do LivePet para a tela do Google e volta com seu nome, e-mail e foto. Excluir a conta no LivePet não exclui a sua conta Google; para tirar o acesso do LivePet, use a página de gerenciamento de conexões da sua conta Google.
 
 Também podemos entregar dados quando a lei ou uma ordem de autoridade competente exigir.
 
@@ -109,7 +109,7 @@ O servidor é da empresa Render e fica nos Estados Unidos. Por isso, os dados qu
 | Dado | Prazo |
 |---|---|
 | Conta e perfil | Enquanto a conta existir. Ao excluir a conta, a conta e os dados dela saem do sistema; veja a linha "Cópias de segurança" |
-| Cópias de segurança | Quando você exclui a conta, os dados saem do sistema que está em uso. Cópias de segurança podem guardar esses dados por até **30 dias**. Elas servem só para recuperar o site depois de um problema e não são usadas para outra coisa. Passado esse prazo, são apagadas. Se o site for restaurado a partir de uma cópia, a exclusão é feita de novo. |
+| Cópias de segurança | Quando você exclui a conta, os dados saem do sistema que está em uso. Cópias de segurança podem guardar esses dados por até **30 dias**. Elas servem só para recuperar o site depois de um problema e não são usadas para outra coisa. Passado esse prazo, são apagadas. Se o site for restaurado a partir de uma cópia, a exclusão é feita de novo |
 | Pets, vacinas e histórico de saúde no cadastro | Até o pet ser excluído ou a conta ser excluída |
 | Álbum do perfil | Até você apagar |
 | Contatos de apoio | Até você remover ou excluir o pet |
@@ -139,7 +139,7 @@ A LGPD (art. 18) dá a você o direito de: confirmar se tratamos seus dados; ace
 
 **O que ainda não dá para fazer no site:** receber uma cópia dos dados; recuperar senha esquecida; deixar em branco um dado já preenchido no perfil; apagar um atendimento registrado por uma clínica. O contato para esses pedidos ainda não foi publicado.
 
-**Ao excluir a conta:** saem a conta, os pets, os contatos de apoio, as fotos, os anúncios, o MatchPet, os pedidos e o depoimento. Ficam os atendimentos que uma clínica registrou (a clínica é a responsável por eles e deve guardar o prontuário por pelo menos 5 anos após o último atendimento, pela norma do Conselho Federal de Medicina Veterinária), os registros técnicos da hospedagem pelo prazo da seção 8 e as cópias de segurança por até 30 dias.
+**Ao excluir a conta:** saem a conta, os pets, os contatos de apoio, as fotos, os anúncios, o MatchPet, os pedidos e o depoimento. Ficam os atendimentos que uma clínica registrou (a clínica é a responsável por eles e deve guardar o prontuário por pelo menos 5 anos após o último atendimento, pela norma do Conselho Federal de Medicina Veterinária), os registros técnicos da hospedagem pelo prazo da seção 8 e as cópias de segurança por até 30 dias. Por segurança, a exclusão só vale para quem entrou há até 10 minutos; se passou, a tela pede para entrar de novo.
 
 **Vacina ou registro de saúde errado:** peça a correção à clínica que registrou.
 
@@ -172,7 +172,7 @@ Mudanças importantes serão avisadas no site antes de valerem. A versão e a da
 
 ## Fontes
 
-Consultadas em 21/12/2026.
+Consultadas em 21/12/2026 e 22/12/2026 (cada linha nova diz a sua data).
 
 | Fonte | Publicação | Endereço |
 |---|---|---|
@@ -181,7 +181,7 @@ Consultadas em 21/12/2026.
 | Resolução CFMV nº 1.321/2020, art. 9º, § 3º | 27/04/2020 | https://manual.cfmv.gov.br/arquivos/resolucao/1321.pdf |
 | Google Fonts, perguntas sobre privacidade | sem data na página | https://fonts.google.com/faq#privacy |
 | Google, dados enviados na entrada com o Google (em inglês), consultada em 22/12/2026 | atualizada em 19/11/2026 | https://developers.google.com/identity/openid-connect/openid-connect |
-| Ajuda da Conta do Google, conexões com terceiros, consultada em 22/12/2026 | sem data na página | https://support.google.com/accounts/answer/12917337 |
+| Ajuda da Conta do Google, "Corrigir problemas de conexões da Conta do Google com terceiros", consultada em 22/12/2026 | sem data na página | https://support.google.com/accounts/answer/12917337?hl=pt-BR |
 | Neon, validade das cópias do banco de dados (em inglês), consultada em 22/12/2026 | atualizada em 10/11/2026 | https://neon.com/docs/guides/branch-expiration |
 | MDN, reconhecimento de voz no navegador (em inglês) | 16/11/2026 | https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API |
 | Render, registros técnicos (em inglês) | sem data na página | https://render.com/docs/logging |

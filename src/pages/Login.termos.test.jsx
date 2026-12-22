@@ -141,7 +141,7 @@ describe("Criar conta: Termos e Política de Privacidade", () => {
     expect(corpos[0]).toMatchObject({ aceita_termos: true, versao_termos: VERSAO });
   });
 
-  it("com os textos que estão no repositório, envia o aceite com a versão 1.0", async () => {
+  it("com os textos que estão no repositório, envia o aceite com a versão 1.1", async () => {
     const corpos = servidor();
     renderizar();
     preencher();
@@ -155,7 +155,7 @@ describe("Criar conta: Termos e Política de Privacidade", () => {
       senha: "exemplo123",
       telefone: null,
       aceita_termos: true,
-      versao_termos: "1.0",
+      versao_termos: "1.1",
     });
   });
 

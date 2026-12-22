@@ -14,9 +14,9 @@ const mostrar = (documento) =>
   );
 
 describe("textos publicados", () => {
-  it("a versão da tela é a 1.0, a mesma que o servidor confere no aceite", () => {
-    expect(PUBLICACAO.versao).toBe("1.0");
-    expect(versaoDosTermos()).toBe("1.0");
+  it("a versão da tela é a 1.1, a mesma dos dois textos", () => {
+    expect(PUBLICACAO.versao).toBe("1.1");
+    expect(versaoDosTermos()).toBe("1.1");
   });
 
   describe.each([
@@ -38,7 +38,7 @@ describe("textos publicados", () => {
 
       expect(abertura[0]).toEqual({ tipo: "titulo", nivel: 1, texto: titulo });
       expect(abertura[1].linhas[0]).toBe(
-        "Versão 1.0, de 21 de dezembro de 2026. Vale a partir da publicação.",
+        "Versão 1.1, de 22 de dezembro de 2026. Vale a partir da publicação.",
       );
       expect(lista).toHaveLength(quantas);
       expect(new Set(lista.map((s) => s.id)).size).toBe(quantas);
@@ -128,6 +128,24 @@ describe("textos publicados", () => {
     expect(privacidade.texto).toContain("| Google (Entrar com o Google) |");
     expect(privacidade.texto).toContain("Quem entra só com o Google não tem senha no LivePet");
     expect(privacidade.texto).toContain("Excluir a conta no LivePet não exclui a sua conta Google;");
+  });
+
+  it("a política diz o que o LivePet guarda da conta Google e onde tirar o acesso", () => {
+    const { privacidade } = DOCUMENTOS;
+    expect(privacidade.texto).toContain("O LivePet guarda o nome, o e-mail e o código, e não guarda a foto.");
+    expect(privacidade.texto).toContain("use a página de gerenciamento de conexões da sua conta Google.");
+    expect(privacidade.texto).not.toContain("página de segurança da sua conta Google");
+  });
+
+  it("os textos dizem as duas regras da conta: não junta conta com senha ao Google e exclui só com entrada recente", () => {
+    const { termos, privacidade } = DOCUMENTOS;
+    const prazo =
+      "Por segurança, a exclusão só vale para quem entrou há até 10 minutos; se passou, a tela pede para entrar de novo.";
+    expect(termos.texto).toContain(
+      "- Se o seu e-mail já tem conta com senha, o LivePet não junta essa conta com o Google. Entre com e-mail e senha.",
+    );
+    expect(termos.texto).toContain(prazo);
+    expect(privacidade.texto).toContain(prazo);
   });
 
   it("os dois textos dizem o mesmo prazo para as cópias de segurança: até 30 dias", () => {
