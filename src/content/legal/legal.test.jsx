@@ -99,10 +99,50 @@ describe("textos publicados", () => {
 
   it("o que a clínica vê antes da aprovação do vínculo está descrito igual nos dois textos", () => {
     expect(DOCUMENTOS.privacidade.texto).toContain(
-      "- para pedir vínculo, precisam do código do pet (o do link ou do QR code). Antes da sua resposta, veem só o nome e a espécie do pet.",
+      "- para pedir vínculo, precisam do código do pet (o do link ou do QR code). Antes da sua resposta, veem só o nome e a espécie do pet;",
     );
     expect(DOCUMENTOS.termos.texto).toContain(
       "- **Clínicas aprovadas** só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar. Para pedir o vínculo, precisam do código do pet (o do link ou do QR code) e, antes da sua resposta, veem só o nome e a espécie do pet. Você pode desfazer o vínculo em Meus Pets, e a clínica deixa de ver o cadastro e o histórico do pet.",
     );
+  });
+
+  it("os dois textos dizem que a conta pode ser excluída no Perfil e o que fica com a clínica", () => {
+    const { termos, privacidade } = DOCUMENTOS;
+    expect(termos.texto).toContain("Você também pode excluir a conta no Perfil, em **Excluir conta**.");
+    expect(termos.texto).toContain("Os atendimentos que uma clínica registrou ficam com a clínica");
+    expect(privacidade.texto).toContain("| Excluir a conta e os dados dela | Perfil, em Excluir conta |");
+    expect(privacidade.texto).toContain("**Ao excluir a conta:** saem a conta, os pets,");
+    expect(privacidade.texto).toContain("Ficam os atendimentos que uma clínica registrou");
+    // O que valia antes do botão existir não pode continuar no texto.
+    for (const { texto } of [termos, privacidade]) {
+      expect(texto).not.toContain("Ainda não há botão para excluir a conta");
+    }
+    expect(privacidade.texto).not.toMatch(/ainda não dá para fazer no site:\*\* excluir a conta/);
+  });
+
+  it("os dois textos falam da entrada com o Google e que excluir a conta não exclui a conta Google", () => {
+    const { termos, privacidade } = DOCUMENTOS;
+    expect(termos.texto).toContain("- Você pode criar a conta ou entrar com o Google.");
+    expect(termos.texto).toContain("Quem entra só com o Google não usa senha do LivePet.");
+    expect(termos.texto).toContain("Excluir a conta do LivePet não exclui a sua conta Google.");
+    expect(privacidade.texto).toContain("| Google (Entrar com o Google) |");
+    expect(privacidade.texto).toContain("Quem entra só com o Google não tem senha no LivePet");
+    expect(privacidade.texto).toContain("Excluir a conta no LivePet não exclui a sua conta Google;");
+  });
+
+  it("os dois textos dizem o mesmo prazo para as cópias de segurança: até 30 dias", () => {
+    const { termos, privacidade } = DOCUMENTOS;
+    expect(privacidade.texto).toContain(
+      "| Cópias de segurança | Quando você exclui a conta, os dados saem do sistema que está em uso. Cópias de segurança podem guardar esses dados por até **30 dias**.",
+    );
+    expect(privacidade.texto).toContain('saem do sistema; veja a linha "Cópias de segurança" |');
+    expect(privacidade.texto).toContain("e as cópias de segurança por até 30 dias.");
+    expect(termos.texto).toContain("e cópias de segurança guardam dados por até 30 dias.");
+    // Um prazo só: nenhuma frase de cópias com outro número de dias.
+    for (const { texto } of [termos, privacidade]) {
+      const prazos = [...texto.matchAll(/cópias? de segurança[^.|]*?por até \**(\d+) dias/gi)].map((m) => m[1]);
+      expect(prazos.length).toBeGreaterThan(0);
+      expect(new Set(prazos)).toEqual(new Set(["30"]));
+    }
   });
 });
