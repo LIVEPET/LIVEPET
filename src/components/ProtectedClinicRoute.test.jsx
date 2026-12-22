@@ -13,6 +13,7 @@ const renderClinicAt = (path) =>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/clinica/entrar" element={<p>Tela de login da clinica</p>} />
+        <Route path="/clinica/aguardando" element={<p>Sala de espera da clinica</p>} />
         <Route element={<ProtectedClinicRoute />}>
           <Route path="/clinica" element={<p>Painel da clinica</p>} />
           <Route path="/clinica/agenda" element={<p>Agenda da clinica</p>} />
@@ -48,6 +49,28 @@ describe("ProtectedClinicRoute (Issue #56)", () => {
 
   it("permite acesso a rota /clinica/agenda quando a clinica esta autenticada", () => {
     useClinicAuth.mockReturnValue({ status: "authenticated" });
+    renderClinicAt("/clinica/agenda");
+    expect(screen.getByText("Agenda da clinica")).toBeTruthy();
+  });
+
+  it.each([
+    ["aguardando", "/clinica"],
+    ["aguardando", "/clinica/agenda"],
+    ["recusada", "/clinica"],
+    ["situacao-nova", "/clinica/agenda"],
+  ])("cadastro com conferencia %s nao abre %s e vai para a sala de espera", (situacao, path) => {
+    useClinicAuth.mockReturnValue({ status: "authenticated", clinic: { id: 7, conferencia: { situacao } } });
+    renderClinicAt(path);
+    expect(screen.getByText("Sala de espera da clinica")).toBeTruthy();
+    expect(screen.queryByText("Painel da clinica")).toBeNull();
+    expect(screen.queryByText("Agenda da clinica")).toBeNull();
+  });
+
+  it.each([
+    ["aprovada", { id: 7, conferencia: { situacao: "aprovada" } }],
+    ["sem conferencia (servidor antigo)", { id: 7 }],
+  ])("clinica %s abre o painel", (_, clinic) => {
+    useClinicAuth.mockReturnValue({ status: "authenticated", clinic });
     renderClinicAt("/clinica/agenda");
     expect(screen.getByText("Agenda da clinica")).toBeTruthy();
   });

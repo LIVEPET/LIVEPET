@@ -23,6 +23,7 @@ import Logo from "@/components/Logo";
 import loginDesktop from "@/assets/login-tutores-desktop.webp";
 import loginMobile from "@/assets/login-tutores-mobile.webp";
 import { authService } from "@/services/api";
+import { versaoDosTermos } from "@/content/legal";
 
 // O login com Google ainda não existe na API. O botão só aparece quando
 // VITE_GOOGLE_LOGIN="true" estiver configurado, para não exibir algo que
@@ -116,10 +117,13 @@ const Login = () => {
     setLoading(true);
     try {
       if (tab === "signup") {
+        // Sem texto final e versão, o pedido segue sem os campos do aceite.
+        const versaoTermos = versaoDosTermos();
         await authService.register({
           nome: name,
           email,
           senha: password,
+          ...(versaoTermos && { aceita_termos: true, versao_termos: versaoTermos }),
         });
         toast.success("Conta criada com sucesso!", {
           description: "Sua conta foi criada e sua sessão já está iniciada.",
@@ -135,6 +139,10 @@ const Login = () => {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erro";
+      // Recusa do aceite pelo servidor aparece também junto da caixa.
+      if (tab === "signup" && err?.status === 422 && /termos|política de privacidade/i.test(msg)) {
+        setErrors({ terms: msg });
+      }
       toast.error("Não foi possível continuar", { description: msg });
     } finally {
       setLoading(false);
@@ -361,6 +369,8 @@ const Login = () => {
                       id="terms"
                       className="mt-0.5"
                       checked={acceptedTerms}
+                      aria-invalid={Boolean(errors.terms)}
+                      aria-describedby={errors.terms ? "terms-error" : undefined}
                       onCheckedChange={(checked) => {
                         setAcceptedTerms(checked === true);
                         clearError("terms");
@@ -368,17 +378,33 @@ const Login = () => {
                     />
                     <span>
                       Aceito os{" "}
-                      <a href="#" className="font-medium text-primary">
+                      {/* Outra aba: o que já foi digitado continua aqui. */}
+                      <Link
+                        to="/termos"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-describedby="abre-nova-aba"
+                      >
                         Termos
-                      </a>{" "}
+                      </Link>{" "}
                       e a{" "}
-                      <a href="#" className="font-medium text-primary">
+                      <Link
+                        to="/privacidade"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary underline-offset-2 hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        aria-describedby="abre-nova-aba"
+                      >
                         Política de Privacidade
-                      </a>
+                      </Link>
                       .
                     </span>
                   </label>
                   <FieldError id="terms-error" message={errors.terms} />
+                  <span id="abre-nova-aba" hidden>
+                    Abre em nova aba
+                  </span>
                 </div>
               )}
 

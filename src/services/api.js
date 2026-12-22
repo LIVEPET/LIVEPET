@@ -243,9 +243,11 @@ async function apiFetch(endpoint, options = {}) {
 export const authService = {
   /**
    * Cadastra um novo tutor no banco Neon
-   * @param {{ nome: string, email: string, senha: string, telefone?: string }} data
+   * O aceite dos Termos só vai quando há versão final (ver content/legal).
+   * @param {{ nome: string, email: string, senha: string, telefone?: string,
+   *   aceita_termos?: boolean, versao_termos?: string }} data
    */
-  async register({ nome, email, senha, telefone = null }) {
+  async register({ nome, email, senha, telefone = null, aceita_termos, versao_termos }) {
     const user = await apiFetch("/api/v1/auth/register", {
       method: "POST",
       body: {
@@ -253,6 +255,7 @@ export const authService = {
         email: email.trim().toLowerCase(),
         senha,
         telefone: telefone ? telefone.trim() : null,
+        ...(versao_termos && { aceita_termos, versao_termos }),
       },
     });
 
@@ -528,7 +531,8 @@ export const petsService = {
   },
 
   /**
-   * Lista solicitações de vínculo de clínicas pendentes para os pets do tutor
+   * Lista os pedidos de vínculo das clínicas para os pets do tutor, em qualquer situação
+   * (pendente, aprovado, recusado, desfeito ou cancelado)
    */
   async listClinicLinkRequests() {
     return apiFetch("/api/v1/pets/solicitacoes-clinica");
@@ -541,6 +545,15 @@ export const petsService = {
     return apiFetch(`/api/v1/pets/solicitacoes-clinica/${requestId}/responder`, {
       method: "POST",
       body: { acao: action },
+    });
+  },
+
+  /**
+   * O tutor desfaz um vínculo aprovado: a clínica deixa de ver os dados do pet
+   */
+  async undoClinicLink(requestId) {
+    return apiFetch(`/api/v1/pets/solicitacoes-clinica/${requestId}/desfazer`, {
+      method: "POST",
     });
   },
 };
@@ -806,11 +819,28 @@ export const clinicService = {
   },
 
   /**
-   * Exclui um agendamento do banco de dados
+   * Arquiva um atendimento: ele sai da agenda e das listas e continua guardado
    */
   async deleteAppointment(id) {
     return apiFetch(`/api/clinicas/atendimentos/${id}`, {
       method: "DELETE",
+    });
+  },
+
+  /**
+   * Lista os atendimentos arquivados da clínica
+   */
+  async listArchivedAppointments() {
+    return apiFetch("/api/clinicas/agendamentos/arquivados");
+  },
+
+  /**
+   * Restaura um atendimento arquivado. Com paciente: true, pede ao servidor
+   * os outros atendimentos da mesma ficha arquivados na mesma hora.
+   */
+  async restoreAppointment(id, { paciente = false } = {}) {
+    return apiFetch(`/api/clinicas/agendamentos/${id}/restaurar${paciente ? "?paciente=true" : ""}`, {
+      method: "POST",
     });
   },
 
@@ -832,10 +862,11 @@ export const clinicService = {
   },
 
   /**
-   * Remove paciente e seus registros da clínica
+   * Arquiva o paciente: os atendimentos dele saem das listas e continuam guardados.
+   * O número é o de um atendimento da ficha; com { pet: true } é o do pet cadastrado, com vínculo aprovado.
    */
-  async deletePatient(id) {
-    return apiFetch(`/api/clinicas/pacientes/${id}`, {
+  async deletePatient(id, { pet = false } = {}) {
+    return apiFetch(`/api/clinicas/pacientes/${id}${pet ? "?pet=true" : ""}`, {
       method: "DELETE",
     });
   },

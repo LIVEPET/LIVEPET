@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams, Outlet } from "react-router-dom";
 import {
   Stethoscope,
@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import PetSelector from "@/components/pets/PetSelector";
 import PetPanel from "@/components/pets/PetPanel";
+import ClinicAccess from "@/components/pets/ClinicAccess";
 import { getVaxStatus, latestPerVaccine, parseDay } from "@/components/pets/vaccineStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { clinicasComAcesso } from "@/lib/clinicProtecoes";
 import { petsService } from "@/services/api";
 import { compressImage } from "@/lib/image";
 import { readUserJSON, writeUserJSON } from "@/lib/userStorage";
@@ -153,29 +155,37 @@ const Pets = () => {
     [],
   );
 
+  // Guarda os pedidos em qualquer situação: os pendentes viram aviso, os aprovados viram a lista de acesso.
+  const naTela = useRef(true);
+  const loadClinicRequests = useCallback(
+    () =>
+      petsService
+        .listClinicLinkRequests()
+        .then((data) => {
+          if (naTela.current && Array.isArray(data)) setClinicRequests(data);
+        })
+        .catch(() => {}),
+    [],
+  );
+
   useEffect(() => {
-    let isMounted = true;
+    naTela.current = true;
 
     loadPets();
-
-    petsService
-      .listClinicLinkRequests()
-      .then((data) => {
-        if (isMounted && Array.isArray(data)) {
-          setClinicRequests(data.filter((r) => r.status === "pendente"));
-        }
-      })
-      .catch(() => {});
+    loadClinicRequests();
 
     return () => {
-      isMounted = false;
+      naTela.current = false;
     };
-  }, [loadPets]);
+  }, [loadPets, loadClinicRequests]);
+
+  const pendingRequests = useMemo(() => clinicRequests.filter((r) => r.status === "pendente"), [clinicRequests]);
 
   const handleRespondClinicRequest = async (requestId, action) => {
     try {
-      await petsService.respondClinicLinkRequest(requestId, action);
-      setClinicRequests((prev) => prev.filter((r) => r.id !== requestId));
+      const resposta = await petsService.respondClinicLinkRequest(requestId, action);
+      const situacao = resposta?.status || (action === "aprovar" ? "aprovado" : "recusado");
+      setClinicRequests((prev) => prev.map((r) => (r.id === requestId ? { ...r, ...resposta, status: situacao } : r)));
       if (action === "aprovar") {
         toast.success(
           "Vínculo aprovado. A clínica agora pode registrar atendimentos no prontuário do pet.",
@@ -298,9 +308,9 @@ const Pets = () => {
     <div className="min-h-screen bg-background pb-12">
       <div className="container max-w-5xl px-3 pt-3 sm:px-8 sm:pt-4">
         {/* Notificações de Vínculo Clínico Pendente para o Tutor */}
-        {clinicRequests.length > 0 && (
+        {pendingRequests.length > 0 && (
           <div className="mx-auto my-6 max-w-4xl space-y-3">
-            {clinicRequests.map((req) => (
+            {pendingRequests.map((req) => (
               <div
                 key={req.id}
                 className="flex flex-col gap-4 rounded-3xl border border-primary/30 bg-primary-soft/50 p-5 shadow-soft backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between animate-pop-in"
@@ -382,6 +392,15 @@ const Pets = () => {
                   onToggleFavorite={() => toggleFavorite(selected.id)}
                   onUpdatePhoto={handleUpdatePhoto}
                   onDelete={() => setDeleteTarget(selected)}
+                />
+              )}
+
+              {selected && (
+                <ClinicAccess
+                  key={`acesso-${selected.id}`}
+                  pet={selected}
+                  vinculos={clinicasComAcesso(clinicRequests, selected.id)}
+                  onRecarregar={loadClinicRequests}
                 />
               )}
 

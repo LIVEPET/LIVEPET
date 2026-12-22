@@ -16,6 +16,8 @@ export const load = {
   Profile: () => import("@/pages/Profile"),
   EditProfile: () => import("@/pages/EditProfile"),
   NotFound: () => import("@/pages/NotFound"),
+  Termos: () => import("@/pages/Termos"),
+  Privacidade: () => import("@/pages/Privacidade"),
 };
 
 export const Login = lazy(load.Login);
@@ -32,9 +34,12 @@ export const PetCard = lazy(load.PetCard);
 export const Profile = lazy(load.Profile);
 export const EditProfile = lazy(load.EditProfile);
 export const NotFound = lazy(load.NotFound);
+export const Termos = lazy(load.Termos);
+export const Privacidade = lazy(load.Privacidade);
 
 export const ClinicRoot = lazy(() => import("@/pages/Clinic/ClinicRoot"));
 export const ClinicLogin = lazy(() => import("@/pages/Clinic/ClinicLogin"));
+export const ClinicAguardando = lazy(() => import("@/pages/Clinic/ClinicAguardando"));
 export const ClinicLayout = lazy(() => import("@/pages/Clinic/ClinicLayout"));
 export const ClinicDashboard = lazy(() => import("@/pages/Clinic/ClinicDashboard"));
 export const ClinicPatients = lazy(() => import("@/pages/Clinic/ClinicPatients"));

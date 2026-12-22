@@ -48,3 +48,11 @@
 - Autora ou autor: RDNE Stock project (no Pexels)
 - Licença: Pexels License (https://www.pexels.com/license/), lida na página da foto em 15/12/2026
 - Recorte quadrado de 1067 px. Usada na abertura do Pedigree para quem não entrou na conta. Não apresentar as pessoas como clientes, depoimento ou alguém que recomenda o produto.
+
+`entrada-clinica-celular.webp` e `entrada-clinica-computador.webp`
+
+- Foto real: https://www.pexels.com/photo/veterinarian-hugging-a-dog-7468980/
+- Autora ou autor: Mikhail Nilov (https://www.pexels.com/@mikhail-nilov/)
+- Licença: Pexels License (https://www.pexels.com/license/)
+- Recortes sem a etiqueta da manga; não trocar por um recorte mais largo.
+- Não apresentar a pessoa como cliente, parceiro, depoimento ou alguém que recomenda o produto.

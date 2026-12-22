@@ -21,7 +21,7 @@ const open = (path = "/clinica/agenda") => render(
   </Routes></MemoryRouter></ClinicProvider></ClinicAuthProvider>,
 );
 const submit = () => {
-  fireEvent.change(screen.getByLabelText("E-mail profissional"), { target: { value: "CLINICA@EXAMPLE.COM" } });
+  fireEvent.change(screen.getByLabelText("E-mail da clínica"), { target: { value: "CLINICA@EXAMPLE.COM" } });
   fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "Senha123" } });
   fireEvent.click(screen.getByRole("button", { name: "Entrar no painel" }));
 };
@@ -35,13 +35,13 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstub
 describe("Autenticação da clínica — issue #61", () => {
   it.each(["/clinica", "/clinica/agenda", "/clinica/pacientes", "/clinica/perfil", "/clinica/internacao"])("protege %s sem sessão", async (path) => {
     open(path);
-    expect(await screen.findByRole("heading", { name: "Acesso da clínica" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Que bom ver sua clínica por aqui" })).toBeInTheDocument();
     expect(screen.queryByText("Página reservada")).not.toBeInTheDocument();
   });
   it("envia credenciais, mostra carregamento e só libera a página após validar a sessão", async () => {
     const login = deferred(); const profile = deferred();
     fetch.mockImplementation((url) => url.endsWith("/login") ? login.promise : url.endsWith("/perfil") ? profile.promise : Promise.resolve(response([])));
-    open(); await screen.findByText("Acesso da clínica"); submit();
+    open(); await screen.findByText("Que bom ver sua clínica por aqui"); submit();
     expect(screen.getByRole("button", { name: /Entrando/ })).toBeDisabled();
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ email: "clinica@example.com", senha: "Senha123" });
     await act(async () => login.resolve(response({ access_token: token(), clinica: clinic })));
@@ -54,7 +54,7 @@ describe("Autenticação da clínica — issue #61", () => {
     setStoredAuth("token-tutor", { id: 1 });
     fetch.mockResolvedValue(response({ detail: "E-mail ou senha incorretos." }, 401));
     open("/clinica/entrar"); submit();
-    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha incorretos.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha não conferem. Tente de novo.");
     expect(localStorage.getItem("livepet_access_token")).toBe("token-tutor");
   });
   it("restaura a sessão após recarregar e envia somente o token da clínica", async () => {
@@ -65,13 +65,13 @@ describe("Autenticação da clínica — issue #61", () => {
   });
   it.each(["inválido", token({ role: "tutor" }), token({ exp: 1 })])("rejeita token inválido, de tutor ou expirado: %s", async (access) => {
     setStoredClinicAuth(access, clinic); open();
-    await screen.findByText("Acesso da clínica");
+    await screen.findByText("Que bom ver sua clínica por aqui");
     expect(localStorage.getItem("livepet_clinic_access_token")).toBeNull();
   });
   it.each([401, 403])("revoga sessão rejeitada pela API com %s", async (status) => {
     setStoredClinicAuth(token(), clinic); setStoredAuth("tutor", { id: 1 });
     fetch.mockResolvedValue(response({ detail: "Sessão inválida" }, status)); open();
-    await screen.findByText("Acesso da clínica");
+    await screen.findByText("Que bom ver sua clínica por aqui");
     expect(localStorage.getItem("livepet_current_clinic")).toBeNull();
     expect(localStorage.getItem("livepet_access_token")).toBe("tutor");
   });
@@ -87,7 +87,7 @@ describe("Autenticação da clínica — issue #61", () => {
     localStorage.setItem("livepet_clinic_data_7", JSON.stringify({ patients: [{ id: 1, name: "Luna" }] }));
     open(); await screen.findByText("Página reservada");
     fireEvent.click(screen.getByRole("button", { name: "Sair da conta" }));
-    await screen.findByText("Acesso da clínica");
+    await screen.findByText("Que bom ver sua clínica por aqui");
     expect(localStorage.getItem("livepet_clinic_access_token")).toBeNull();
     expect(localStorage.getItem("livepet_current_clinic")).toBeNull();
     expect(localStorage.getItem("livepet_clinic_data_7")).toBeNull();
@@ -98,19 +98,19 @@ describe("Autenticação da clínica — issue #61", () => {
     await act(async () => {});
     expect(screen.getByText("Página reservada")).toBeInTheDocument();
     await act(async () => vi.advanceTimersByTime(2100));
-    expect(screen.getByText("Acesso da clínica")).toBeInTheDocument();
+    expect(screen.getByText("Que bom ver sua clínica por aqui")).toBeInTheDocument();
   });
   it("acompanha logout em outra aba", async () => {
     setStoredClinicAuth(token(), clinic); open(); await screen.findByText("Página reservada");
     act(() => { localStorage.removeItem("livepet_clinic_access_token"); window.dispatchEvent(new StorageEvent("storage", { key: "livepet_clinic_access_token" })); });
-    await screen.findByText("Acesso da clínica");
+    await screen.findByText("Que bom ver sua clínica por aqui");
   });
   it("uma resposta atrasada não restaura o perfil depois do logout", async () => {
     const pending = deferred(); setStoredClinicAuth(token(), clinic);
     fetch.mockImplementation((url) => url.endsWith("/perfil") ? pending.promise : Promise.resolve(response([])));
     open(); act(() => clinicService.logout());
     await act(async () => pending.resolve(response(clinic)));
-    await screen.findByText("Acesso da clínica");
+    await screen.findByText("Que bom ver sua clínica por aqui");
     expect(localStorage.getItem("livepet_current_clinic")).toBeNull();
     expect(screen.queryByText("Página reservada")).not.toBeInTheDocument();
   });

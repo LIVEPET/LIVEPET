@@ -2,12 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClinicProvider, STORAGE_KEY } from "@/contexts/ClinicContext";
+import { clinicService } from "@/services/api";
 import { openAppointmentMenu, stubRadixForJsdom } from "@/test/clinicTestUtils";
 import ClinicNewAppointment from "./ClinicNewAppointment";
 import ClinicEditAppointment from "./ClinicEditAppointment";
 import ClinicSchedule from "./ClinicSchedule";
 
-// Edição e exclusão de agendamentos pela agenda (#62 e refatoração de rotas dedicadas).
+// Edição e arquivamento de agendamentos pela agenda (#62 e refatoração de rotas dedicadas).
 
 vi.mock("@/services/api", () => ({
   getClinicAuthToken: () => null,
@@ -73,7 +74,7 @@ beforeEach(() => {
   seed();
 });
 
-describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedicadas)", () => {
+describe("ClinicSchedule — editar e arquivar agendamento (#62 e páginas dedicadas)", () => {
   it("abre a página de edição com dados preenchidos, salva o novo horário e reflete na lista", async () => {
     renderSchedule();
 
@@ -121,25 +122,28 @@ describe("ClinicSchedule — editar e excluir agendamento (#62 e páginas dedica
     expect(screen.getByLabelText("Pet")).toHaveValue("");
   });
 
-  it("excluir pede confirmação inline e só remove depois do 'Excluir'", async () => {
+  it("arquivar pede confirmação inline; sem servidor, o atendimento continua na agenda", async () => {
     renderSchedule();
 
     openAppointmentMenu("Thor");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Thor" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Arquivar atendimento de Thor" }));
     const confirm = await screen.findByRole("alertdialog");
-    expect(within(confirm).getByText("Excluir este atendimento?")).toBeInTheDocument();
+    expect(within(confirm).getByText("Arquivar este atendimento?")).toBeInTheDocument();
+    expect(within(confirm).getByText(/continua guardado/)).toBeInTheDocument();
 
     fireEvent.click(within(confirm).getByRole("button", { name: "Manter" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByText("Thor")).toBeInTheDocument();
 
     openAppointmentMenu("Thor");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir atendimento de Thor" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Arquivar atendimento de Thor" }));
     const confirm2 = await screen.findByRole("alertdialog");
-    fireEvent.click(within(confirm2).getByRole("button", { name: "Excluir" }));
+    fireEvent.click(within(confirm2).getByRole("button", { name: "Arquivar" }));
 
-    await waitFor(() => expect(screen.queryByText("Thor")).not.toBeInTheDocument());
-    expect(screen.getByText("Nenhum atendimento hoje")).toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).appointments).toEqual([]);
+    // Sem o ok do servidor nada é arquivado: o atendimento continua na agenda e no navegador.
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByText("Thor")).toBeInTheDocument();
+    expect(clinicService.deleteAppointment).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)).appointments).toHaveLength(1);
   });
 });

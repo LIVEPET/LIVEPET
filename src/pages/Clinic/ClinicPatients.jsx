@@ -2,20 +2,30 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  Archive,
   CheckCircle2,
   Edit3,
   FileBadge,
   FileText,
   Link2,
+  LoaderCircle,
   MoreHorizontal,
   PawPrint,
   Phone,
   Search,
   ShieldCheck,
   Syringe,
-  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +79,8 @@ import {
   WeightTable,
 } from "./PatientVitals";
 import { dateBR, phoneBR } from "@/lib/clinicFormat";
+import { ARQUIVAR, erroDoPedidoDeVinculo, lerCodigoDoPet } from "@/lib/clinicProtecoes";
+import { ArchivedButton, ArchivedSheet } from "./ClinicArchived";
 
 const vaccineLabel = (upToDate) => {
   if (upToDate === true) return "Vacinas em dia";
@@ -93,8 +105,10 @@ const ClinicPatients = () => {
     appointments,
     profile,
     updatePatient,
-    deletePatient,
+    archivePatient,
+    restoreAppointments,
     linkPatientWithLivePet,
+    refreshData,
     updateAppointmentExam,
     addPatientVaccine,
   } = useClinic();
@@ -142,14 +156,18 @@ const ClinicPatients = () => {
   // Espécies sincronizadas do banco de dados
   const [dbSpecies, setDbSpecies] = useState(["Cão", "Gato", "Ave", "Roedor", "Réptil", "Outro"]);
 
-  // Estados de Exclusão de Paciente
-  const [patientToDelete, setPatientToDelete] = useState(null);
+  // Arquivar paciente: o pedido de confirmação, o envio ao servidor e a lista de arquivados
+  const [patientToArchive, setPatientToArchive] = useState(null);
+  const [archiveAsk, setArchiveAsk] = useState(false);
+  const [archivingPatient, setArchivingPatient] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   // Estados do Vínculo com Pet Oficial do Tutor
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkPetId, setLinkPetId] = useState("");
   const [linkMessage, setLinkMessage] = useState("");
   const [isLinking, setIsLinking] = useState(false);
+  const [linkError, setLinkError] = useState("");
 
   // Busca espécies do banco de dados na inicialização
   useEffect(() => {
@@ -195,8 +213,46 @@ const ClinicPatients = () => {
     [patients, query, species, breed],
   );
 
+  const askArchivePatient = (patient) => {
+    setPatientToArchive(patient);
+    setArchiveAsk(true);
+  };
+
+  // O paciente só sai da lista depois que o servidor confirma. O aviso traz "Desfazer".
+  const confirmArchivePatient = async () => {
+    const p = patientToArchive;
+    if (!p || archivingPatient) return;
+    setArchivingPatient(true);
+    const resposta = await archivePatient(p.id);
+    setArchivingPatient(false);
+    setArchiveAsk(false);
+    if (!resposta?.ok) return;
+    if (String(selectedId) === String(p.id)) setSelectedId(null);
+    const tinhaVinculo = Boolean(p.linked_pet_id);
+    toast(`Paciente ${p.name} arquivado`, {
+      description: tinhaVinculo
+        ? "Está na lista de arquivados. O vínculo com o tutor foi encerrado."
+        : "Está na lista de arquivados.",
+      duration: 10000,
+      action: {
+        label: "Desfazer",
+        onClick: async () => {
+          const volta = await restoreAppointments(resposta.appointmentIds, { paciente: true });
+          if (!volta?.ok) return;
+          toast.success(
+            `${p.name} voltou para a lista de pacientes.`,
+            tinhaVinculo
+              ? { description: "O vínculo com o tutor não voltou: faça um novo pedido e espere o tutor aprovar." }
+              : undefined,
+          );
+        },
+      },
+    });
+  };
+
   const handleOpenLink = () => {
     setLinkPetId("");
+    setLinkError("");
     setLinkMessage(
       `Olá! A clínica gostaria de vincular o prontuário do seu pet ${selected?.name} para acompanhamento veterinário integrado.`,
     );
@@ -205,30 +261,50 @@ const ClinicPatients = () => {
 
   const handleSubmitLink = async (e) => {
     e.preventDefault();
-    if (!linkPetId.trim()) {
-      toast.error("Informe o ID do Pet ou o código/token público.");
+    if (isLinking) return;
+    // Só o código do QR vale: sozinho ou dentro do link do cartão colado.
+    const lido = lerCodigoDoPet(linkPetId);
+    if (lido.erro) {
+      setLinkError(lido.erro);
+      document.getElementById("linkPetId")?.focus();
       return;
     }
+    setLinkError("");
     setIsLinking(true);
-    const res = await linkPatientWithLivePet(selected.id, linkPetId.trim(), linkMessage.trim());
+    const res = await linkPatientWithLivePet(selected.id, lido.codigo, linkMessage.trim());
     setIsLinking(false);
 
     if (res.success) {
-      toast.success(
-        "Solicitação de vínculo enviada ao tutor! Assim que aprovada, os dados oficiais e foto serão sincronizados automaticamente.",
-      );
+      if (res.data?.status === "aprovado") {
+        // O servidor devolve o vínculo que já existe, sem criar outro pedido.
+        toast.success(
+          res.data?.pet_name ? `${res.data.pet_name} já está vinculado à clínica.` : "Este pet já está vinculado à clínica.",
+          { description: "O tutor já tinha aprovado. Nenhum pedido novo foi enviado." },
+        );
+        refreshData?.();
+      } else {
+        // Antes de o tutor aprovar, o servidor só devolve nome e espécie (e pode não devolver nada).
+        const pet = [res.data?.pet_name, res.data?.pet_species].filter(Boolean).join(", ");
+        toast.success(pet ? `Pedido enviado ao tutor de ${pet}.` : "Pedido enviado ao tutor.", {
+          description: "Os dados e a foto do pet só aparecem aqui depois que o tutor aprovar.",
+        });
+      }
       setLinkOpen(false);
     } else {
-      toast.error(res.error || "Não foi possível enviar a solicitação.");
+      setLinkError(erroDoPedidoDeVinculo({ status: res.status, message: res.error }));
+      document.getElementById("linkPetId")?.focus();
     }
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <Badge className="mb-2 bg-primary-soft text-primary hover:bg-primary-soft">Pacientes</Badge>
-        <h1 className="font-display text-3xl font-bold">Pacientes e histórico</h1>
-        <p className="text-muted-foreground">Consulte prontuários, vacinas e alertas clínicos.</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <Badge className="mb-2 bg-primary-soft text-primary hover:bg-primary-soft">Pacientes</Badge>
+          <h1 className="font-display text-3xl font-bold">Pacientes e histórico</h1>
+          <p className="text-muted-foreground">Consulte prontuários, vacinas e alertas clínicos.</p>
+        </div>
+        <ArchivedButton onClick={() => setArchivedOpen(true)} />
       </div>
 
       <ClinicDataStatus hasData={patients.length > 0} />
@@ -375,10 +451,10 @@ const ClinicPatients = () => {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm text-destructive focus:bg-destructive/10 focus:text-destructive"
-                      onSelect={() => setPatientToDelete(p)}
+                      className="min-h-11 cursor-pointer gap-2.5 rounded-xl px-3 text-sm"
+                      onSelect={() => askArchivePatient(p)}
                     >
-                      <Trash2 className="h-4 w-4" /> Excluir paciente
+                      <Archive className="h-4 w-4" /> Arquivar paciente
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -394,9 +470,10 @@ const ClinicPatients = () => {
           {selected && (
             <>
               <SheetHeader className="text-left">
-                <div className="flex items-center justify-between gap-2">
-                  <SheetTitle className="font-display text-2xl">{selected.name}</SheetTitle>
-                  <div className="flex items-center gap-2">
+                {/* Folga à direita: o X de fechar a ficha fica neste canto. */}
+                <div className="flex items-center justify-between gap-2 pr-9">
+                  <SheetTitle className="min-w-0 break-words font-display text-2xl">{selected.name}</SheetTitle>
+                  <div className="flex shrink-0 items-center gap-2">
                     <Button
                       variant="outline"
                       size="sm"
@@ -408,10 +485,11 @@ const ClinicPatients = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 gap-1.5 rounded-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
-                      onClick={() => setPatientToDelete(selected)}
+                      className="cp-toque h-8 gap-1.5 rounded-full text-xs"
+                      aria-label={`Arquivar paciente ${selected.name}`}
+                      onClick={() => askArchivePatient(selected)}
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Excluir
+                      <Archive className="h-3.5 w-3.5" /> Arquivar
                     </Button>
                   </div>
                 </div>
@@ -611,18 +689,36 @@ const ClinicPatients = () => {
           <DialogHeader>
             <DialogTitle className="font-display">Vincular à conta LivePet</DialogTitle>
             <DialogDescription>
-              Informe o ID do Pet ou o código do QR Code público fornecido pelo tutor. O tutor receberá uma solicitação para aprovação.
+              Peça ao tutor o link do Cartão Animal do pet: é só tocar em "Copiar link" e enviar para você. O tutor
+              recebe o pedido e precisa aprovar.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmitLink} className="space-y-4">
+          <form onSubmit={handleSubmitLink} className="space-y-4" noValidate>
             <div className="space-y-1.5">
-              <Label htmlFor="linkPetId">ID do Pet ou Código Público</Label>
+              <Label htmlFor="linkPetId">Código do QR do pet</Label>
               <Input
                 id="linkPetId"
-                placeholder="Ex: 42 ou token do QR Code"
+                className="h-11"
+                placeholder="Cole o link do cartão ou o código"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={linkPetId}
-                onChange={(e) => setLinkPetId(e.target.value)}
+                aria-invalid={linkError ? true : undefined}
+                aria-describedby={linkError ? "linkPetId-erro linkPetId-ajuda" : "linkPetId-ajuda"}
+                onChange={(e) => {
+                  setLinkPetId(e.target.value);
+                  if (linkError) setLinkError("");
+                }}
               />
+              {linkError && (
+                <p id="linkPetId-erro" role="alert" className="cp-erro flex items-start gap-1.5 text-sm font-medium text-destructive">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {linkError}
+                </p>
+              )}
+              <p id="linkPetId-ajuda" className="text-xs text-muted-foreground">
+                Aceita o link inteiro do cartão ou só o código. O número do pet não serve.
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -639,7 +735,13 @@ const ClinicPatients = () => {
               <Button type="button" variant="outline" onClick={() => setLinkOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isLinking} className="gradient-primary text-primary-foreground">
+              <Button
+                type="submit"
+                disabled={isLinking}
+                aria-busy={isLinking || undefined}
+                className="cp-toque gap-2 gradient-primary text-primary-foreground"
+              >
+                {isLinking && <LoaderCircle className="h-4 w-4 animate-spin" />}
                 {isLinking ? "Enviando..." : "Enviar solicitação"}
               </Button>
             </DialogFooter>
@@ -647,53 +749,43 @@ const ClinicPatients = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Confirmação Inline de Exclusão de Paciente (Sem modais flutuantes) */}
-      {patientToDelete && (
-        <div
-          role="alertdialog"
-          aria-labelledby="confirm-delete-patient-title"
-          aria-describedby="confirm-delete-patient-desc"
-          className="fixed bottom-6 right-6 z-50 max-w-md rounded-2xl border border-destructive/40 bg-card p-5 shadow-lg space-y-3"
-        >
-          <div className="flex items-start gap-3">
-            <Trash2 className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <h4 id="confirm-delete-patient-title" className="text-sm font-semibold text-destructive">
-                Excluir paciente {patientToDelete.name}?
-              </h4>
-              <p id="confirm-delete-patient-desc" className="text-xs text-muted-foreground">
-                Tem certeza de que deseja remover o paciente <strong>{patientToDelete.name}</strong> (Tutor: {patientToDelete.tutor})? Os atendimentos e histórico serão removidos.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
+      {/* Confirmação de arquivar paciente: abre por cima também da ficha lateral */}
+      <AlertDialog
+        open={archiveAsk}
+        onOpenChange={(aberto) => {
+          if (!aberto && !archivingPatient) setArchiveAsk(false);
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 font-display">
+              <Archive className="h-5 w-5 shrink-0 text-primary" />
+              Arquivar paciente {patientToArchive?.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {patientToArchive?.tutor ? `Tutor: ${patientToArchive.tutor}. ` : ""}
+              {patientToArchive?.linked_pet_id ? ARQUIVAR.pacienteComVinculo : ARQUIVAR.pacienteSemVinculo}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:space-x-0">
+            <AlertDialogCancel className="cp-toque mt-0 h-11 rounded-full" disabled={archivingPatient}>
+              Manter
+            </AlertDialogCancel>
             <Button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setPatientToDelete(null)}
+              className="cp-toque h-11 gap-2 rounded-full"
+              disabled={archivingPatient}
+              aria-busy={archivingPatient || undefined}
+              onClick={confirmArchivePatient}
             >
-              Cancelar
+              {archivingPatient ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
+              {archivingPatient ? "Arquivando..." : "Arquivar paciente"}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              onClick={() => {
-                deletePatient(patientToDelete.id);
-                if (String(selectedId) === String(patientToDelete.id)) {
-                  setSelectedId(null);
-                }
-                const name = patientToDelete.name;
-                setPatientToDelete(null);
-                toast.success(`Paciente ${name} excluído com sucesso.`);
-              }}
-            >
-              Excluir paciente
-            </Button>
-          </div>
-        </div>
-      )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <ArchivedSheet open={archivedOpen} onOpenChange={setArchivedOpen} modo="pacientes" />
     </div>
   );
 };

@@ -63,7 +63,7 @@ const isServerId = (id) => Number.isInteger(Number(id)) && String(id).trim() !==
 // Envia uma alteração para a API e avisa a clínica se não der certo (#62).
 // A tela já foi atualizada de forma otimista; o aviso evita que a clínica
 // pense que salvou algo que não chegou ao servidor.
-const sincronizar = (acao, mensagem) => {
+const sincronizar = (acao, mensagem, aoFalhar) => {
   if (!clinicService.isAuthenticated()) return Promise.resolve(null);
   let promessa;
   try {
@@ -73,11 +73,16 @@ const sincronizar = (acao, mensagem) => {
   }
   return promessa.catch((err) => {
     toast.error(mensagem, { description: err?.message || "Verifique sua conexão e tente de novo." });
+    aoFalhar?.(err);
     return null;
   });
 };
 
 const AVISO_SEM_SERVIDOR = "Este registro ainda não está salvo no servidor.";
+const AVISO_ARQUIVO_INDISPONIVEL = "Arquivar ainda não está disponível. Nada foi alterado. Tente de novo mais tarde.";
+
+// O servidor responde 409 quando o registro mudou de situação (por exemplo, foi arquivado em outro aparelho).
+const mudouNoServidor = (err) => err?.status === 409;
 
 // Campos do atendimento na tela -> campos da API.
 const appointmentToApi = (a) => {
@@ -278,8 +283,14 @@ export const mapAndMergeAppointment = (a, localAppointments = []) => {
   return merged;
 };
 
+const temPeso = (peso) => Boolean(peso && peso !== "—");
+
 // Mescla pacientes vindos da API com os dados clínicos enriquecidos localmente (#213)
 export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
+  // Com vínculo aprovado, o peso e "vacinas em dia" podem vir do cadastro do tutor.
+  // weightFromServer guarda se o peso veio do servidor enquanto havia vínculo.
+  const temVinculo = apiPatient.linked_pet_id != null;
+  const marcaDoPeso = temVinculo ? temPeso(apiPatient.weight) : undefined;
   const localPatient = asArray(localPatients).find(
     (lp) =>
       String(lp.id) === String(apiPatient.id) ||
@@ -288,8 +299,20 @@ export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
   );
 
   if (!localPatient) {
-    return sanitizePatient(apiPatient);
+    return sanitizePatient({
+      ...apiPatient,
+      linked_pet_id: apiPatient.linked_pet_id ?? null,
+      photo: apiPatient.photo ?? null,
+      weightFromServer: marcaDoPeso,
+    });
   }
+
+  // O vínculo acabou: o peso e "vacinas em dia" que ficaram no navegador podem ser do cadastro do tutor
+  // e não voltam para a tela. Fica só o peso que a clínica digitou quando o servidor não tinha enviado peso.
+  const vinculoAcabou = !temVinculo && localPatient.linked_pet_id != null;
+  const pesoGuardado =
+    vinculoAcabou && localPatient.weightFromServer !== false ? "—" : localPatient.weight || "—";
+  const vacinasGuardadas = vinculoAcabou ? null : localPatient.vaccinesUpToDate;
 
   // Mescla alertas sem duplicar
   const mergedAlerts = Array.from(
@@ -335,20 +358,22 @@ export const mergePatientWithLocal = (apiPatient, localPatients = []) => {
   return sanitizePatient({
     ...localPatient,
     ...apiPatient,
+    // O vínculo com o pet do tutor e a foto vêm só do servidor: quando o vínculo acaba,
+    // o que ficou guardado no navegador não volta para a tela.
+    linked_pet_id: apiPatient.linked_pet_id ?? null,
+    photo: apiPatient.photo ?? null,
     age:
       apiPatient.age && apiPatient.age !== "—"
         ? apiPatient.age
         : localPatient.age || "—",
-    weight:
-      apiPatient.weight && apiPatient.weight !== "—"
-        ? apiPatient.weight
-        : localPatient.weight || "—",
+    weight: temPeso(apiPatient.weight) ? apiPatient.weight : pesoGuardado,
+    weightFromServer: marcaDoPeso,
     ecc: apiPatient.ecc ?? localPatient.ecc ?? null,
     alerts: mergedAlerts,
     vaccines: mergedVaccines,
     vaccinesUpToDate:
       apiPatient.vaccinesUpToDate ??
-      localPatient.vaccinesUpToDate ??
+      vacinasGuardadas ??
       (mergedVaccines.length > 0 ? true : null),
     history: mergedHistory,
   });
@@ -379,6 +404,8 @@ export const ClinicProvider = ({ children }) => {
   const activeClinicIdRef = useRef(clinicService.getCurrentClinic()?.id || null);
   const pendingCreationsRef = useRef(new Map());
   const resolvedIdsRef = useRef(new Map());
+  const dataRef = useRef(data);
+  dataRef.current = data;
   const [loading, setLoading] = useState(() => clinicService.isAuthenticated());
   const [error, setError] = useState(null);
 
@@ -498,6 +525,14 @@ export const ClinicProvider = ({ children }) => {
     }
   }, []);
 
+  // Registro que mudou no servidor (409, por exemplo arquivado em outro aparelho): a tela volta ao que está salvo.
+  const recarregarSeMudou = useCallback(
+    (err) => {
+      if (mudouNoServidor(err)) loadClinicData();
+    },
+    [loadClinicData],
+  );
+
   // Monitora alterações de autenticação da clínica (login, logout, troca de conta)
   useEffect(() => {
     const handleAuthChange = (e) => {
@@ -536,8 +571,12 @@ export const ClinicProvider = ({ children }) => {
     }
   }, [loadClinicData]);
 
-  const saveProfile = useCallback((fields) => {
+  // opcoes.senhaAtual: exigida pelo servidor só para trocar o e-mail ou a senha.
+  // Só nesse caso devolve uma promessa (clínica salva, ou null se o servidor
+  // recusou; o aviso de erro já aparece). Sem opções, segue sem retorno.
+  const saveProfile = useCallback((fields, opcoes = {}) => {
     setData((current) => ({ ...current, profile: { ...current.profile, ...fields } }));
+    let envio = null;
     if (clinicService.isAuthenticated()) {
       const payload = {};
       Object.entries(PROFILE_API_FIELDS).forEach(([key, apiKey]) => {
@@ -550,9 +589,11 @@ export const ClinicProvider = ({ children }) => {
         }
       });
       if (Object.keys(payload).length > 0) {
-        sincronizar(() => clinicService.updateProfile(payload), "Não foi possível salvar o perfil da clínica.");
+        if (opcoes.senhaAtual) payload.senha_atual = opcoes.senhaAtual;
+        envio = sincronizar(() => clinicService.updateProfile(payload), "Não foi possível salvar o perfil da clínica.");
       }
     }
+    if (opcoes.senhaAtual) return envio || Promise.resolve(fields);
   }, []);
 
   const resolveOrAwaitServerId = useCallback((id) => {
@@ -658,27 +699,115 @@ export const ClinicProvider = ({ children }) => {
         return sincronizar(
           () => clinicService.updateAppointment(serverId, appointmentToApi(fields)),
           "Não foi possível salvar as alterações do atendimento.",
+          recarregarSeMudou,
         );
       });
     },
-    [matchesAppointmentTarget, resolveOrAwaitServerId],
+    [matchesAppointmentTarget, resolveOrAwaitServerId, recarregarSeMudou],
   );
 
-  const deleteAppointment = useCallback(
-    (id) => {
+  // Arquivar só existe no servidor novo. Antes de cada arquivamento, a tela confere de novo se a lista de
+  // arquivados responde; se não responder, nada é enviado (no servidor antigo, o mesmo pedido apagava).
+  // A resposta não fica guardada: o servidor pode ter voltado à versão antiga com a página aberta.
+  const confirmarArquivo = useCallback(async () => {
+    try {
+      return Array.isArray(await clinicService.listArchivedAppointments());
+    } catch {
+      return false;
+    }
+  }, []);
+
+  // O atendimento só sai da tela depois que o servidor confirma que arquivou.
+  // Devolve { ok, serverId } para a tela oferecer "Desfazer".
+  const archiveAppointment = useCallback(
+    async (id) => {
+      const MENSAGEM = "Não foi possível arquivar o atendimento.";
+      const serverId = clinicService.isAuthenticated() ? await resolveOrAwaitServerId(id) : null;
+      if (!serverId) {
+        toast.error(MENSAGEM, { description: AVISO_SEM_SERVIDOR });
+        return { ok: false };
+      }
+      if (!(await confirmarArquivo())) {
+        toast.error(MENSAGEM, { description: AVISO_ARQUIVO_INDISPONIVEL });
+        return { ok: false };
+      }
+      try {
+        await clinicService.deleteAppointment(serverId);
+      } catch (err) {
+        toast.error(MENSAGEM, { description: err?.message || "Verifique sua conexão e tente de novo." });
+        // 404 ou 409: o atendimento já mudou no servidor; a agenda é recarregada.
+        if (err?.status === 404 || mudouNoServidor(err)) loadClinicData();
+        return { ok: false };
+      }
       setData((current) => ({
         ...current,
-        appointments: current.appointments.filter((a) => !matchesAppointmentTarget(a, id)),
+        appointments: current.appointments.filter(
+          (a) => !matchesAppointmentTarget(a, id) && String(a.id) !== String(serverId),
+        ),
       }));
-      return resolveOrAwaitServerId(id).then((serverId) => {
-        if (!serverId) return null;
-        return sincronizar(
-          () => clinicService.deleteAppointment(serverId),
-          "Não foi possível excluir o atendimento no servidor.",
-        );
-      });
+      return { ok: true, serverId };
     },
-    [matchesAppointmentTarget, resolveOrAwaitServerId],
+    [matchesAppointmentTarget, resolveOrAwaitServerId, confirmarArquivo, loadClinicData],
+  );
+
+  // Lista de arquivados, já no formato da tela, do mais recente para o mais antigo.
+  const listArchivedAppointments = useCallback(async () => {
+    const lista = await clinicService.listArchivedAppointments();
+    return asArray(lista).map((a) => ({
+      ...mapAndMergeAppointment(a, []),
+      arquivadoEm: a.arquivado_em || null,
+    }));
+  }, []);
+
+  // Restaura atendimentos arquivados e recarrega a agenda.
+  // Com paciente: true, o primeiro pedido leva a ficha inteira; o que ainda ficar arquivado é pedido um a um.
+  // 409 quer dizer que o atendimento já não está arquivado: conta como restaurado.
+  const restoreAppointments = useCallback(
+    async (ids, { paciente = false } = {}) => {
+      const alvo = [...new Set(asArray(ids).filter(isServerId).map(Number))];
+      if (alvo.length === 0 || !clinicService.isAuthenticated()) {
+        toast.error("Não foi possível restaurar.", { description: AVISO_SEM_SERVIDOR });
+        return { ok: false, restaurados: 0, falhas: alvo.length };
+      }
+      let pendentes = alvo;
+      let falhas = 0;
+      let motivo = "";
+      const restaurar = async (id, opcoes) => {
+        try {
+          await clinicService.restoreAppointment(id, opcoes);
+          return true;
+        } catch (err) {
+          if (mudouNoServidor(err)) return true;
+          falhas += 1;
+          motivo = motivo || err?.message || "";
+          return false;
+        }
+      };
+      if (paciente && alvo.length > 1) {
+        const foi = await restaurar(alvo[0], { paciente: true });
+        pendentes = alvo.slice(1);
+        if (foi) {
+          try {
+            const ainda = new Set(asArray(await clinicService.listArchivedAppointments()).map((a) => Number(a.id)));
+            pendentes = pendentes.filter((id) => ainda.has(id));
+          } catch {
+            // Sem a lista, pede um a um; o servidor responde 409 para o que já voltou.
+          }
+        }
+      }
+      for (const id of pendentes) {
+        await restaurar(id);
+      }
+      await loadClinicData();
+      if (falhas > 0) {
+        toast.error(
+          falhas === alvo.length ? "Não foi possível restaurar." : "Parte dos atendimentos não foi restaurada.",
+          { description: motivo || "Verifique sua conexão e tente de novo na lista de arquivados." },
+        );
+      }
+      return { ok: falhas === 0, restaurados: alvo.length - falhas, falhas };
+    },
+    [loadClinicData],
   );
 
   const updateAppointmentStatus = useCallback(
@@ -698,10 +827,11 @@ export const ClinicProvider = ({ children }) => {
         sincronizar(
           () => clinicService.updateAppointmentStatus(serverId, status),
           "Não foi possível atualizar o status do atendimento.",
+          recarregarSeMudou,
         );
       });
     },
-    [matchesAppointmentTarget, resolveOrAwaitServerId],
+    [matchesAppointmentTarget, resolveOrAwaitServerId, recarregarSeMudou],
   );
 
   const updateAppointmentExam = useCallback(
@@ -799,23 +929,58 @@ export const ClinicProvider = ({ children }) => {
       };
     });
 
-    sincronizar(() => clinicService.updatePatient(patientId, fields), "Não foi possível salvar os dados do paciente.");
-  }, []);
+    sincronizar(
+      () => clinicService.updatePatient(patientId, fields),
+      "Não foi possível salvar os dados do paciente.",
+      recarregarSeMudou,
+    );
+  }, [recarregarSeMudou]);
 
-  const deletePatient = useCallback((patientId) => {
-    setData((current) => {
-      const target = current.patients.find((p) => String(p.id) === String(patientId));
-      return {
-        ...current,
-        patients: current.patients.filter((p) => String(p.id) !== String(patientId)),
-        appointments: target
-          ? current.appointments.filter((a) => !isSamePatient(target, a))
-          : current.appointments,
-      };
-    });
-
-    sincronizar(() => clinicService.deletePatient(patientId), "Não foi possível excluir o paciente no servidor.");
-  }, []);
+  // O paciente só sai da tela depois que o servidor confirma que arquivou.
+  // Devolve { ok, appointmentIds }: os atendimentos da ficha, para a tela oferecer "Desfazer".
+  const archivePatient = useCallback(
+    async (patientId) => {
+      const MENSAGEM = "Não foi possível arquivar o paciente.";
+      if (!clinicService.isAuthenticated() || !isServerId(patientId)) {
+        toast.error(MENSAGEM, { description: AVISO_SEM_SERVIDOR });
+        return { ok: false };
+      }
+      if (!(await confirmarArquivo())) {
+        toast.error(MENSAGEM, { description: AVISO_ARQUIVO_INDISPONIVEL });
+        return { ok: false };
+      }
+      const atual = dataRef.current;
+      const target = atual.patients.find((p) => String(p.id) === String(patientId));
+      // O número do paciente é o de um atendimento dele: vai primeiro, para o "Desfazer" levar a ficha inteira.
+      const appointmentIds = [
+        ...new Set([
+          Number(patientId),
+          ...(target
+            ? atual.appointments.filter((a) => isSamePatient(target, a) && isServerId(a.id)).map((a) => Number(a.id))
+            : []),
+        ]),
+      ];
+      try {
+        await clinicService.deletePatient(patientId);
+      } catch (err) {
+        toast.error(MENSAGEM, { description: err?.message || "Verifique sua conexão e tente de novo." });
+        if (err?.status === 404 || mudouNoServidor(err)) loadClinicData();
+        return { ok: false };
+      }
+      setData((current) => {
+        const alvo = current.patients.find((p) => String(p.id) === String(patientId));
+        return {
+          ...current,
+          patients: current.patients.filter((p) => String(p.id) !== String(patientId)),
+          appointments: alvo
+            ? current.appointments.filter((a) => !isSamePatient(alvo, a))
+            : current.appointments,
+        };
+      });
+      return { ok: true, appointmentIds };
+    },
+    [confirmarArquivo, loadClinicData],
+  );
 
   const concludeAppointment = useCallback(
     (appointmentId, conclusion) => {
@@ -888,10 +1053,11 @@ export const ClinicProvider = ({ children }) => {
         sincronizar(
           () => clinicService.concludeAppointment(serverId, conclusionToApi(conclusion)),
           "O atendimento foi concluído aqui, mas não foi salvo no servidor.",
+          recarregarSeMudou,
         );
       });
     },
-    [matchesAppointmentTarget, resolveOrAwaitServerId],
+    [matchesAppointmentTarget, resolveOrAwaitServerId, recarregarSeMudou],
   );
 
   const addPatientVaccine = useCallback((patientId, vaccine) => {
@@ -934,7 +1100,7 @@ export const ClinicProvider = ({ children }) => {
       });
       return { success: true, data: res };
     } catch (err) {
-      return { success: false, error: err.message || "Erro ao solicitar vínculo." };
+      return { success: false, error: err.message || "Erro ao solicitar vínculo.", status: err?.status };
     }
   }, []);
 
@@ -1265,13 +1431,15 @@ export const ClinicProvider = ({ children }) => {
       refreshData: loadClinicData,
       addAppointment,
       updateAppointment,
-      deleteAppointment,
+      archiveAppointment,
+      listArchivedAppointments,
+      restoreAppointments,
       updateAppointmentStatus,
       updateAppointmentPriority,
       updateAppointmentPayment,
       updateAppointmentExam,
       updatePatient,
-      deletePatient,
+      archivePatient,
       concludeAppointment,
       addPatientVaccine,
       linkPatientWithLivePet,
@@ -1292,13 +1460,15 @@ export const ClinicProvider = ({ children }) => {
       loadClinicData,
       addAppointment,
       updateAppointment,
-      deleteAppointment,
+      archiveAppointment,
+      listArchivedAppointments,
+      restoreAppointments,
       updateAppointmentStatus,
       updateAppointmentPriority,
       updateAppointmentPayment,
       updateAppointmentExam,
       updatePatient,
-      deletePatient,
+      archivePatient,
       concludeAppointment,
       addPatientVaccine,
       linkPatientWithLivePet,
@@ -1330,14 +1500,16 @@ export const useClinic = () => {
       saveProfile: () => {},
       refreshData: async () => {},
       updateAppointment: async () => null,
-      deleteAppointment: async () => null,
+      archiveAppointment: async () => ({ ok: false }),
+      listArchivedAppointments: async () => [],
+      restoreAppointments: async () => ({ ok: false, restaurados: 0, falhas: 0 }),
       addAppointment: () => {},
       updateAppointmentStatus: () => {},
       updateAppointmentPayment: () => {},
       cancelAppointment: () => {},
       addPatient: () => {},
       updatePatient: () => {},
-      deletePatient: () => {},
+      archivePatient: async () => ({ ok: false }),
       addPatientVaccine: () => {},
       addBedMedicationItem: () => {},
       toggleBedMedicationStatus: () => {},

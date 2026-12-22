@@ -24,6 +24,7 @@ vi.mock("@/services/api", () => ({
     createAppointment: vi.fn(),
     updateAppointment: vi.fn(),
     deleteAppointment: vi.fn(),
+    listArchivedAppointments: vi.fn(),
     updateAppointmentStatus: vi.fn(),
     updateProfile: vi.fn(),
     updatePatient: vi.fn(),
@@ -398,15 +399,20 @@ describe("ClinicContext integrado à API (#62 e #213)", () => {
     expect(clinicService.updateAppointment).toHaveBeenCalledWith(31, { time: "14:30", service: "Consulta", tutor: "Beto Silva" });
   });
 
-  it("excluir atendimento remove da tela e chama o DELETE", async () => {
+  it("arquivar atendimento chama o DELETE e só então tira da tela", async () => {
     clinicService.listAppointments.mockResolvedValue([
       { id: 31, pet_name: "Mel", species: "Gato", tutor: "Beto", phone: "(11) 98888-0000", service: "Vacina", vet: "x", date: "2026-11-10", time: "10:00", status: "Confirmado" },
     ]);
     clinicService.deleteAppointment.mockResolvedValue(null);
+    clinicService.listArchivedAppointments.mockResolvedValue([]);
     const { result } = await montar();
 
-    await act(() => result.current.deleteAppointment(31));
+    let resposta;
+    await act(async () => {
+      resposta = await result.current.archiveAppointment(31);
+    });
 
+    expect(resposta).toEqual({ ok: true, serverId: 31 });
     expect(result.current.appointments).toEqual([]);
     expect(clinicService.deleteAppointment).toHaveBeenCalledWith(31);
   });

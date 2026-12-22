@@ -1,0 +1,80 @@
+/* Painel da clínica: senha atual, arquivar e restaurar.
+   Usa as cores do site (index.css). Quem pede menos movimento já é atendido pela regra geral do index.css. */
+
+/* Senha atual no perfil: o mesmo campo com olho da entrada da clínica,
+   com a aparência das outras caixas do painel. Vale com ou sem o entrada.css carregado. */
+.cp-senha .ec-campo { min-width: 0; margin: 0; padding: 0; border: 0; }
+.cp-senha .ec-campo .ec-rotulo {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.cp-senha .ec-campo .ec-senha {
+  display: flex;
+  min-height: 44px;
+  align-items: stretch;
+  border: 1px solid hsl(var(--input));
+  border-radius: calc(var(--radius) - 2px);
+  background: hsl(var(--background));
+}
+.cp-senha .ec-campo .ec-senha input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px) 0 0 calc(var(--radius) - 3px);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: 1rem;
+}
+.cp-senha .ec-campo .ec-senha input:focus-visible { outline: none; }
+.cp-senha .ec-campo .ec-senha:has(input:focus-visible) {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+  border-color: hsl(var(--input));
+}
+.cp-senha .ec-campo .ec-olho {
+  display: flex;
+  width: 48px;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  transition: transform 0.12s ease-out, background-color 0.15s ease-out, color 0.15s ease-out;
+}
+.cp-senha .ec-campo .ec-olho:hover { background: hsl(var(--primary-soft)); color: hsl(var(--primary)); }
+.cp-senha .ec-campo .ec-olho:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -3px; }
+.cp-senha .ec-campo .ec-olho:active { transform: scale(0.92); }
+.cp-senha .ec-campo .ec-olho svg { width: 20px; height: 20px; }
+.cp-senha .ec-campo .ec-caps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  animation: cp-sobe 0.2s ease-out both;
+}
+.cp-senha .ec-campo .ec-caps svg { width: 18px; height: 18px; flex: none; color: hsl(var(--primary)); }
+.cp-senha { animation: cp-sobe 0.22s ease-out both; }
+
+@keyframes cp-sobe {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Arquivar e restaurar: resposta ao toque e entrada suave. */
+.cp-toque { transition: transform 0.12s ease-out, background-color 0.15s ease-out, color 0.15s ease-out, box-shadow 0.15s ease-out; }
+.cp-toque:active:not(:disabled) { transform: scale(0.96); }
+.cp-confirma { animation: cp-sobe 0.2s ease-out both; }
+.cp-linha { animation: cp-sobe 0.28s ease-out both; }
+.cp-erro { animation: cp-sobe 0.2s ease-out both; }

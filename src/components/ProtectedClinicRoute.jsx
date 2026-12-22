@@ -1,10 +1,11 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useClinicAuth } from "@/contexts/clinicAuth";
 import { Button } from "@/components/ui/button";
+import { clinicaAprovada } from "@/lib/clinicaCadastro";
 
 const ProtectedClinicRoute = () => {
   const location = useLocation();
-  const { status, error, retry, logout } = useClinicAuth();
+  const { status, clinic, error, retry, logout } = useClinicAuth();
 
   if (status === "loading") {
     return <p role="status" className="p-6 text-center">Verificando sessão da clínica...</p>;
@@ -20,6 +21,10 @@ const ProtectedClinicRoute = () => {
   }
   if (status !== "authenticated") {
     return <Navigate to="/clinica/entrar" replace state={{ from: location }} />;
+  }
+  // Cadastro ainda em conferência (ou recusado): o painel não abre, nem por endereço direto.
+  if (!clinicaAprovada(clinic)) {
+    return <Navigate to="/clinica/aguardando" replace />;
   }
 
   return <Outlet />;
