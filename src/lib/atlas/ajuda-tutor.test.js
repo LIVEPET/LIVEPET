@@ -4,7 +4,7 @@ import base from "./ajuda-tutor.json";
 import casos from "./consultas-teste.json";
 import { criarBusca, destacar, LIMITE_BUSCA } from "./busca";
 import { caminhoLimpo, destinoSeguro, DESTINOS, ehClinica, telaAtual } from "./telas";
-import { ATLAS_ATIVO } from "@/lib/navigation";
+import { ATLAS_ATIVO, contaVeAtlas } from "@/lib/navigation";
 
 // Código e textos do site, como texto puro (os testes ficam de fora).
 const arquivos = import.meta.glob(["/src/**/*.{js,jsx,md,css}", "!/src/**/*.test.*"], {
@@ -70,8 +70,10 @@ const confere = (resultado, espera) => {
 const mostra = (r) => (r.tipo === "achou" ? r.ids.join(",") : `${r.tipo}${r.nome ? `:${r.nome}` : ""}${r.urgente ? " (urgente)" : ""}`);
 
 describe("Atlas: base da ajuda do tutor", () => {
-  it("fica desligado até a aprovação", () => {
-    expect(ATLAS_ATIVO).toBe(false);
+  it("a chave geral está ligada e, sem conta da lista, ninguém vê a ajuda", () => {
+    expect(ATLAS_ATIVO).toBe(true);
+    expect(contaVeAtlas(null)).toBe(false);
+    expect(contaVeAtlas({})).toBe(false);
   });
 
   it("1. toda tela do tutor tem dúvida ou está na lista das que ficam de fora", () => {

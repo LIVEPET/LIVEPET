@@ -112,7 +112,10 @@
     {"grupo":"regra_vet","q":"onde ficam as alergias","espera":"ids:saude-1|saude-5"},
     {"grupo":"regra_vet","q":"baixar o laudo","espera":"ids:saude-3|saude-1"},
     {"grupo":"funciona","q":"como falo com o suporte","espera":"id:termos-4"},
-    {"grupo":"fora_da_base","q":"o que e o selo de verificacao","espera":"nao_encontrei"}
+    {"grupo":"fora_da_base","q":"o que e o selo de verificacao","espera":"nao_encontrei"},
+    {"grupo":"funciona","q":"perguntas frequentes","espera":"id:inicio-3"},
+    {"grupo":"funciona","q":"faq","espera":"id:inicio-3"},
+    {"grupo":"funciona","q":"duvidas comuns do site","espera":"id:inicio-3"}
   ],
   "revisao": [
     {"grupo":"urgencia","q":"meu cachorro comeu chocolate","espera":"urgente"},

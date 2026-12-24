@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AtlasAjuda from "./AtlasAjuda";
 import { AtlasLiberado } from "./visibilidade";
 import PetCard from "@/pages/PetCard";
@@ -297,6 +297,100 @@ describe("Atlas: janela de ajuda", () => {
   });
 });
 
+describe("Atlas: lugar do botão no celular", () => {
+  const CAIXA_DO_BOTAO = { offsetLeft: 314, offsetTop: 699, offsetWidth: 60, offsetHeight: 60 };
+  const originais = {};
+  const caixa = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
+
+  // O navegador de teste não desenha a tela: aqui o teste diz onde cada coisa está.
+  const desenhar = ({ celular = true, embaixo = () => [] } = {}) => {
+    vi.stubGlobal("matchMedia", (consulta) => ({ matches: celular && consulta.includes("max-width: 1023px"), media: consulta, addEventListener() {}, removeEventListener() {} }));
+    for (const [nome, valor] of Object.entries(CAIXA_DO_BOTAO)) {
+      originais[nome] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, nome);
+      Object.defineProperty(HTMLElement.prototype, nome, { configurable: true, get() { return this.classList.contains("atl-fab") ? valor : 0; } });
+    }
+    document.elementsFromPoint = vi.fn(embaixo);
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const [nome, descricao] of Object.entries(originais)) Object.defineProperty(HTMLElement.prototype, nome, descricao);
+    delete document.elementsFromPoint;
+  });
+
+  const subida = () => botaoDoAtlas().style.getPropertyValue("--atl-sobe");
+  const esperarConferencia = () => new Promise((fim) => setTimeout(fim, 450));
+
+  it("sobe quando para em cima de um botão pequeno da tela, e só até um lugar livre", async () => {
+    // "Baixar PDF" (exemplo) ocupa a faixa onde o botão descansa; um link pequeno ocupa a faixa logo acima.
+    desenhar({
+      embaixo: (x, y) => {
+        if (y >= 699) return [screen.getByRole("button", { name: "Baixar PDF" })];
+        if (y >= 635) return [screen.getByRole("link", { name: "Adicionar telefone" })];
+        return [];
+      },
+    });
+    mostrar(
+      "/pets",
+      <>
+        <button type="button">Baixar PDF</button>
+        <a href="/perfil/editar">Adicionar telefone</a>
+      </>,
+    );
+    vi.spyOn(screen.getByRole("button", { name: "Baixar PDF" }), "getBoundingClientRect").mockReturnValue(caixa(199, 705, 159, 48));
+    vi.spyOn(screen.getByRole("link", { name: "Adicionar telefone" }), "getBoundingClientRect").mockReturnValue(caixa(250, 640, 120, 44));
+
+    await waitFor(() => expect(subida()).toBe("128px"), { timeout: 2000 });
+    expect(document.elementsFromPoint).toHaveBeenCalled();
+  });
+
+  it("fica no lugar quando embaixo há só um cartão grande, um botão largo ou nada", async () => {
+    desenhar({ embaixo: (x, y) => (y >= 699 ? [screen.getByRole("link", { name: "Cartão do pet" }), screen.getByRole("button", { name: "Salvar" })] : []) });
+    mostrar(
+      "/pets",
+      <>
+        <a href="/pets">Cartão do pet</a>
+        <button type="button">Salvar</button>
+      </>,
+    );
+    vi.spyOn(screen.getByRole("link", { name: "Cartão do pet" }), "getBoundingClientRect").mockReturnValue(caixa(16, 660, 358, 120));
+    vi.spyOn(screen.getByRole("button", { name: "Salvar" }), "getBoundingClientRect").mockReturnValue(caixa(16, 705, 358, 48));
+
+    await esperarConferencia();
+    expect(document.elementsFromPoint).toHaveBeenCalled();
+    expect(subida()).toBe("");
+  });
+
+  it("não conta os controles da própria ajuda", async () => {
+    desenhar({ embaixo: () => [botaoDoAtlas()] });
+    mostrar("/pets");
+    await esperarConferencia();
+    expect(document.elementsFromPoint).toHaveBeenCalled();
+    expect(subida()).toBe("");
+  });
+
+  it("no computador o botão não muda de lugar", async () => {
+    desenhar({ celular: false, embaixo: () => [screen.getByRole("button", { name: "Baixar PDF" })] });
+    mostrar("/pets", <button type="button">Baixar PDF</button>);
+    vi.spyOn(screen.getByRole("button", { name: "Baixar PDF" }), "getBoundingClientRect").mockReturnValue(caixa(199, 705, 159, 48));
+    await esperarConferencia();
+    expect(document.elementsFromPoint).not.toHaveBeenCalled();
+    expect(subida()).toBe("");
+  });
+
+  it("a janela termina abaixo do topo do site e ganha espaço quando ele rola para fora", async () => {
+    const user = userEvent.setup();
+    mostrar("/pets", <header data-testid="topo-do-site">Topo do site</header>);
+    const medida = vi.spyOn(screen.getByTestId("topo-do-site"), "getBoundingClientRect").mockReturnValue(caixa(0, 0, 844, 64));
+    const janela = await abrir(user);
+    expect(janela.style.getPropertyValue("--atl-teto")).toBe("64px");
+
+    medida.mockReturnValue(caixa(0, -80, 844, 64));
+    fireEvent.scroll(window);
+    await waitFor(() => expect(janela.style.getPropertyValue("--atl-teto")).toBe("0px"));
+  });
+});
+
 describe("Atlas: medidas do desenho", () => {
   const regra = (seletor) => {
     const inicio = estilo.indexOf(`\n${seletor} {`);
@@ -313,6 +407,15 @@ describe("Atlas: medidas do desenho", () => {
     // Acima do menu de baixo (40) e abaixo do cabeçalho (50).
     expect(regra(".atl-fab")).toContain("z-index: 45");
     expect(regra(".atl-painel")).toContain("z-index: 45");
+    // Nenhuma regra põe a janela por cima do topo do site.
+    expect(estilo.match(/z-index:\s*\d+/g).every((z) => Number(z.replace(/\D/g, "")) < 50)).toBe(true);
+    expect(regra(".atl-painel")).toContain("max-height: calc(100dvh - var(--atl-teto, var(--header-h, 4rem)) - var(--atl-menu) - 24px)");
+  });
+
+  it("no celular o botão sobe pelo valor que a tela calcula", () => {
+    expect(estilo).toMatch(/@media \(max-width: 1023px\) \{[^@]*\.atl-fab \{ translate: 0 calc\(var\(--atl-sobe, 0px\) \* -1\); \}/);
+    // O deslize só existe dentro do bloco de movimento.
+    expect(estilo.split("@media (prefers-reduced-motion: no-preference)")[0]).not.toMatch(/transition:[^;]*translate/);
   });
 
   it("tudo que se toca tem pelo menos 48px", () => {

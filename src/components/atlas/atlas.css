@@ -84,6 +84,8 @@
 @media (max-width: 1023px) {
   /* No celular a janela já tem o seu botão de fechar. */
   .atl-fab-aberto { display: none; }
+  /* Se o botão parar em cima de um botão pequeno da tela, ele sobe (a conta está em AtlasAjuda.jsx). */
+  .atl-fab { translate: 0 calc(var(--atl-sobe, 0px) * -1); }
 }
 @media (min-width: 1024px) {
   .atl-fab {
@@ -118,8 +120,9 @@
   display: flex;
   flex-direction: column;
   max-width: 480px;
-  max-height: calc(100vh - var(--header-h, 4rem) - var(--atl-menu) - 24px);
-  max-height: calc(100dvh - var(--header-h, 4rem) - var(--atl-menu) - 24px);
+  /* --atl-teto: até onde o topo do site aparece na tela (medido ao abrir). A janela nunca passa por cima dele. */
+  max-height: calc(100vh - var(--atl-teto, var(--header-h, 4rem)) - var(--atl-menu) - 24px);
+  max-height: calc(100dvh - var(--atl-teto, var(--header-h, 4rem)) - var(--atl-menu) - 24px);
   margin-left: auto;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
@@ -130,10 +133,6 @@
   box-shadow: 0 -10px 40px -12px hsl(152 60% 14% / 0.35);
   transform-origin: calc(100% - 38px) 100%;
   animation: atl-aparece 0.15s ease-out both;
-}
-@media (max-height: 500px) and (max-width: 1023px) {
-  /* Celular deitado: o topo do site rola junto com a página, então a janela pode passar por cima dele. */
-  .atl-painel { z-index: 51; }
 }
 @media (min-width: 1024px) {
   .atl-painel {
@@ -255,6 +254,13 @@
   width: 16px;
   height: 16px;
   margin-top: 1px;
+}
+
+/* Celular deitado: pouca altura. A janela usa a largura e aperta o topo para sobrar lugar para a resposta. */
+@media (max-height: 500px) {
+  .atl-painel { max-width: min(640px, calc(100vw - 16px)); }
+  .atl-topo { padding-top: 6px; padding-bottom: 6px; }
+  .atl-aviso-topo { padding: 5px 14px !important; }
 }
 
 .atl-meio {
@@ -713,6 +719,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .atl-mexe .atl-fab:not(.atl-fab-aberto) { animation: atl-flutua 4s ease-in-out 3; }
+  .atl-mexe .atl-fab { transition: translate 0.35s var(--atl-mola); }
   .atl-mexe .atl-fab .a-olhos { animation: atl-pisca 5.4s linear 2; }
   .atl-mexe .atl-fab .a-coracao { animation: atl-bate 2.6s ease-in-out 4; }
   .atl-mexe .atl-fab:focus-visible .atl-fab-rosto { transform: scale(1.07) rotate(-4deg); }

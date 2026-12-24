@@ -4,6 +4,7 @@
 // Únicos destinos aceitos no botão "ir para a tela". Qualquer outro valor é ignorado.
 export const DESTINOS = [
   "/",
+  "/#faq",
   "/login",
   "/login?tab=signup",
   "/pets",

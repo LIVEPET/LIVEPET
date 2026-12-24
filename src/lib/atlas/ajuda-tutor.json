@@ -647,19 +647,23 @@
       "tela": "Início",
       "rota": "/",
       "pergunta": "Onde fica a Central de Ajuda?",
-      "resposta": "Fica no rodapé do site, na coluna Suporte.",
+      "resposta": "Fica no rodapé do site, na coluna Suporte. Ao tocar, abrem as Dúvidas comuns.",
       "passos": [
         "Role a página até o fim.",
-        "Procure a coluna Suporte."
+        "Na coluna Suporte, toque em Central de Ajuda.",
+        "As Dúvidas comuns aparecem na tela."
       ],
       "ir_para": {
-        "rota": "/",
-        "rotulo": "Ir para o Início"
+        "rota": "/#faq",
+        "rotulo": "Abrir a Central de Ajuda"
       },
       "palavras": [
         "central de ajuda",
         "ajuda do site",
-        "onde fica a ajuda"
+        "onde fica a ajuda",
+        "perguntas frequentes",
+        "duvidas comuns",
+        "faq"
       ],
       "fontes": [
         {
@@ -671,6 +675,16 @@
           "arquivo": "src/components/Footer.jsx",
           "trecho": "title=\"Suporte\"",
           "linha": 65
+        },
+        {
+          "arquivo": "src/components/Footer.jsx",
+          "trecho": "to: \"/#faq\"",
+          "linha": 20
+        },
+        {
+          "arquivo": "src/components/home/MemberHome.jsx",
+          "trecho": "showHelp = hash === \"#faq\"",
+          "linha": 75
         }
       ]
     },
@@ -1128,11 +1142,11 @@
       "tela": "Cadastrar pet",
       "rota": "/pets/novo",
       "pergunta": "Como cadastro meu pet?",
-      "resposta": "São 2 passos curtos.",
+      "resposta": "São 2 passos curtos, em Meus pets.",
       "passos": [
         "Passo 1: escolha o bicho, escreva o nome e, se quiser, ponha uma foto.",
-        "Passo 2: escolha o sexo (obrigatório). Nascimento, raça e cor são opcionais.",
-        "Se o seu perfil ainda não tem telefone, ele é pedido aqui.",
+        "Passo 2: escolha o sexo (obrigatório). Nascimento, raça, cor e microchip são opcionais.",
+        "Se o seu perfil não tem telefone, ele é pedido uma vez. Vira o botão de ligar no QR Code, e quem tem o link consegue obter o número.",
         "Toque em Cadastrar."
       ],
       "ir_para": {
@@ -1172,8 +1186,36 @@
           "arquivo": "src/pages/PetRegister.jsx",
           "trecho": "Seu telefone, caso",
           "linha": 413
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "label=\"Microchip\" hint=\"opcional\"",
+          "linha": 489
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "só na 1ª vez",
+          "linha": 414
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "O número não aparece escrito, mas quem tem o link consegue obtê-lo.",
+          "linha": 53
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "e você pode completar depois",
+          "linha": 10
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "ele aparece como botão de ligar na página que abre quando alguém lê o QR Code do pet",
+          "linha": 10
         }
-      ]
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
     },
     {
       "id": "novo-2",
@@ -1543,11 +1585,13 @@
       "tela": "Saúde",
       "rota": "/saude",
       "pergunta": "Onde vejo as vacinas e o histórico do meu pet?",
-      "resposta": "Na tela Saúde. Ali você só consulta o que a clínica registrou.",
+      "resposta": "Na tela Saúde, no Histórico médico. Ali você só consulta: quem registra é a clínica.",
       "passos": [
         "Em Meus pets, toque em Carteira de saúde, ou abra Saúde.",
         "Escolha o pet.",
-        "Veja os quatro cartões (vacinas, alergias, última consulta, peso) e, abaixo, o Histórico médico."
+        "Veja os quatro cartões (vacinas, alergias, última consulta, peso) e, abaixo, o Histórico médico.",
+        "Dá para baixar o histórico em PDF.",
+        "Sem clínica ligada ao pet, o histórico fica vazio. A clínica pede acesso e você autoriza."
       ],
       "ir_para": {
         "rota": "/saude",
@@ -1587,6 +1631,26 @@
           "arquivo": "src/components/saude/HistoryRedirect.jsx",
           "trecho": "#historico",
           "linha": 6
+        },
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Baixar PDF",
+          "linha": 29
+        },
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Os atendimentos aparecem aqui quando a clínica ligada os conclui.",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/components/saude/ClinicAccess.jsx",
+          "trecho": "Nenhuma clínica ligada a",
+          "linha": 35
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "Quem registra é a clínica",
+          "linha": 16
         }
       ]
     },
@@ -1595,9 +1659,9 @@
       "tela": "Saúde",
       "rota": "/saude",
       "pergunta": "Como sei quando uma vacina está perto de vencer?",
-      "resposta": "O site mostra avisos na tela. Eles não substituem a orientação do veterinário.",
+      "resposta": "Os avisos aparecem na tela, quando você abre o app. Eles não substituem a orientação do veterinário.",
       "passos": [
-        "Em Saúde, veja \"Reforço chegando\" ou \"reforços atrasados\".",
+        "Em Saúde, veja \"Reforço chegando\" (em até 14 dias) ou \"reforços atrasados\".",
         "Em Meus pets, o link \"Ver avisos de vacina de todos os pets\" abre a Central de Alertas de Vacinação.",
         "Para decidir sobre a vacina, procure o veterinário do seu pet."
       ],
@@ -1630,6 +1694,16 @@
           "arquivo": "src/components/pets/PetPanel.jsx",
           "trecho": "Procure o veterinário do seu pet.",
           "linha": 144
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "ou chega em até 14 dias",
+          "linha": 18
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "Os avisos aparecem dentro do LivePet, quando você abre o app.",
+          "linha": 18
         }
       ]
     },
@@ -1735,7 +1809,7 @@
       "passos": [
         "Leve o pet à consulta.",
         "Peça à clínica para registrar no LivePet.",
-        "O registro aparece em Saúde."
+        "O atendimento aparece em Saúde quando a clínica o conclui."
       ],
       "ir_para": {
         "rota": "/saude",
@@ -1771,6 +1845,16 @@
           "arquivo": "src/App.jsx",
           "trecho": "Só o veterinário registra",
           "linha": 90
+        },
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Os atendimentos aparecem aqui quando a clínica ligada os conclui.",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "quem aplica e registra a dose é o veterinário",
+          "linha": 18
         }
       ]
     },
@@ -1831,7 +1915,7 @@
       "pergunta": "O que quem lê o QR Code do meu pet consegue ver?",
       "resposta": "Só o básico. Nem tudo do cadastro aparece.",
       "passos": [
-        "Aparece: foto, nome e espécie, vacinas registradas e botões para ligar ou chamar no WhatsApp.",
+        "Aparece: foto, nome, espécie, vacinas registradas (nome e data) e botões para ligar ou chamar no WhatsApp.",
         "Não aparece: seu nome e endereço, microchip, peso, prontuário e contatos de apoio.",
         "O número não aparece escrito, mas quem tem o link consegue obtê-lo. Use no perfil um número que possa ser mostrado.",
         "Toque em \"Ver como a pessoa vê\" para conferir."
@@ -1876,6 +1960,11 @@
           "arquivo": "src/content/legal/privacidade.md",
           "trecho": "Use na conta um número que possa ser mostrado.",
           "linha": 65
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "as vacinas registradas (nome e data)",
+          "linha": 12
         }
       ],
       "versao_legal": {

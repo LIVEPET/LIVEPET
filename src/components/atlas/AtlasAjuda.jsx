@@ -32,6 +32,71 @@ const focarInicio = (painel, campo) => {
   (toque ? painel.current : campo.current)?.focus();
 };
 
+// ---- Lugar do botão no celular ----
+// O botão flutua por cima da tela. Se ele parar em cima de um botão ou link pequeno
+// (por exemplo "Baixar PDF" no Cartão Animal), sobe até achar um lugar livre.
+// Só olha a posição e o tamanho dos controles, nunca o que está escrito neles.
+const CONTROLES =
+  'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="switch"], [role="tab"]';
+const PASSO_SUBIDA = 64;
+const SUBIDAS = 3;
+const TETO_SUBIDA = 96;
+// Incomoda quando esconde 1/5 da largura e 1/10 da altura de um controle. Controle bem maior que o botão não conta.
+const LARGURA_TAPADA = 0.2;
+const ALTURA_TAPADA = 0.1;
+const CONTROLE_GRANDE = 6;
+
+const emCelular = () => Boolean(window.matchMedia?.("(max-width: 1023px)").matches);
+
+// Diz se o botão, parado nesta caixa, taparia boa parte de um controle pequeno da tela.
+const tapaControle = (caixa) => {
+  const folga = 6;
+  const pontos = [
+    [(caixa.left + caixa.right) / 2, (caixa.top + caixa.bottom) / 2],
+    [caixa.left + folga, caixa.top + folga],
+    [caixa.right - folga, caixa.top + folga],
+    [caixa.left + folga, caixa.bottom - folga],
+    [caixa.right - folga, caixa.bottom - folga],
+  ];
+  const areaDoBotao = (caixa.right - caixa.left) * (caixa.bottom - caixa.top);
+  const vistos = new Set();
+  for (const [x, y] of pontos) {
+    for (const elemento of document.elementsFromPoint(x, y) || []) {
+      if (elemento.closest(".atl-raiz")) continue;
+      const controle = elemento.closest(CONTROLES);
+      if (!controle || vistos.has(controle)) continue;
+      vistos.add(controle);
+      const c = controle.getBoundingClientRect();
+      const area = c.width * c.height;
+      if (!area || area > areaDoBotao * CONTROLE_GRANDE) continue;
+      const largura = Math.min(caixa.right, c.right) - Math.max(caixa.left, c.left);
+      const altura = Math.min(caixa.bottom, c.bottom) - Math.max(caixa.top, c.top);
+      if (largura / c.width >= LARGURA_TAPADA && altura / c.height >= ALTURA_TAPADA) return true;
+    }
+  }
+  return false;
+};
+
+// Quantos passos o botão sobe (0 a 3). Fica o mais baixo possível.
+const subidaLivre = (botao) => {
+  if (!botao || !emCelular() || typeof document.elementsFromPoint !== "function") return 0;
+  // Posição de descanso: offsetTop não conta o deslocamento da subida nem as animações.
+  const { offsetLeft: left, offsetTop: top, offsetWidth: largura, offsetHeight: altura } = botao;
+  if (!largura || !altura) return 0;
+  for (let n = 0; n <= SUBIDAS; n += 1) {
+    const topo = top - n * PASSO_SUBIDA;
+    if (n > 0 && topo < TETO_SUBIDA) break;
+    if (!tapaControle({ left, right: left + largura, top: topo, bottom: topo + altura })) return n;
+  }
+  return 0;
+};
+
+// Até onde o topo do site aparece na tela (0 quando ele já rolou para fora). null se não achar o topo.
+const fimDoTopoDoSite = () => {
+  const topo = [...document.querySelectorAll("header")].find((h) => !h.closest(".atl-raiz"));
+  return topo ? Math.max(0, Math.round(topo.getBoundingClientRect().bottom)) : null;
+};
+
 const Duvida = ({ pergunta, ordem, consulta, outraTela, aoEscolher }) => (
   <li style={{ "--i": ordem }}>
     <button type="button" className="atl-chip" onClick={() => aoEscolher(pergunta.id)}>
@@ -57,6 +122,8 @@ const Janela = ({ caminho, menosMovimento, aoTrocarMovimento }) => {
   const [consulta, setConsulta] = useState("");
   const [escolhida, setEscolhida] = useState(null);
   const [mini, setMini] = useState(false);
+  const [sobe, setSobe] = useState(0);
+  const [teto, setTeto] = useState(null);
   const botao = useRef(null);
   const painel = useRef(null);
   const campo = useRef(null);
@@ -122,6 +189,51 @@ const Janela = ({ caminho, menosMovimento, aoTrocarMovimento }) => {
     window.addEventListener("scroll", rolou, { passive: true });
     return () => window.removeEventListener("scroll", rolou);
   }, []);
+
+  // Com a ajuda fechada: quando a tela para de se mexer, confere se o botão está em cima de algum controle.
+  useEffect(() => {
+    if (aberto) return undefined;
+    let espera = 0;
+    const conferir = () => vivo.current && setSobe(subidaLivre(botao.current));
+    const marcar = () => {
+      window.clearTimeout(espera);
+      espera = window.setTimeout(conferir, 160);
+    };
+    // A tela ainda pode estar chegando (fotos, dados do pet): confere mais de uma vez.
+    const inicio = [300, 1200, 3000].map((ms) => window.setTimeout(conferir, ms));
+    window.addEventListener("scroll", marcar, { passive: true });
+    window.addEventListener("resize", marcar);
+    const tamanho = typeof ResizeObserver === "function" ? new ResizeObserver(marcar) : null;
+    tamanho?.observe(document.body);
+    return () => {
+      window.clearTimeout(espera);
+      inicio.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener("scroll", marcar);
+      window.removeEventListener("resize", marcar);
+      tamanho?.disconnect();
+    };
+  }, [aberto]);
+
+  // Com a ajuda aberta: a janela termina abaixo do topo do site, mesmo quando ele rola com a página.
+  useEffect(() => {
+    if (!aberto) return undefined;
+    let quadro = 0;
+    const medir = () => {
+      quadro = 0;
+      if (vivo.current) setTeto(fimDoTopoDoSite());
+    };
+    const marcar = () => {
+      quadro ||= window.requestAnimationFrame(medir);
+    };
+    medir();
+    window.addEventListener("scroll", marcar, { passive: true });
+    window.addEventListener("resize", marcar);
+    return () => {
+      window.cancelAnimationFrame(quadro);
+      window.removeEventListener("scroll", marcar);
+      window.removeEventListener("resize", marcar);
+    };
+  }, [aberto]);
 
   useEffect(() => {
     if (escolhida) tituloResposta.current?.focus();
@@ -319,6 +431,7 @@ const Janela = ({ caminho, menosMovimento, aoTrocarMovimento }) => {
         aria-label={aberto ? "Fechar ajuda do Atlas" : "Abrir ajuda do Atlas"}
         aria-expanded={aberto}
         aria-controls={aberto ? idPainel : undefined}
+        style={sobe ? { "--atl-sobe": `${sobe * PASSO_SUBIDA}px` } : undefined}
         onClick={aberto ? fechar : abrir}
       >
         <span className="atl-fab-rosto">
@@ -334,6 +447,7 @@ const Janela = ({ caminho, menosMovimento, aoTrocarMovimento }) => {
           aria-modal="false"
           aria-labelledby={idTitulo}
           aria-describedby={base ? idAviso : undefined}
+          style={teto === null ? undefined : { "--atl-teto": `${teto}px` }}
           tabIndex={-1}
         >
           <header className="atl-topo">
