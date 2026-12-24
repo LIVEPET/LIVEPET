@@ -6,6 +6,9 @@ export const SIGNUP_PATH = "/login?tab=signup";
 // guardados. Para voltar, basta trocar para true.
 export const VITRINE_ATIVA = false;
 
+// Atlas (ajuda do tutor, etapa A). false = o botão e a base não carregam.
+export const ATLAS_ATIVO = false;
+
 export const publicNavItems = [
   { label: "Início", to: "/" },
   { label: "Pedigree", to: "/pedigree" },

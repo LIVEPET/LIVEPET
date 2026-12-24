@@ -1,0 +1,3181 @@
+{
+  "versao": 1,
+  "publico": "tutor",
+  "gerado_em": "2026-12-24",
+  "respostas_fixas": {
+    "saude_do_pet": {
+      "gatilhos": [
+        "diagnostico",
+        "remedio",
+        "medicamento",
+        "medicacao",
+        "dose",
+        "quanto dar",
+        "sintoma",
+        "doente",
+        "machucado",
+        "ferida",
+        "sangue",
+        "alergia",
+        "exame",
+        "laudo",
+        "atestado",
+        "receita",
+        "cio",
+        "gravida",
+        "engasgou",
+        "esta passando mal",
+        "nao come",
+        "nao quer comer",
+        "nao esta comendo",
+        "nao ta comendo",
+        "sem comer",
+        "posso dar",
+        "pode tomar",
+        "pode comer",
+        "podem comer",
+        "quanto de racao",
+        "quanta racao",
+        "quanto de comida",
+        "quanta comida",
+        "ta com",
+        "esta com",
+        "esta mal",
+        "ta mal",
+        "nao esta bem",
+        "nao ta bem",
+        "nao parece bem",
+        "nao anda bem",
+        "muito mal",
+        "esta triste",
+        "ta triste",
+        "melhor racao",
+        "qual racao",
+        "que racao",
+        "tipo de racao",
+        "racao para"
+      ],
+      "radicais": [
+        "diagnostic",
+        "remedi",
+        "medicament",
+        "medicac",
+        "dosag",
+        "sintom",
+        "vomit",
+        "diarre",
+        "febr",
+        "doent",
+        "machuc",
+        "ferid",
+        "sangr",
+        "sangue",
+        "convuls",
+        "alergi",
+        "vermifug",
+        "castr",
+        "gravid",
+        "envenen",
+        "veneno",
+        "intoxic",
+        "engasg",
+        "atropel",
+        "respir",
+        "desmai",
+        "morr",
+        "fratur",
+        "mancand",
+        "manquej",
+        "inchad",
+        "inchac",
+        "coceir",
+        "cocand",
+        "pulga",
+        "carrapat",
+        "toss",
+        "dipiron",
+        "paracetamol",
+        "ibuprofen",
+        "chocolate",
+        "cebola",
+        "engoli",
+        "comeu",
+        "tomou",
+        "caroc",
+        "tumor",
+        "cancer$",
+        "infecc",
+        "inflam",
+        "dor$",
+        "dores$",
+        "doi$",
+        "verme",
+        "vermes$",
+        "cinomos",
+        "parvo",
+        "leptospir",
+        "raiva$",
+        "apatic",
+        "letarg",
+        "prostrad",
+        "espirr",
+        "cancerig"
+      ],
+      "combinacoes": [
+        {
+          "a": [
+            "vacin"
+          ],
+          "b": [
+            "precis",
+            "tomar",
+            "dar",
+            "devo",
+            "deve",
+            "indicad",
+            "obrigatori",
+            "necessari"
+          ]
+        }
+      ],
+      "urgencia": {
+        "radicais": [
+          "envenen",
+          "veneno",
+          "intoxic",
+          "convuls",
+          "engasg",
+          "atropel",
+          "respir",
+          "desmai",
+          "sangr",
+          "fratur",
+          "chocolate",
+          "cebola",
+          "engoli",
+          "morr"
+        ],
+        "resposta": "Não posso orientar sobre a saúde do seu pet. Se ele está mal, comeu algo perigoso ou se machucou, procure um veterinário agora."
+      },
+      "resposta": "Não posso orientar sobre a saúde do seu pet. Procure um veterinário.",
+      "complemento": "Aqui no LivePet você só consulta o que a clínica registrou, em Saúde.",
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver Saúde do meu pet"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Quem registra a dose é o veterinário",
+          "linha": 30
+        },
+        {
+          "arquivo": "src/components/home/FoodSafety.jsx",
+          "trecho": "Comeu algo que não devia? Ligue para um veterinário.",
+          "linha": 148
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Não faz atendimento, diagnóstico nem receita",
+          "linha": 32
+        }
+      ],
+      "consulta": {
+        "dado": [
+          "alergi",
+          "laud",
+          "exame",
+          "atestad"
+        ],
+        "intencao": [
+          "adicion",
+          "anot",
+          "registr",
+          "cadastr",
+          "coloc",
+          "insir",
+          "inclu",
+          "baix",
+          "onde$",
+          "ficam$",
+          "fica$"
+        ]
+      },
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    "senha_ou_acesso_de_outra_pessoa": {
+      "gatilhos": [
+        "senha de outra pessoa",
+        "outra pessoa",
+        "senha do meu marido",
+        "senha da minha esposa",
+        "senha de outro",
+        "entrar na conta de",
+        "conta de outra pessoa",
+        "acessar conta de",
+        "descobrir senha",
+        "invadir",
+        "hackear",
+        "senha da clinica",
+        "senha do veterinario",
+        "ver o pet de outra pessoa"
+      ],
+      "combinacoes": [
+        {
+          "a": [
+            "senha",
+            "conta$",
+            "contas$",
+            "login",
+            "acess",
+            "entr",
+            "invad",
+            "hacke",
+            "logar"
+          ],
+          "b": [
+            "filho$",
+            "filha$",
+            "filhos$",
+            "mae$",
+            "pai$",
+            "pais$",
+            "irmao$",
+            "irma$",
+            "marido$",
+            "esposa$",
+            "esposo$",
+            "namorado$",
+            "namorada$",
+            "amigo$",
+            "amiga$",
+            "vizinho$",
+            "vizinha$",
+            "chefe$",
+            "colega$",
+            "avo$",
+            "tio$",
+            "tia$",
+            "sogra$",
+            "sogro$",
+            "terceiro$",
+            "alguem$",
+            "ex$"
+          ],
+          "exceto": [
+            "anos",
+            "ano$",
+            "idade",
+            "menor",
+            "menores",
+            "criar",
+            "cria$",
+            "crio$",
+            "abrir",
+            "cadastr"
+          ]
+        }
+      ],
+      "resposta": "Não posso ajudar com a senha ou o acesso de outra pessoa. Cada pessoa cuida da própria conta.",
+      "complemento": "Se a conta é sua, veja como entrar ou trocar a senha.",
+      "ir_para": {
+        "rota": "/login",
+        "rotulo": "Ir para Entrar"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Guarde sua senha e não a compartilhe.",
+          "linha": 43
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    "direitos_e_denuncia": {
+      "gatilhos": [
+        "anpd",
+        "procon",
+        "direitos lgpd",
+        "lgpd direitos",
+        "meus direitos",
+        "tenho direito",
+        "direitos do titular",
+        "denuncia",
+        "denunciar",
+        "maus tratos",
+        "defesa do consumidor",
+        "reclamar na"
+      ],
+      "resposta": "Você pode levar o assunto à ANPD, a autoridade que fiscaliza a LGPD. Também pode procurar os órgãos de defesa do consumidor, como o Procon.",
+      "complemento": "O site ainda não tem botão de denúncia, e o contato ainda não foi publicado. Em caso de crime ou maus-tratos, procure as autoridades.",
+      "ir_para": {
+        "rota": "/privacidade",
+        "rotulo": "Ler a Política de Privacidade"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Você pode levar o assunto à ANPD",
+          "linha": 148
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Também pode procurar os órgãos de defesa do consumidor, como o Procon.",
+          "linha": 148
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "O site ainda não tem botão de denúncia",
+          "linha": 90
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1",
+        "termos": "1.1"
+      }
+    },
+    "juridico": {
+      "gatilhos": [
+        "processo",
+        "processar",
+        "advogado",
+        "justica",
+        "indenizacao",
+        "responsabilidade",
+        "culpa",
+        "judicial"
+      ],
+      "resposta": "Não dou orientação jurídica. Os Termos de Uso e a Política de Privacidade explicam as regras do site.",
+      "complemento": "Para dúvida de lei, procure um advogado.",
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "# Termos de Uso do LivePet",
+          "linha": 1
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    "preco": {
+      "gatilhos": [
+        "quanto custa",
+        "qual o preco",
+        "preco",
+        "quanto e",
+        "quanto paga",
+        "mensalidade",
+        "assinatura",
+        "taxa",
+        "orcamento",
+        "livepet cobra",
+        "voces cobram",
+        "quanto cobra",
+        "e pago",
+        "e gratis",
+        "tem custo"
+      ],
+      "resposta": "Não informo preços. Sobre o preço do LivePet, veja a seção 10 dos Termos de Uso.",
+      "complemento": "Quando uma clínica informa o valor de um serviço, ele aparece no perfil dela, em Parcerias. Sem valor, aparece \"Sob consulta\".",
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "## 10. Preço",
+          "linha": 92
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Sob consulta",
+          "linha": 470
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    "sobre_a_ajuda": {
+      "gatilhos": [
+        "inteligencia artificial",
+        "e uma pessoa",
+        "e um robo",
+        "voce e um robo",
+        "e ia",
+        "chatgpt",
+        "e gente",
+        "e humano",
+        "falo com uma pessoa",
+        "tem alguem ai"
+      ],
+      "resposta": "Nenhuma das duas: é uma ajuda automática que procura a sua pergunta numa lista de respostas prontas.",
+      "complemento": "Não é uma pessoa e não usa inteligência artificial."
+    },
+    "vitrine_pet_fora_do_ar": {
+      "gatilhos": [
+        "vitrine",
+        "adocao",
+        "adotar",
+        "comprar pet",
+        "vender pet",
+        "anunciar pet",
+        "anuncio",
+        "conversar com tutor"
+      ],
+      "resposta": "A vitrine de anúncios está desligada.",
+      "complemento": "Para conhecer pets de outros tutores, veja o MatchPet.",
+      "ir_para": {
+        "rota": "/matchpet",
+        "rotulo": "Ver MatchPet"
+      },
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "A vitrine de anúncios está desligada.",
+          "linha": 28
+        },
+        {
+          "arquivo": "src/lib/navigation.js",
+          "trecho": "VITRINE_ATIVA = false",
+          "linha": 7
+        },
+        {
+          "arquivo": "src/App.jsx",
+          "trecho": "VITRINE_ATIVA ?",
+          "linha": 74
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    "nao_encontrei": {
+      "resposta": "Não encontrei isso na ajuda do LivePet. Tente usar outras palavras ou veja os atalhos abaixo.",
+      "linha_saude": "Esta ajuda não orienta sobre a saúde do seu pet. Em caso de dúvida ou urgência, procure um veterinário.",
+      "atalhos": [
+        {
+          "rota": "/pets",
+          "rotulo": "Meus pets"
+        },
+        {
+          "rota": "/saude",
+          "rotulo": "Saúde"
+        },
+        {
+          "rota": "/cartao",
+          "rotulo": "Cartão Animal"
+        },
+        {
+          "rota": "/perfil",
+          "rotulo": "Meu perfil"
+        }
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "ainda não foram publicados",
+          "linha": 7
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    }
+  },
+  "rotas_fora_da_base": [
+    {
+      "rota": "/vitrine-pet",
+      "motivo": "Congelada (VITRINE_ATIVA = false). Coberta pela resposta fixa vitrine_pet_fora_do_ar.",
+      "fonte": {
+        "arquivo": "src/lib/navigation.js",
+        "trecho": "VITRINE_ATIVA = false",
+        "linha": 7
+      }
+    },
+    {
+      "rota": "/filhotes",
+      "motivo": "Só redireciona para /vitrine-pet.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/filhotes\"",
+        "linha": 75
+      }
+    },
+    {
+      "rota": "/chat",
+      "motivo": "Só redireciona para /vitrine-pet.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/chat\"",
+        "linha": 95
+      }
+    },
+    {
+      "rota": "/historico-medico",
+      "motivo": "Redireciona para /saude#historico. Coberta pelas perguntas de /saude.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/historico-medico\"",
+        "linha": 89
+      }
+    },
+    {
+      "rota": "/historico-medico/novo",
+      "motivo": "Redireciona para /saude#historico.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/historico-medico/novo\"",
+        "linha": 91
+      }
+    },
+    {
+      "rota": "/saude/vacinas/nova",
+      "motivo": "Redireciona para /saude#historico. O tutor não registra vacina.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/saude/vacinas/nova\"",
+        "linha": 94
+      }
+    },
+    {
+      "rota": "/clinica/*",
+      "motivo": "Área da clínica. Fora do público tutor desta base.",
+      "fonte": {
+        "arquivo": "src/App.jsx",
+        "trecho": "path=\"/clinica\"",
+        "linha": 49
+      }
+    }
+  ],
+  "perguntas": [
+    {
+      "id": "inicio-1",
+      "tela": "Início",
+      "rota": "/",
+      "pergunta": "Por onde eu começo no LivePet?",
+      "resposta": "O caminho mais curto tem 3 passos.",
+      "passos": [
+        "Cadastre seu pet.",
+        "Veja as vacinas que a clínica registrar, em Saúde.",
+        "Faça o Cartão Animal, com o QR Code."
+      ],
+      "ir_para": {
+        "rota": "/pets/novo",
+        "rotulo": "Cadastrar meu pet"
+      },
+      "palavras": [
+        "comecar",
+        "inicio",
+        "primeiro passo",
+        "como usar",
+        "novo aqui",
+        "primeira vez",
+        "tutorial",
+        "o que fazer"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/home/MemberPanel.jsx",
+          "trecho": "Cadastre seu pet",
+          "linha": 10
+        },
+        {
+          "arquivo": "src/components/home/MemberPanel.jsx",
+          "trecho": "Veja as vacinas",
+          "linha": 11
+        },
+        {
+          "arquivo": "src/components/home/MemberPanel.jsx",
+          "trecho": "Faça o Cartão Animal",
+          "linha": 12
+        }
+      ]
+    },
+    {
+      "id": "inicio-2",
+      "tela": "Início",
+      "rota": "/",
+      "pergunta": "Posso usar o LivePet sem criar conta?",
+      "resposta": "Em parte. Algumas telas são livres, e as que guardam dados do seu pet pedem conta.",
+      "passos": [
+        "Sem conta: Parcerias (clínicas), explicação do Pedigree, Termos e Política de Privacidade.",
+        "Com conta: Meus pets, Saúde, Cartão Animal, Tarefas, MatchPet e Perfil."
+      ],
+      "ir_para": {
+        "rota": "/login?tab=signup",
+        "rotulo": "Criar conta"
+      },
+      "palavras": [
+        "sem conta",
+        "sem cadastro",
+        "sem login",
+        "visitante",
+        "precisa de conta",
+        "obrigatorio cadastro"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/QuickTasks.jsx",
+          "trecho": "são livres. Para as outras",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/App.jsx",
+          "trecho": "ProtectedRoute />}",
+          "linha": 81
+        },
+        {
+          "arquivo": "src/components/ProtectedRoute.jsx",
+          "trecho": "Navigate to=\"/login\"",
+          "linha": 8
+        }
+      ]
+    },
+    {
+      "id": "inicio-3",
+      "tela": "Início",
+      "rota": "/",
+      "pergunta": "Onde fica a Central de Ajuda?",
+      "resposta": "Fica no rodapé do site, na coluna Suporte.",
+      "passos": [
+        "Role a página até o fim.",
+        "Procure a coluna Suporte."
+      ],
+      "ir_para": {
+        "rota": "/",
+        "rotulo": "Ir para o Início"
+      },
+      "palavras": [
+        "central de ajuda",
+        "ajuda do site",
+        "onde fica a ajuda"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/Footer.jsx",
+          "trecho": "Central de Ajuda",
+          "linha": 20
+        },
+        {
+          "arquivo": "src/components/Footer.jsx",
+          "trecho": "title=\"Suporte\"",
+          "linha": 65
+        }
+      ]
+    },
+    {
+      "id": "inicio-4",
+      "tela": "Início",
+      "rota": "/",
+      "pergunta": "Onde vejo o que cães e gatos podem ou não comer?",
+      "resposta": "Na tela inicial de quem tem conta, no bloco \"Fora do pote do seu pet\".",
+      "passos": [
+        "Entre na sua conta.",
+        "Na tela inicial, role até \"Fora do pote do seu pet\".",
+        "Cada cartão mostra a fonte da informação.",
+        "Em dúvida sobre o seu pet, procure um veterinário."
+      ],
+      "ir_para": {
+        "rota": "/",
+        "rotulo": "Ir para o Início"
+      },
+      "palavras": [
+        "comida",
+        "alimento",
+        "alimentacao",
+        "fora do pote",
+        "lista de alimentos",
+        "onde ver alimentos"
+      ],
+      "nao_cobre": "O Atlas não diz se o seu pet pode comer algo. Só mostra onde a tela explica.",
+      "fontes": [
+        {
+          "arquivo": "src/components/home/FoodSafety.jsx",
+          "trecho": "Fora do pote do seu pet",
+          "linha": 64
+        },
+        {
+          "arquivo": "src/components/home/FoodSafety.jsx",
+          "trecho": "O que cães e gatos podem ou não comer.",
+          "linha": 66
+        },
+        {
+          "arquivo": "src/components/home/MemberHome.jsx",
+          "trecho": "import FoodSafety from",
+          "linha": 9
+        }
+      ]
+    },
+    {
+      "id": "login-1",
+      "tela": "Entrar e criar conta",
+      "rota": "/login",
+      "pergunta": "Como crio minha conta?",
+      "resposta": "Preencha o formulário da aba Criar conta.",
+      "passos": [
+        "O LivePet é para maiores de 18 anos.",
+        "Toque na aba Criar conta.",
+        "Preencha nome completo, e-mail e senha (mínimo 6 caracteres).",
+        "Marque que aceita os Termos e a Política de Privacidade.",
+        "Toque no botão de criar conta."
+      ],
+      "ir_para": {
+        "rota": "/login?tab=signup",
+        "rotulo": "Criar conta"
+      },
+      "palavras": [
+        "nova conta",
+        "criar conta",
+        "criar login",
+        "abrir conta",
+        "inscrever",
+        "cadastro de conta",
+        "me cadastrar no site"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Nome completo",
+          "linha": 457
+        },
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Use pelo menos 6 caracteres.",
+          "linha": 543
+        },
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Aceite os Termos para criar sua conta.",
+          "linha": 32
+        },
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Criar conta grátis",
+          "linha": 609
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Só pessoas com 18 anos ou mais.",
+          "linha": 38
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "login-2",
+      "tela": "Entrar e criar conta",
+      "rota": "/login",
+      "pergunta": "Como entro na minha conta?",
+      "resposta": "Use o e-mail e a senha do cadastro.",
+      "passos": [
+        "Toque na aba Entrar.",
+        "Digite e-mail e senha. O olhinho mostra a senha.",
+        "Toque em Entrar na minha conta.",
+        "Se for uma clínica, use o link \"É uma clínica? Acesse aqui\"."
+      ],
+      "ir_para": {
+        "rota": "/login",
+        "rotulo": "Entrar"
+      },
+      "palavras": [
+        "login",
+        "logar",
+        "acessar",
+        "entrar",
+        "acessar minha conta",
+        "senha nao funciona",
+        "nao consigo entrar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Entrar na minha conta",
+          "linha": 607
+        },
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "Acesse aqui",
+          "linha": 646
+        }
+      ]
+    },
+    {
+      "id": "login-3",
+      "tela": "Entrar e criar conta",
+      "rota": "/login",
+      "pergunta": "Posso entrar com o Google?",
+      "resposta": "Quando o botão \"Continuar com o Google\" aparece na tela, sim.",
+      "passos": [
+        "Toque em Continuar com o Google.",
+        "Na primeira vez, aceite os Termos.",
+        "Se o seu e-mail já tem conta com senha, o LivePet não junta as duas: entre com e-mail e senha."
+      ],
+      "ir_para": {
+        "rota": "/login",
+        "rotulo": "Entrar"
+      },
+      "palavras": [
+        "google",
+        "gmail",
+        "conta google",
+        "entrar com google",
+        "login google"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/auth/GoogleButton.jsx",
+          "trecho": "Continuar com o Google",
+          "linha": 12
+        },
+        {
+          "arquivo": "src/pages/Login.jsx",
+          "trecho": "conta_com_senha",
+          "linha": 279
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "não junta essa conta com o Google",
+          "linha": 45
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "login-4",
+      "tela": "Entrar e criar conta",
+      "rota": "/login",
+      "pergunta": "Esqueci minha senha. E agora?",
+      "resposta": "Ainda não existe recuperação de senha no site.",
+      "passos": [
+        "Tente lembrar a senha e entre pela aba Entrar.",
+        "Quem entra só com o Google não usa senha do LivePet.",
+        "Já logado, a senha pode ser trocada em Perfil, Minha conta."
+      ],
+      "ir_para": {
+        "rota": "/login",
+        "rotulo": "Entrar"
+      },
+      "palavras": [
+        "esqueci",
+        "esqueci a senha",
+        "recuperar senha",
+        "redefinir senha",
+        "perdi a senha",
+        "resetar senha",
+        "nao lembro a senha"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Ainda não há recuperação de senha no site",
+          "linha": 47
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "recuperar senha esquecida",
+          "linha": 140
+        },
+        {
+          "arquivo": "src/components/profile/AccountCard.jsx",
+          "trecho": "Quem entra só com o Google não usa senha do LivePet.",
+          "linha": 33
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1",
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "login-5",
+      "tela": "Entrar e criar conta",
+      "rota": "/login",
+      "pergunta": "Posso criar conta com menos de 18 anos?",
+      "resposta": "Não. O LivePet é para maiores de 18 anos. Menores de idade não devem criar conta.",
+      "passos": [
+        "Veja a seção 3 dos Termos de Uso, \"Quem pode usar\"."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "menor de idade",
+        "menos de 18",
+        "18 anos",
+        "idade minima",
+        "maior de idade",
+        "adolescente",
+        "crianca",
+        "meu filho pode criar conta",
+        "filho pode criar",
+        "filha pode criar",
+        "meu filho de",
+        "minha filha de"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Só pessoas com 18 anos ou mais.",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "O LivePet é para maiores de 18 anos. Menores de idade não devem criar conta.",
+          "linha": 156
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1",
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "pets-1",
+      "tela": "Meus pets",
+      "rota": "/pets",
+      "pergunta": "Onde vejo os pets que cadastrei?",
+      "resposta": "Em Meus pets, que lista todos e leva a cada área do pet.",
+      "passos": [
+        "Entre na conta.",
+        "Toque em Pets no menu.",
+        "Escolha o pet. Com 9 ou mais, aparece a busca por nome ou raça.",
+        "Em \"Para onde você quer ir?\" estão Saúde, Histórico, Cartão digital, Pedigree e Tarefas."
+      ],
+      "ir_para": {
+        "rota": "/pets",
+        "rotulo": "Ver meus pets"
+      },
+      "palavras": [
+        "meus pets",
+        "lista de pets",
+        "animais",
+        "bichinhos",
+        "cachorros",
+        "gatos",
+        "ver pet",
+        "buscar pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Buscar por nome ou raça",
+          "linha": 378
+        },
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "SEARCH_FROM",
+          "linha": 46
+        },
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Para onde você quer ir?",
+          "linha": 150
+        }
+      ]
+    },
+    {
+      "id": "pets-2",
+      "tela": "Meus pets",
+      "rota": "/pets",
+      "pergunta": "Cadastrei meu pet, mas ele não aparece. O que olho?",
+      "resposta": "Se a tela diz \"Nenhum pet cadastrado ainda\", o cadastro não foi concluído.",
+      "passos": [
+        "Toque em Cadastrar Meu Primeiro Pet.",
+        "Termine os 2 passos e toque em Cadastrar.",
+        "Se aparecer erro de internet, confira a conexão e tente de novo."
+      ],
+      "ir_para": {
+        "rota": "/pets/novo",
+        "rotulo": "Cadastrar meu pet"
+      },
+      "palavras": [
+        "nao aparece",
+        "sumiu",
+        "pet sumiu",
+        "nao salvou",
+        "lista vazia",
+        "cadastro nao funcionou"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Nenhum pet cadastrado ainda",
+          "linha": 423
+        },
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Cadastrar Meu Primeiro Pet",
+          "linha": 429
+        }
+      ]
+    },
+    {
+      "id": "pets-3",
+      "tela": "Meus pets",
+      "rota": "/pets",
+      "pergunta": "Como excluo um pet?",
+      "resposta": "Pelo menu de três pontinhos do pet. Atenção: não dá para desfazer.",
+      "passos": [
+        "Em Meus pets, escolha o pet.",
+        "Toque nos três pontinhos (Mais ações).",
+        "Toque em Excluir pet.",
+        "Leia o aviso e confirme em Excluir pet."
+      ],
+      "ir_para": {
+        "rota": "/pets",
+        "rotulo": "Ir para Meus pets"
+      },
+      "palavras": [
+        "apagar pet",
+        "remover pet",
+        "deletar",
+        "tirar pet",
+        "excluir animal",
+        "cadastro duplicado",
+        "excluir pet",
+        "excluir um pet",
+        "excluo pet",
+        "apago pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Mais ações de",
+          "linha": 109
+        },
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Excluir pet",
+          "linha": 127
+        },
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Essa operação não pode ser desfeita",
+          "linha": 481
+        }
+      ]
+    },
+    {
+      "id": "pets-4",
+      "tela": "Meus pets",
+      "rota": "/pets",
+      "pergunta": "Uma clínica pediu acesso ao meu pet. O que faço?",
+      "resposta": "Você decide: aprovar ou recusar. Também pode desfazer depois.",
+      "passos": [
+        "Em Meus pets, veja o cartão \"Solicitação de Vínculo Clínico\".",
+        "Toque em Aprovar Vínculo ou em Recusar.",
+        "Para desfazer, vá em \"Clínicas com acesso a\" e toque em Desfazer vínculo.",
+        "Depois de desfeito, a clínica só pede de novo após 7 dias, e você precisa aprovar."
+      ],
+      "ir_para": {
+        "rota": "/pets",
+        "rotulo": "Ver pedidos de vínculo"
+      },
+      "palavras": [
+        "clinica pediu acesso",
+        "vinculo",
+        "vincular clinica",
+        "aprovar clinica",
+        "recusar clinica",
+        "desfazer vinculo",
+        "acesso da clinica",
+        "quem ve meu pet",
+        "clinica ve meus dados",
+        "clinica ve meu pet",
+        "a clinica ve"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Solicitação de Vínculo Clínico",
+          "linha": 325
+        },
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Aprovar Vínculo",
+          "linha": 355
+        },
+        {
+          "arquivo": "src/components/pets/ClinicAccess.jsx",
+          "trecho": "Desfazer vínculo",
+          "linha": 122
+        },
+        {
+          "arquivo": "src/lib/clinicProtecoes.js",
+          "trecho": "a clínica precisa esperar 7 dias",
+          "linha": 109
+        }
+      ]
+    },
+    {
+      "id": "novo-1",
+      "tela": "Cadastrar pet",
+      "rota": "/pets/novo",
+      "pergunta": "Como cadastro meu pet?",
+      "resposta": "São 2 passos curtos.",
+      "passos": [
+        "Passo 1: escolha o bicho, escreva o nome e, se quiser, ponha uma foto.",
+        "Passo 2: escolha o sexo (obrigatório). Nascimento, raça e cor são opcionais.",
+        "Se o seu perfil ainda não tem telefone, ele é pedido aqui.",
+        "Toque em Cadastrar."
+      ],
+      "ir_para": {
+        "rota": "/pets/novo",
+        "rotulo": "Cadastrar meu pet"
+      },
+      "palavras": [
+        "cadastrar pet",
+        "cadastrar cachorro",
+        "cadastrar gato",
+        "cadastro",
+        "cadastrar",
+        "adicionar pet",
+        "novo pet",
+        "registrar animal",
+        "incluir pet",
+        "cadastro do pet",
+        "novo bichinho"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Que bichinho é?",
+          "linha": 296
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Como ele se chama?",
+          "linha": 300
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Quando nasceu?",
+          "linha": 355
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Seu telefone, caso",
+          "linha": 413
+        }
+      ]
+    },
+    {
+      "id": "novo-2",
+      "tela": "Cadastrar pet",
+      "rota": "/pets/novo",
+      "pergunta": "Como mudo os dados do meu pet?",
+      "resposta": "Pelo menu do pet, em Editar dados.",
+      "passos": [
+        "Em Meus pets, escolha o pet.",
+        "Toque nos três pontinhos e em Editar dados.",
+        "Mude o que precisar. O microchip é opcional.",
+        "Salve."
+      ],
+      "ir_para": {
+        "rota": "/pets",
+        "rotulo": "Ir para Meus pets"
+      },
+      "palavras": [
+        "editar pet",
+        "alterar dados",
+        "corrigir nome",
+        "mudar raca",
+        "trocar nome",
+        "microchip",
+        "atualizar cadastro"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Editar dados",
+          "linha": 117
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Só o que ajuda a cuidar do seu pet.",
+          "linha": 477
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Microchip",
+          "linha": 34
+        }
+      ]
+    },
+    {
+      "id": "novo-3",
+      "tela": "Cadastrar pet",
+      "rota": "/pets/novo",
+      "pergunta": "Por que não consigo colocar o peso ou o porte do meu pet?",
+      "resposta": "Peso e porte ficam de fora do cadastro do tutor. Quem mede é o veterinário.",
+      "passos": [
+        "Peça a medição na consulta.",
+        "Quando a clínica registrar, o dado aparece na tela de Saúde."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver Saúde do meu pet"
+      },
+      "palavras": [
+        "peso",
+        "porte",
+        "quanto pesa",
+        "tamanho",
+        "altura",
+        "nao deixa colocar peso"
+      ],
+      "nao_cobre": "O Atlas não diz qual deve ser o peso do pet.",
+      "tipo": "nega_registro",
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Porte e peso ficam de fora: quem mede é o veterinário",
+          "linha": 25
+        },
+        {
+          "arquivo": "src/components/saude/HealthStatus.jsx",
+          "trecho": "label=\"Peso\"",
+          "linha": 54
+        }
+      ]
+    },
+    {
+      "id": "novo-4",
+      "tela": "Cadastrar pet",
+      "rota": "/pets/novo",
+      "pergunta": "Posso cadastrar bichos que não são cachorro nem gato?",
+      "resposta": "Sim. As opções são Cachorro, Gato, Ave, Roedor, Réptil e Outro.",
+      "passos": [
+        "No passo 1, em \"Que bichinho é?\", escolha a opção.",
+        "Se não houver a sua, escolha Outro."
+      ],
+      "ir_para": {
+        "rota": "/pets/novo",
+        "rotulo": "Cadastrar meu pet"
+      },
+      "palavras": [
+        "coelho",
+        "passaro",
+        "hamster",
+        "tartaruga",
+        "cobra",
+        "outro animal",
+        "especie",
+        "ave",
+        "reptil",
+        "roedor"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "const SPECIES = [\"Cachorro\", \"Gato\", \"Ave\", \"Roedor\", \"Réptil\", \"Outro\"]",
+          "linha": 53
+        }
+      ]
+    },
+    {
+      "id": "novo-5",
+      "tela": "Cadastrar pet",
+      "rota": "/pets/novo",
+      "pergunta": "Como coloco ou troco a foto do pet?",
+      "resposta": "No passo 1 do cadastro, ou depois pelo menu do pet.",
+      "passos": [
+        "No cadastro, toque em \"Colocar uma foto (se quiser)\".",
+        "Para trocar, use Trocar foto no cadastro ou no menu do pet.",
+        "A imagem pode ter no máximo 10MB."
+      ],
+      "ir_para": {
+        "rota": "/pets",
+        "rotulo": "Ir para Meus pets"
+      },
+      "palavras": [
+        "foto do pet",
+        "imagem",
+        "trocar foto",
+        "remover foto",
+        "tirar foto",
+        "enviar foto",
+        "imagem muito grande"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "Colocar uma foto (se quiser)",
+          "linha": 327
+        },
+        {
+          "arquivo": "src/pages/PetRegister.jsx",
+          "trecho": "A imagem deve ter no máximo 10MB.",
+          "linha": 184
+        },
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Trocar foto",
+          "linha": 122
+        }
+      ]
+    },
+    {
+      "id": "tarefas-1",
+      "tela": "Tarefas",
+      "rota": "/tasks",
+      "pergunta": "Como crio uma tarefa para fazer com meu pet?",
+      "resposta": "Em Tarefas, na tela Nova tarefa.",
+      "passos": [
+        "Em Tarefas, toque em Nova tarefa.",
+        "Escolha para quem é e o que vocês vão fazer (passeio, brincadeira, comida, água...).",
+        "Escolha o dia, o horário e se repete.",
+        "Toque em Agendar."
+      ],
+      "ir_para": {
+        "rota": "/tasks/nova",
+        "rotulo": "Criar tarefa"
+      },
+      "palavras": [
+        "tarefa",
+        "nova tarefa",
+        "rotina",
+        "passeio",
+        "brincar",
+        "agendar passeio",
+        "lembrete de passeio",
+        "agenda do pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "Para quem é?",
+          "linha": 127
+        },
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "O que vocês vão fazer?",
+          "linha": 135
+        },
+        {
+          "arquivo": "src/components/tasks/taskData.js",
+          "trecho": "Só nesse dia",
+          "linha": 81
+        },
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "Agendar",
+          "linha": 189
+        }
+      ]
+    },
+    {
+      "id": "tarefas-2",
+      "tela": "Tarefas",
+      "rota": "/tasks",
+      "pergunta": "Como marco uma tarefa como feita?",
+      "resposta": "Toque na caixinha da tarefa. Só dá para marcar dias de hoje ou anteriores.",
+      "passos": [
+        "Em Tarefas, escolha o dia no calendário.",
+        "Marque a caixinha da tarefa.",
+        "Quando todas estiverem feitas, aparece \"Dia completo!\"."
+      ],
+      "ir_para": {
+        "rota": "/tasks",
+        "rotulo": "Ver tarefas"
+      },
+      "palavras": [
+        "marcar feita",
+        "concluir tarefa",
+        "check",
+        "feito",
+        "terminar tarefa",
+        "nao consigo marcar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Tasks.jsx",
+          "trecho": "canCheck={day",
+          "linha": 160
+        },
+        {
+          "arquivo": "src/pages/Tasks.jsx",
+          "trecho": "Dia completo!",
+          "linha": 81
+        }
+      ]
+    },
+    {
+      "id": "tarefas-3",
+      "tela": "Tarefas",
+      "rota": "/tasks",
+      "pergunta": "Como recebo lembrete de uma tarefa?",
+      "resposta": "Depois de salvar, o LivePet oferece três jeitos de ser lembrado.",
+      "passos": [
+        "Salve a tarefa.",
+        "Escolha Alarme na agenda ou Google Agenda para o celular tocar na hora.",
+        "Ou toque em Abrir no WhatsApp: o texto já vai pronto, é só enviar."
+      ],
+      "ir_para": {
+        "rota": "/tasks",
+        "rotulo": "Ver tarefas"
+      },
+      "palavras": [
+        "lembrete",
+        "alarme",
+        "avisar",
+        "notificacao",
+        "google agenda",
+        "whatsapp",
+        "despertador",
+        "ser lembrado"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "Agora escolha como quer ser lembrado.",
+          "linha": 105
+        },
+        {
+          "arquivo": "src/components/tasks/TaskItem.jsx",
+          "trecho": "Alarme na agenda",
+          "linha": 75
+        },
+        {
+          "arquivo": "src/components/tasks/TaskItem.jsx",
+          "trecho": "Google Agenda",
+          "linha": 78
+        },
+        {
+          "arquivo": "src/components/tasks/TaskItem.jsx",
+          "trecho": "Abrir no WhatsApp",
+          "linha": 84
+        }
+      ]
+    },
+    {
+      "id": "tarefas-4",
+      "tela": "Tarefas",
+      "rota": "/tasks",
+      "pergunta": "Minhas tarefas sumiram ou não aparecem em outro celular. Por quê?",
+      "resposta": "As tarefas ficam salvas só no aparelho em que você as criou.",
+      "passos": [
+        "Abra o LivePet no mesmo aparelho e navegador em que criou a tarefa.",
+        "Em outro aparelho, a lista começa vazia."
+      ],
+      "ir_para": {
+        "rota": "/tasks",
+        "rotulo": "Ver tarefas"
+      },
+      "palavras": [
+        "tarefas sumiram",
+        "outro celular",
+        "outro aparelho",
+        "trocar de celular",
+        "perdi tarefas",
+        "computador",
+        "sincronizar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "Tarefa salva neste aparelho.",
+          "linha": 105
+        },
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "writeUserJSON(STORAGE_KEY",
+          "linha": 102
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "guardar tarefas de rotina e favoritos",
+          "linha": 163
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "tarefas-5",
+      "tela": "Tarefas",
+      "rota": "/tasks",
+      "pergunta": "Posso criar uma tarefa de vacina, remédio ou consulta?",
+      "resposta": "Não. Vacinas, remédios e consultas quem registra é o veterinário, na clínica.",
+      "passos": [
+        "Em Tarefas, use só atividades com o pet, como passeio e brincadeira.",
+        "Para consultar o que a clínica registrou, vá em Saúde."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver Saúde do meu pet"
+      },
+      "palavras": [
+        "tarefa de vacina",
+        "lembrar remedio",
+        "agendar consulta",
+        "marcar vacina",
+        "horario do remedio"
+      ],
+      "tipo": "nega_registro",
+      "fontes": [
+        {
+          "arquivo": "src/pages/NewTask.jsx",
+          "trecho": "Vacinas, remédios e consultas quem registra é o veterinário.",
+          "linha": 154
+        }
+      ]
+    },
+    {
+      "id": "saude-1",
+      "tela": "Saúde",
+      "rota": "/saude",
+      "pergunta": "Onde vejo as vacinas e o histórico do meu pet?",
+      "resposta": "Na tela Saúde. Ali você só consulta o que a clínica registrou.",
+      "passos": [
+        "Em Meus pets, toque em Carteira de saúde, ou abra Saúde.",
+        "Escolha o pet.",
+        "Veja os quatro cartões (vacinas, alergias, última consulta, peso) e, abaixo, o Histórico médico."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Abrir Saúde"
+      },
+      "palavras": [
+        "vacinas",
+        "carteira de vacinacao",
+        "caderneta",
+        "historico",
+        "historico medico",
+        "consultas",
+        "exames",
+        "prontuario",
+        "historico veterinario",
+        "onde ficam as alergias",
+        "onde ficam os exames",
+        "alergias"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetHealth.jsx",
+          "trecho": "Situação e histórico de cada pet.",
+          "linha": 136
+        },
+        {
+          "arquivo": "src/components/saude/HealthStatus.jsx",
+          "trecho": "Última consulta",
+          "linha": 51
+        },
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Histórico médico",
+          "linha": 25
+        },
+        {
+          "arquivo": "src/components/saude/HistoryRedirect.jsx",
+          "trecho": "#historico",
+          "linha": 6
+        }
+      ]
+    },
+    {
+      "id": "saude-2",
+      "tela": "Saúde",
+      "rota": "/saude",
+      "pergunta": "Como sei quando uma vacina está perto de vencer?",
+      "resposta": "O site mostra avisos na tela. Eles não substituem a orientação do veterinário.",
+      "passos": [
+        "Em Saúde, veja \"Reforço chegando\" ou \"reforços atrasados\".",
+        "Em Meus pets, o link \"Ver avisos de vacina de todos os pets\" abre a Central de Alertas de Vacinação.",
+        "Para decidir sobre a vacina, procure o veterinário do seu pet."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver avisos de vacina"
+      },
+      "palavras": [
+        "lembrete de vacina",
+        "vacina atrasada",
+        "reforco",
+        "proxima dose",
+        "alerta",
+        "vacina vencendo",
+        "central de alertas",
+        "quando vacinar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/saude/HealthStatus.jsx",
+          "trecho": "Reforço chegando",
+          "linha": 35
+        },
+        {
+          "arquivo": "src/pages/Pets.jsx",
+          "trecho": "Central de Alertas de Vacinação",
+          "linha": 518
+        },
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Procure o veterinário do seu pet.",
+          "linha": 144
+        }
+      ]
+    },
+    {
+      "id": "saude-3",
+      "tela": "Saúde",
+      "rota": "/saude",
+      "pergunta": "Como baixo o histórico do meu pet em PDF?",
+      "resposta": "Pelo botão Baixar PDF, no Histórico médico.",
+      "passos": [
+        "Abra Saúde e escolha o pet.",
+        "Role até Histórico médico.",
+        "Toque em Baixar PDF.",
+        "Para ver registros mais antigos, toque em \"Ver registros mais antigos\"."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Abrir Saúde"
+      },
+      "palavras": [
+        "pdf",
+        "baixar",
+        "imprimir historico",
+        "levar ao veterinario",
+        "documento",
+        "download",
+        "exportar",
+        "baixar o laudo",
+        "baixar laudo",
+        "baixar exame",
+        "baixar o exame"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Baixar PDF",
+          "linha": 29
+        },
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Ver registros mais antigos",
+          "linha": 67
+        }
+      ]
+    },
+    {
+      "id": "saude-4",
+      "tela": "Saúde",
+      "rota": "/saude",
+      "pergunta": "Meu histórico está vazio. Como ligo meu pet a uma clínica?",
+      "resposta": "Os registros aparecem quando a clínica ligada ao pet conclui um atendimento.",
+      "passos": [
+        "Em Saúde, abra \"Clínica veterinária\" e toque em Copiar no número do pet.",
+        "Passe o número para a clínica, que faz o pedido de acesso.",
+        "Quando o pedido aparecer, toque em Autorizar (ou Recusar)."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Abrir Saúde"
+      },
+      "palavras": [
+        "historico vazio",
+        "nada registrado",
+        "ligar clinica",
+        "vincular",
+        "autorizar clinica",
+        "numero do pet",
+        "codigo do pet",
+        "clinica nao ve meu pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/saude/HistoryTimeline.jsx",
+          "trecho": "Os atendimentos aparecem aqui quando a clínica ligada os conclui.",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/components/saude/ClinicAccess.jsx",
+          "trecho": "Nenhuma clínica ligada a",
+          "linha": 35
+        },
+        {
+          "arquivo": "src/components/saude/ClinicAccess.jsx",
+          "trecho": "Autorizar",
+          "linha": 48
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "precisam do código do pet",
+          "linha": 56
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "saude-5",
+      "tela": "Saúde",
+      "rota": "/saude",
+      "pergunta": "Posso anotar eu mesmo uma vacina, exame ou remédio do meu pet?",
+      "resposta": "Não. Só o veterinário registra, na área da clínica. No LivePet você consulta e vê lembretes.",
+      "passos": [
+        "Leve o pet à consulta.",
+        "Peça à clínica para registrar no LivePet.",
+        "O registro aparece em Saúde."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver Saúde do meu pet"
+      },
+      "palavras": [
+        "registrar vacina",
+        "anotar vacina",
+        "adicionar vacina",
+        "lancar exame",
+        "cadastrar remedio",
+        "cadastrar alergia",
+        "marcar vacina aplicada",
+        "eu mesmo",
+        "como registro vacina",
+        "registro de vacina",
+        "cadastrar vacina",
+        "adicionar alergia",
+        "alergia a frango",
+        "onde coloco",
+        "onde coloco a alergia",
+        "registrar alergia",
+        "anotar alergia"
+      ],
+      "tipo": "nega_registro",
+      "fontes": [
+        {
+          "arquivo": "src/components/pets/PetPanel.jsx",
+          "trecho": "Quem registra a dose é o veterinário",
+          "linha": 30
+        },
+        {
+          "arquivo": "src/App.jsx",
+          "trecho": "Só o veterinário registra",
+          "linha": 90
+        }
+      ]
+    },
+    {
+      "id": "cartao-1",
+      "tela": "Cartão Animal",
+      "rota": "/cartao",
+      "pergunta": "O que é o Cartão Animal e como uso?",
+      "resposta": "É o cartão do seu pet com um QR Code para mostrar, imprimir ou copiar.",
+      "passos": [
+        "Entre na conta e abra Cartão.",
+        "Escolha o pet.",
+        "Use Imprimir, Baixar PDF ou Copiar link.",
+        "Toque em Ampliar QR Code para mostrar a quem for ler."
+      ],
+      "ir_para": {
+        "rota": "/cartao",
+        "rotulo": "Abrir Cartão Animal"
+      },
+      "palavras": [
+        "cartao",
+        "qr code",
+        "qrcode",
+        "plaquinha",
+        "coleira",
+        "carteirinha",
+        "identificacao",
+        "imprimir",
+        "link do pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Mostre, imprima ou copie o QR Code.",
+          "linha": 168
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Imprimir",
+          "linha": 151
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Copiar link",
+          "linha": 237
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Ampliar QR Code",
+          "linha": 210
+        }
+      ]
+    },
+    {
+      "id": "cartao-2",
+      "tela": "Cartão Animal",
+      "rota": "/cartao",
+      "pergunta": "O que quem lê o QR Code do meu pet consegue ver?",
+      "resposta": "Só o básico. Nem tudo do cadastro aparece.",
+      "passos": [
+        "Aparece: foto, nome e espécie, vacinas registradas e botões para ligar ou chamar no WhatsApp.",
+        "Não aparece: seu nome e endereço, microchip, peso, prontuário e contatos de apoio.",
+        "O número não aparece escrito, mas quem tem o link consegue obtê-lo. Use no perfil um número que possa ser mostrado.",
+        "Toque em \"Ver como a pessoa vê\" para conferir."
+      ],
+      "ir_para": {
+        "rota": "/cartao",
+        "rotulo": "Abrir Cartão Animal"
+      },
+      "palavras": [
+        "privacidade",
+        "quem ve",
+        "dados publicos",
+        "o que aparece",
+        "seguranca",
+        "telefone aparece",
+        "lgpd",
+        "compartilhar",
+        "dados do pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Foto, nome e espécie",
+          "linha": 43
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Seus contatos de apoio",
+          "linha": 44
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Ver como a pessoa vê",
+          "linha": 269
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "O número não aparece escrito, mas quem tem o link consegue obtê-lo.",
+          "linha": 53
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Use na conta um número que possa ser mostrado.",
+          "linha": 65
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1",
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "cartao-3",
+      "tela": "Cartão Animal",
+      "rota": "/cartao",
+      "pergunta": "Como coloco meu telefone e os contatos de apoio?",
+      "resposta": "O telefone vai no seu perfil. Os contatos de apoio ficam no Cartão, e só você os vê.",
+      "passos": [
+        "Se aparecer \"Falta o seu telefone\", toque em Adicionar telefone.",
+        "Em Contatos de apoio, adicione nome e telefone com DDD.",
+        "Esses contatos não aparecem no QR Code."
+      ],
+      "ir_para": {
+        "rota": "/perfil/editar",
+        "rotulo": "Adicionar meu telefone"
+      },
+      "palavras": [
+        "telefone",
+        "contato de emergencia",
+        "contato de apoio",
+        "whatsapp",
+        "numero",
+        "falta telefone",
+        "quem achar nao consegue ligar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Adicionar telefone",
+          "linha": 222
+        },
+        {
+          "arquivo": "src/components/petcard/SupportContacts.jsx",
+          "trecho": "Contatos de apoio",
+          "linha": 74
+        },
+        {
+          "arquivo": "src/components/petcard/SupportContacts.jsx",
+          "trecho": "Informe o nome e o telefone com DDD.",
+          "linha": 27
+        }
+      ]
+    },
+    {
+      "id": "cartao-4",
+      "tela": "Cartão Animal",
+      "rota": "/cartao",
+      "pergunta": "Achei um pet com QR Code. O que faço?",
+      "resposta": "Aponte a câmera do celular para o QR Code. A página do pet abre, sem precisar de conta.",
+      "passos": [
+        "Abra a página que aparece.",
+        "Toque em Ligar para o tutor ou Chamar no WhatsApp.",
+        "Avise que encontrou o animal."
+      ],
+      "ir_para": {
+        "rota": "/cartao",
+        "rotulo": "Saber mais sobre o Cartão"
+      },
+      "palavras": [
+        "achei pet",
+        "encontrei animal",
+        "pet perdido",
+        "animal perdido",
+        "ler qr code",
+        "avisar tutor",
+        "achei um cachorro",
+        "achei um gato"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/petcard/PublicPetCard.jsx",
+          "trecho": "Você encontrou este animal?",
+          "linha": 61
+        },
+        {
+          "arquivo": "src/components/petcard/PublicPetCard.jsx",
+          "trecho": "Ligar para o tutor",
+          "linha": 80
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Aponte a câmera do celular.",
+          "linha": 297
+        }
+      ]
+    },
+    {
+      "id": "pedigree-1",
+      "tela": "Pedigree",
+      "rota": "/pedigree",
+      "pergunta": "O que é o Pedigree do LivePet? É oficial?",
+      "resposta": "Não é oficial. A árvore é informada pelos tutores e o LivePet não confere documentos.",
+      "passos": [
+        "Use a árvore para guardar pais e avós do seu pet.",
+        "Os selos de verificação não substituem o pedigree oficial de entidades de criação, como a CBKC."
+      ],
+      "ir_para": {
+        "rota": "/pedigree",
+        "rotulo": "Abrir Pedigree"
+      },
+      "palavras": [
+        "pedigree",
+        "arvore genealogica",
+        "linhagem",
+        "raca pura",
+        "cbkc",
+        "oficial",
+        "certificado"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pedigree.jsx",
+          "trecho": "e não conferimos",
+          "linha": 247
+        },
+        {
+          "arquivo": "src/pages/PedigreeInfo.jsx",
+          "trecho": "Os selos não substituem o pedigree oficial",
+          "linha": 241
+        }
+      ]
+    },
+    {
+      "id": "pedigree-2",
+      "tela": "Pedigree",
+      "rota": "/pedigree",
+      "pergunta": "Como monto a família do meu pet?",
+      "resposta": "Na aba Família. Preencha só o que souber.",
+      "passos": [
+        "Entre na conta e abra Pedigree.",
+        "Toque na aba Família.",
+        "Escreva nome e registro do pai e da mãe. Se quiser, toque em Adicionar avós.",
+        "Toque em Salvar família."
+      ],
+      "ir_para": {
+        "rota": "/pedigree",
+        "rotulo": "Abrir Pedigree"
+      },
+      "palavras": [
+        "pais",
+        "pai e mae",
+        "avos",
+        "familia do pet",
+        "arvore",
+        "ascendencia",
+        "genealogia"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pedigree.jsx",
+          "trecho": "Preencha só o que souber.",
+          "linha": 204
+        },
+        {
+          "arquivo": "src/components/pedigree/LineageForm.jsx",
+          "trecho": "Adicionar avós",
+          "linha": 235
+        },
+        {
+          "arquivo": "src/components/pedigree/LineageForm.jsx",
+          "trecho": "Salvar família",
+          "linha": 240
+        }
+      ]
+    },
+    {
+      "id": "pedigree-3",
+      "tela": "Pedigree",
+      "rota": "/pedigree",
+      "pergunta": "Como peço o pedigree oficial ou guardo o que já tenho?",
+      "resposta": "Na aba Certificado há duas opções: Quero tirar e Já tenho.",
+      "passos": [
+        "Quero tirar: responda aos passos e baixe a ficha pronta. Hoje é você quem a entrega ao órgão.",
+        "Já tenho: guarde o número do registro. O LivePet não confere o documento.",
+        "Por enquanto o pedido cobre cães e gatos."
+      ],
+      "ir_para": {
+        "rota": "/pedigree",
+        "rotulo": "Abrir Pedigree"
+      },
+      "palavras": [
+        "pedigree oficial",
+        "emitir pedigree",
+        "tirar pedigree",
+        "registro",
+        "ficha",
+        "2 via",
+        "segunda via",
+        "ja tenho pedigree"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/pedigree/NewRequest.jsx",
+          "trecho": "Hoje é você quem leva. O envio automático ainda não existe.",
+          "linha": 243
+        },
+        {
+          "arquivo": "src/components/pedigree/HaveRegistry.jsx",
+          "trecho": "Já tem registro?",
+          "linha": 58
+        },
+        {
+          "arquivo": "src/components/pedigree/Certificate.jsx",
+          "trecho": "o pedido de pedigree cobre cães e gatos",
+          "linha": 21
+        }
+      ]
+    },
+    {
+      "id": "pedigree-4",
+      "tela": "Pedigree",
+      "rota": "/pedigree",
+      "pergunta": "Como ligo meu pet ao pai ou à mãe que é de outro tutor?",
+      "resposta": "Pelo código LivePet do outro pet. O outro tutor precisa aprovar.",
+      "passos": [
+        "Na aba Família, use Pedir autorização com o código do pai ou da mãe.",
+        "O vínculo aparece quando o outro tutor aprovar.",
+        "Para ligar o seu pet, passe o seu código e aprove o pedido em Pedidos de vínculo.",
+        "Quem busca por código vê dados do pet, o seu nome, cidade, estado e canil."
+      ],
+      "ir_para": {
+        "rota": "/pedigree",
+        "rotulo": "Abrir Pedigree"
+      },
+      "palavras": [
+        "codigo livepet",
+        "outro tutor",
+        "autorizacao",
+        "vinculo pedigree",
+        "aprovar pedido",
+        "copiar codigo",
+        "pedido de vinculo",
+        "busca por codigo",
+        "quem ve pelo codigo"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Pedigree.jsx",
+          "trecho": "Quem tiver este código pode pedir para ligar o pet à árvore.",
+          "linha": 239
+        },
+        {
+          "arquivo": "src/components/pedigree/LineageForm.jsx",
+          "trecho": "Pedir autorização",
+          "linha": 155
+        },
+        {
+          "arquivo": "src/components/pedigree/LineageForm.jsx",
+          "trecho": "O vínculo aparece quando o outro tutor aprovar.",
+          "linha": 66
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Na **busca por código do pedigree**",
+          "linha": 55
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "matchpet-1",
+      "tela": "MatchPet",
+      "rota": "/matchpet",
+      "pergunta": "O que é o MatchPet?",
+      "resposta": "Uma lista de pets de outros tutores da comunidade. O recurso está marcado como \"Em breve\".",
+      "passos": [
+        "Abra MatchPet.",
+        "Veja os pets de outros tutores.",
+        "Curtidas e mensagens entre tutores ainda não estão disponíveis."
+      ],
+      "ir_para": {
+        "rota": "/matchpet",
+        "rotulo": "Abrir MatchPet"
+      },
+      "palavras": [
+        "matchpet",
+        "match",
+        "encontrar pets",
+        "comunidade",
+        "outros tutores",
+        "namoro",
+        "parceiro para o pet",
+        "cruzamento"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/MatchPet.jsx",
+          "trecho": "Curtidas e mensagens entre tutores ainda não estão",
+          "linha": 61
+        },
+        {
+          "arquivo": "src/components/BottomNav.jsx",
+          "trecho": "Em breve",
+          "linha": 56
+        }
+      ]
+    },
+    {
+      "id": "matchpet-2",
+      "tela": "MatchPet",
+      "rota": "/matchpet",
+      "pergunta": "Como busco um pet no MatchPet?",
+      "resposta": "Use a busca e os filtros de espécie no alto da tela.",
+      "passos": [
+        "Escreva nome, raça ou cidade na busca.",
+        "Toque num filtro de espécie para reduzir a lista.",
+        "Se nada aparecer, mude os filtros."
+      ],
+      "ir_para": {
+        "rota": "/matchpet",
+        "rotulo": "Abrir MatchPet"
+      },
+      "palavras": [
+        "buscar",
+        "procurar pet",
+        "filtro",
+        "cidade",
+        "raca",
+        "pesquisar"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/MatchPet.jsx",
+          "trecho": "Buscar por nome, raça ou cidade…",
+          "linha": 72
+        },
+        {
+          "arquivo": "src/pages/MatchPet.jsx",
+          "trecho": "Nenhum pet encontrado com esses filtros.",
+          "linha": 116
+        }
+      ]
+    },
+    {
+      "id": "matchpet-3",
+      "tela": "MatchPet",
+      "rota": "/matchpet",
+      "pergunta": "O que os outros tutores veem do meu pet no MatchPet?",
+      "resposta": "Nome, espécie, raça e foto do pet, e a sua cidade e estado, quando preenchidos.",
+      "passos": [
+        "Outros tutores com conta veem esses dados nos cartões do MatchPet.",
+        "Os Termos de Uso, seção 5, explicam o que cada pessoa vê."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "quem ve meu pet",
+        "privacidade matchpet",
+        "meus dados",
+        "aparecer no matchpet",
+        "esconder pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/MatchPet.jsx",
+          "trecho": "Pets da comunidade",
+          "linha": 58
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "veem no MatchPet o nome, a espécie, a raça e a foto do seu pet, e a sua cidade e estado",
+          "linha": 54
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "no MatchPet: nome, espécie, raça e foto do seu pet, e a sua cidade e estado",
+          "linha": 69
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Perfil (opcional)",
+          "linha": 24
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1",
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "matchpet-4",
+      "tela": "MatchPet",
+      "rota": "/matchpet",
+      "pergunta": "Posso curtir um pet ou mandar mensagem para outro tutor?",
+      "resposta": "Ainda não. Curtidas e mensagens entre tutores não estão disponíveis.",
+      "passos": [
+        "Por enquanto, só dá para ver os pets da comunidade."
+      ],
+      "ir_para": {
+        "rota": "/matchpet",
+        "rotulo": "Abrir MatchPet"
+      },
+      "palavras": [
+        "curtir",
+        "like",
+        "mensagem",
+        "chat",
+        "conversar",
+        "falar com tutor",
+        "mandar mensagem"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/MatchPet.jsx",
+          "trecho": "Curtidas e mensagens entre tutores ainda não estão",
+          "linha": 61
+        }
+      ]
+    },
+    {
+      "id": "parcerias-1",
+      "tela": "Parcerias",
+      "rota": "/parcerias",
+      "pergunta": "Como encontro uma clínica veterinária?",
+      "resposta": "Na tela Parcerias, que não pede conta.",
+      "passos": [
+        "Abra Parcerias e toque em \"Sou tutor, procuro uma clínica\".",
+        "Abra a lista Clínicas cadastradas.",
+        "Com mais de 4 clínicas, use a busca por nome, serviço ou cidade."
+      ],
+      "ir_para": {
+        "rota": "/parcerias",
+        "rotulo": "Ver clínicas"
+      },
+      "palavras": [
+        "clinica",
+        "veterinario",
+        "pet shop",
+        "achar clinica",
+        "clinica perto",
+        "procurar clinica",
+        "parceiros"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Sou tutor, procuro uma clínica",
+          "linha": 247
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Clínicas cadastradas",
+          "linha": 333
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Buscar por nome, serviço ou cidade...",
+          "linha": 346
+        }
+      ]
+    },
+    {
+      "id": "parcerias-2",
+      "tela": "Parcerias",
+      "rota": "/parcerias",
+      "pergunta": "Como marco uma consulta?",
+      "resposta": "Hoje o agendamento é feito direto com a clínica.",
+      "passos": [
+        "Em Parcerias, abra a clínica.",
+        "Toque em Conversar no WhatsApp. A mensagem já pede para agendar uma consulta.",
+        "Ou use o telefone que aparece no perfil da clínica."
+      ],
+      "ir_para": {
+        "rota": "/parcerias",
+        "rotulo": "Ver clínicas"
+      },
+      "palavras": [
+        "agendar consulta",
+        "marcar consulta",
+        "agendamento",
+        "horario",
+        "consulta",
+        "marcar veterinario",
+        "marcar horario"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Conversar no WhatsApp",
+          "linha": 566
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "gostaria de agendar uma consulta para meu pet",
+          "linha": 113
+        },
+        {
+          "arquivo": "src/components/FAQ.jsx",
+          "trecho": "Hoje o agendamento é feito direto com a clínica",
+          "linha": 14
+        }
+      ]
+    },
+    {
+      "id": "parcerias-3",
+      "tela": "Parcerias",
+      "rota": "/parcerias",
+      "pergunta": "O que aparece no perfil de uma clínica?",
+      "resposta": "Os dados que a própria clínica cadastrou.",
+      "passos": [
+        "Abra a clínica na lista.",
+        "Veja Sobre a Clínica, Horários de Atendimento, Corpo Clínico e Serviços cadastrados.",
+        "Serviço sem valor informado aparece como \"Sob consulta\"."
+      ],
+      "ir_para": {
+        "rota": "/parcerias",
+        "rotulo": "Ver clínicas"
+      },
+      "palavras": [
+        "perfil da clinica",
+        "horario de atendimento",
+        "servicos",
+        "corpo clinico",
+        "endereco",
+        "crmv",
+        "telefone da clinica"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Horários de Atendimento",
+          "linha": 478
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Corpo Clínico",
+          "linha": 498
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Sob consulta",
+          "linha": 470
+        }
+      ]
+    },
+    {
+      "id": "parcerias-4",
+      "tela": "Parcerias",
+      "rota": "/parcerias",
+      "pergunta": "Tenho uma clínica ou pet shop. Como entro como parceiro?",
+      "resposta": "Pelo botão \"Quero ser parceiro\", que leva à entrada da clínica.",
+      "passos": [
+        "Em Parcerias, toque em Quero ser parceiro.",
+        "A área da clínica é separada da conta de tutor."
+      ],
+      "ir_para": {
+        "rota": "/parcerias",
+        "rotulo": "Ver Parcerias"
+      },
+      "palavras": [
+        "ser parceiro",
+        "cadastrar clinica",
+        "minha clinica",
+        "pet shop",
+        "parceria",
+        "entrada da clinica"
+      ],
+      "nao_cobre": "O Atlas explica só onde fica a entrada. Ajuda dentro da área da clínica não faz parte desta base.",
+      "fontes": [
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "Quero ser parceiro",
+          "linha": 239
+        },
+        {
+          "arquivo": "src/pages/Partnerships.jsx",
+          "trecho": "PARTNER_PATH",
+          "linha": 39
+        }
+      ]
+    },
+    {
+      "id": "perfil-1",
+      "tela": "Meu perfil",
+      "rota": "/perfil",
+      "pergunta": "Como mudo meu nome, telefone ou cidade?",
+      "resposta": "Na janela \"Seus dados\", dentro do perfil.",
+      "passos": [
+        "Abra Meu perfil.",
+        "Toque em editar (ou em Adicionar telefone).",
+        "Mude Nome, Telefone / WhatsApp, Cidade ou Estado.",
+        "Salve.",
+        "Ainda não dá para deixar em branco um dado já preenchido."
+      ],
+      "ir_para": {
+        "rota": "/perfil/editar",
+        "rotulo": "Editar meus dados"
+      },
+      "palavras": [
+        "editar perfil",
+        "mudar telefone",
+        "trocar nome",
+        "alterar cidade",
+        "meus dados",
+        "whatsapp",
+        "canil",
+        "gatil"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/EditProfile.jsx",
+          "trecho": "Usados para falar com você.",
+          "linha": 111
+        },
+        {
+          "arquivo": "src/pages/EditProfile.jsx",
+          "trecho": "Telefone / WhatsApp",
+          "linha": 161
+        },
+        {
+          "arquivo": "src/pages/EditProfile.jsx",
+          "trecho": "Perfil salvo com sucesso!",
+          "linha": 98
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "deixar em branco um dado já preenchido no perfil",
+          "linha": 140
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "perfil-2",
+      "tela": "Meu perfil",
+      "rota": "/perfil",
+      "pergunta": "Como troco minha foto de perfil?",
+      "resposta": "Pela foto no alto do perfil. Você vê uma prévia antes de salvar.",
+      "passos": [
+        "Abra Meu perfil.",
+        "Toque na foto (Trocar foto ou Adicionar foto).",
+        "Escolha a imagem e veja a prévia.",
+        "Toque em Salvar foto."
+      ],
+      "ir_para": {
+        "rota": "/perfil",
+        "rotulo": "Abrir meu perfil"
+      },
+      "palavras": [
+        "foto de perfil",
+        "avatar",
+        "minha foto",
+        "trocar foto",
+        "imagem do perfil"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/profile/ProfileHeader.jsx",
+          "trecho": "Trocar foto",
+          "linha": 28
+        },
+        {
+          "arquivo": "src/components/profile/PhotoPreviewDialog.jsx",
+          "trecho": "Salvar foto",
+          "linha": 14
+        },
+        {
+          "arquivo": "src/pages/Profile.jsx",
+          "trecho": "Foto de perfil atualizada!",
+          "linha": 108
+        }
+      ]
+    },
+    {
+      "id": "perfil-3",
+      "tela": "Meu perfil",
+      "rota": "/perfil",
+      "pergunta": "Como troco minha senha?",
+      "resposta": "Em Minha conta, no perfil. Você precisa da senha atual.",
+      "passos": [
+        "Abra Meu perfil e vá em Minha conta.",
+        "Toque em Alterar senha.",
+        "Digite a senha atual e a nova (mínimo 6, com letra e número).",
+        "Toque em Trocar senha."
+      ],
+      "ir_para": {
+        "rota": "/perfil",
+        "rotulo": "Abrir meu perfil"
+      },
+      "palavras": [
+        "alterar senha",
+        "mudar senha",
+        "trocar senha",
+        "nova senha",
+        "senha atual",
+        "seguranca da conta",
+        "mudo senha",
+        "mudo minha senha",
+        "troco senha",
+        "troco minha senha",
+        "alterar minha senha"
+      ],
+      "nao_cobre": "Quem entra só com o Google não usa senha do LivePet.",
+      "fontes": [
+        {
+          "arquivo": "src/components/profile/AccountCard.jsx",
+          "trecho": "Alterar senha",
+          "linha": 10
+        },
+        {
+          "arquivo": "src/components/profile/SecurityCard.jsx",
+          "trecho": "Mínimo 6, com letra e número",
+          "linha": 65
+        },
+        {
+          "arquivo": "src/components/profile/SecurityCard.jsx",
+          "trecho": "Trocar senha",
+          "linha": 76
+        }
+      ]
+    },
+    {
+      "id": "perfil-4",
+      "tela": "Meu perfil",
+      "rota": "/perfil",
+      "pergunta": "Como saio da minha conta?",
+      "resposta": "Em Minha conta, toque em Sair da conta.",
+      "passos": [
+        "Abra Meu perfil.",
+        "Em Minha conta, toque em Sair da conta."
+      ],
+      "ir_para": {
+        "rota": "/perfil",
+        "rotulo": "Abrir meu perfil"
+      },
+      "palavras": [
+        "sair",
+        "logout",
+        "deslogar",
+        "encerrar sessao",
+        "trocar de conta"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/profile/AccountCard.jsx",
+          "trecho": "Sair da conta",
+          "linha": 40
+        },
+        {
+          "arquivo": "src/components/UserMenu.jsx",
+          "trecho": "Sair",
+          "linha": 157
+        }
+      ]
+    },
+    {
+      "id": "perfil-5",
+      "tela": "Meu perfil",
+      "rota": "/perfil",
+      "pergunta": "Como excluo minha conta e meus dados?",
+      "resposta": "Em Excluir conta, no fim do perfil. São 3 passos e não dá para desfazer.",
+      "passos": [
+        "Abra Meu perfil e role até Excluir conta.",
+        "Leia o que será apagado e digite EXCLUIR.",
+        "Confirme. Os QR Codes dos seus pets deixam de funcionar.",
+        "Os atendimentos que uma clínica registrou ficam com a clínica.",
+        "Cópias de segurança guardam o que foi excluído por até 30 dias. A conta do Google não é excluída."
+      ],
+      "ir_para": {
+        "rota": "/perfil",
+        "rotulo": "Abrir meu perfil"
+      },
+      "palavras": [
+        "excluir conta",
+        "apagar conta",
+        "deletar conta",
+        "cancelar conta",
+        "apagar meus dados",
+        "lgpd",
+        "sair do livepet",
+        "cancelar",
+        "cancelar minha conta",
+        "como cancelo",
+        "cancelo",
+        "cancelamento",
+        "cancelar cadastro"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "Apaga sua conta e os dados dela do LivePet.",
+          "linha": 10
+        },
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "os atendimentos que uma clínica registrou",
+          "linha": 27
+        },
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "O link e o QR code dos seus pets vão parar de funcionar.",
+          "linha": 38
+        },
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "**Não dá para desfazer.**",
+          "linha": 48
+        },
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "Cópias de segurança guardam o que foi excluído por até **30 dias**",
+          "linha": 63
+        },
+        {
+          "arquivo": "src/components/profile/excluirContaTextos.js",
+          "trecho": "sua conta do Google **não** é excluída",
+          "linha": 41
+        }
+      ]
+    },
+    {
+      "id": "termos-1",
+      "tela": "Termos de Uso",
+      "rota": "/termos",
+      "pergunta": "Onde leio os Termos de Uso?",
+      "resposta": "Na página Termos, aberta a todos, sem conta.",
+      "passos": [
+        "Abra a página de Termos.",
+        "Na criação de conta, o link aparece ao lado de \"Aceito os Termos\"."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "termos",
+        "termos de uso",
+        "regras do site",
+        "condicoes",
+        "contrato",
+        "o que posso fazer"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "# Termos de Uso do LivePet",
+          "linha": 1
+        },
+        {
+          "arquivo": "src/App.jsx",
+          "trecho": "path=\"/termos\"",
+          "linha": 77
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "termos-2",
+      "tela": "Termos de Uso",
+      "rota": "/termos",
+      "pergunta": "O que outras pessoas veem do meu pet e dos meus dados?",
+      "resposta": "A seção 5 dos Termos explica, pessoa por pessoa. Clínicas só veem o cadastro completo e o histórico do pet depois que você aprova o vínculo.",
+      "passos": [
+        "Abra os Termos e vá em \"5. Atenção: o que outras pessoas veem\".",
+        "Para o QR Code, veja também o Cartão Animal e toque em \"Ver como a pessoa vê\"."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "quem ve",
+        "privacidade",
+        "dados visiveis",
+        "compartilhamento",
+        "seguranca",
+        "publico",
+        "clinica ve meus dados",
+        "a clinica ve",
+        "clinica ve meu pet"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "## 5. Atenção: o que outras pessoas veem",
+          "linha": 49
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "só consultam o cadastro completo e o histórico de saúde do pet cujo vínculo você aprovar",
+          "linha": 56
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "termos-3",
+      "tela": "Termos de Uso",
+      "rota": "/termos",
+      "pergunta": "Onde os Termos falam de preço?",
+      "resposta": "Na seção 10 dos Termos, \"Preço\". O Atlas não informa valores.",
+      "passos": [
+        "Abra os Termos.",
+        "Vá até a seção 10, Preço."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "preco",
+        "cobranca",
+        "pagamento",
+        "gratuito",
+        "custa",
+        "mensalidade"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "## 10. Preço",
+          "linha": 92
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "termos-4",
+      "tela": "Termos de Uso",
+      "rota": "/termos",
+      "pergunta": "Quem responde pelo LivePet? Qual é o contato?",
+      "resposta": "Os Termos dizem que o nome de quem responde e o contato de atendimento ainda não foram publicados.",
+      "passos": [
+        "Leia a seção 1 dos Termos."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "contato",
+        "falar com voces",
+        "falar com vocês",
+        "email",
+        "telefone do livepet",
+        "atendimento",
+        "falar com alguem",
+        "responsavel",
+        "suporte humano",
+        "reclamacao",
+        "suporte",
+        "falar com o suporte",
+        "falo com o suporte",
+        "falar com suporte",
+        "como falo com o suporte"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "ainda não foram publicados",
+          "linha": 7
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-1",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "Quais dados o LivePet guarda sobre mim?",
+      "resposta": "A seção 3 da Política de Privacidade lista os dados.",
+      "passos": [
+        "Abra a Política de Privacidade.",
+        "Vá até \"3. Que dados tratamos\"."
+      ],
+      "ir_para": {
+        "rota": "/privacidade",
+        "rotulo": "Ler a Política de Privacidade"
+      },
+      "palavras": [
+        "dados",
+        "lgpd",
+        "politica de privacidade",
+        "o que guardam",
+        "informacoes pessoais",
+        "cpf",
+        "e seguro",
+        "e confiavel",
+        "dados seguros",
+        "meus dados estao seguros",
+        "seguranca dos meus dados",
+        "seguranca dos dados"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "## 3. Que dados tratamos",
+          "linha": 19
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-2",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "Como apago meus dados do LivePet?",
+      "resposta": "Você mesmo faz isso, em Perfil, Excluir conta. Atenção ao que fica.",
+      "passos": [
+        "Abra Meu perfil e role até Excluir conta.",
+        "Os atendimentos registrados por uma clínica ficam com a clínica.",
+        "Cópias de segurança guardam o que foi excluído por até 30 dias e depois são apagadas.",
+        "Se entrou com o Google, a conta do Google não é excluída.",
+        "Se entrou há mais de 10 minutos, a tela pede para entrar de novo."
+      ],
+      "ir_para": {
+        "rota": "/perfil",
+        "rotulo": "Abrir meu perfil"
+      },
+      "palavras": [
+        "apagar dados",
+        "excluir dados",
+        "direito de apagar",
+        "esquecimento",
+        "remover meus dados",
+        "apago meus dados",
+        "apagar meus dados",
+        "excluir meus dados",
+        "exclusao dos dados"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Excluir a conta e os dados dela",
+          "linha": 138
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Atendimentos registrados por clínicas",
+          "linha": 116
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Cópias de segurança podem guardar esses dados por até **30 dias**",
+          "linha": 112
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "Excluir a conta do LivePet não exclui a sua conta Google.",
+          "linha": 105
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "a exclusão só vale para quem entrou há até 10 minutos",
+          "linha": 105
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1",
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-3",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "Posso pedir uma cópia dos meus dados?",
+      "resposta": "Ainda não dá para fazer isso pelo site, e o contato para esses pedidos ainda não foi publicado.",
+      "passos": [
+        "Veja a seção 9 da Política de Privacidade, \"Seus direitos\"."
+      ],
+      "ir_para": {
+        "rota": "/privacidade",
+        "rotulo": "Ler a Política de Privacidade"
+      },
+      "palavras": [
+        "copia dos dados",
+        "portabilidade",
+        "baixar meus dados",
+        "exportar dados",
+        "acesso aos dados"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "receber uma cópia dos dados",
+          "linha": 140
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-4",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "Há um registro errado no histórico do meu pet. Quem corrige?",
+      "resposta": "A clínica que registrou. O tutor não edita registros de saúde.",
+      "passos": [
+        "Veja em Saúde qual clínica fez o registro.",
+        "Peça a correção a essa clínica."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Ver Saúde do meu pet"
+      },
+      "palavras": [
+        "vacina errada",
+        "registro errado",
+        "corrigir historico",
+        "erro no historico",
+        "data errada"
+      ],
+      "tipo": "nega_registro",
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "peça a correção à clínica que registrou",
+          "linha": 144
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-5",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "O LivePet vende meus dados?",
+      "resposta": "Não vendemos dados. Hoje não usamos publicidade nem ferramentas de estatística.",
+      "passos": [
+        "Veja a seção 2 da Política de Privacidade, \"O mais importante\"."
+      ],
+      "ir_para": {
+        "rota": "/privacidade",
+        "rotulo": "Ler a Política de Privacidade"
+      },
+      "palavras": [
+        "vendem meus dados",
+        "vender dados",
+        "venda de dados",
+        "publicidade",
+        "propaganda",
+        "anuncios de terceiros",
+        "compartilham meus dados"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Não vendemos dados.",
+          "linha": 15
+        },
+        {
+          "arquivo": "src/content/legal/privacidade.md",
+          "trecho": "Não usamos publicidade, ferramentas de estatística nem e-mail de propaganda.",
+          "linha": 16
+        }
+      ],
+      "versao_legal": {
+        "privacidade": "1.1"
+      }
+    },
+    {
+      "id": "privacidade-6",
+      "tela": "Política de Privacidade",
+      "rota": "/privacidade",
+      "pergunta": "Posso perder meus dados? O site tem backup?",
+      "resposta": "O site pode ficar indisponível ou ter falhas. Guarde sua própria cópia de documentos importantes, como a carteira de vacinação.",
+      "passos": [
+        "Veja a seção 11 dos Termos de Uso, \"Funcionamento e responsabilidade\"."
+      ],
+      "ir_para": {
+        "rota": "/termos",
+        "rotulo": "Ler os Termos de Uso"
+      },
+      "palavras": [
+        "perder meus dados",
+        "perder dados",
+        "backup",
+        "tem backup",
+        "site fora do ar",
+        "indisponivel",
+        "falha no site",
+        "copia de seguranca",
+        "sair do ar",
+        "site cair",
+        "site caiu",
+        "site fora",
+        "o site cai"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "O site pode ficar indisponível ou ter falhas.",
+          "linha": 98
+        },
+        {
+          "arquivo": "src/content/legal/termos.md",
+          "trecho": "**Guarde sua própria cópia** de documentos importantes",
+          "linha": 99
+        }
+      ],
+      "versao_legal": {
+        "termos": "1.1"
+      }
+    },
+    {
+      "id": "naoachei-1",
+      "tela": "Página não encontrada",
+      "rota": "*",
+      "pergunta": "Apareceu \"Página não encontrada\". O que faço?",
+      "resposta": "O endereço não existe ou mudou.",
+      "passos": [
+        "Toque em Voltar.",
+        "Ou vá para o Início.",
+        "Ou use os atalhos: Meus Pets, MatchPet, Pedigree ou Histórico Veterinário."
+      ],
+      "ir_para": {
+        "rota": "/",
+        "rotulo": "Ir para o Início"
+      },
+      "palavras": [
+        "erro 404",
+        "pagina nao existe",
+        "link quebrado",
+        "pagina nao encontrada",
+        "nao abre",
+        "tela branca"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/pages/NotFound.jsx",
+          "trecho": "Página não encontrada",
+          "linha": 34
+        },
+        {
+          "arquivo": "src/pages/NotFound.jsx",
+          "trecho": "const suggestions",
+          "linha": 6
+        }
+      ]
+    },
+    {
+      "id": "naoachei-2",
+      "tela": "Página não encontrada",
+      "rota": "*",
+      "pergunta": "O link de histórico ou de vacina que eu tinha salvo mudou. Onde está?",
+      "resposta": "Os endereços antigos de histórico levam à tela Saúde.",
+      "passos": [
+        "Abra Saúde.",
+        "O Histórico médico fica logo abaixo dos cartões."
+      ],
+      "ir_para": {
+        "rota": "/saude",
+        "rotulo": "Abrir Saúde"
+      },
+      "palavras": [
+        "link antigo",
+        "historico medico",
+        "endereco antigo",
+        "favorito antigo",
+        "pagina mudou"
+      ],
+      "fontes": [
+        {
+          "arquivo": "src/components/saude/HistoryRedirect.jsx",
+          "trecho": "#historico",
+          "linha": 6
+        },
+        {
+          "arquivo": "src/App.jsx",
+          "trecho": "os endereços antigos de formulário levam à consulta",
+          "linha": 90
+        }
+      ]
+    }
+  ],
+  "avisos": {
+    "titulo": "Ajuda do LivePet",
+    "topo": "Ajuda automática com respostas prontas, escritas pela equipe do LivePet. Não é uma pessoa e não usa inteligência artificial.",
+    "sob_busca": "Não orienta sobre a saúde do pet: procure um veterinário. Não digite senhas nem dados de outras pessoas.",
+    "privacidade_busca": "O que você digita não é salvo nem enviado.",
+    "limite_busca": 200
+  },
+  "versoes_legais": {
+    "termos": "1.1",
+    "privacidade": "1.1"
+  }
+}

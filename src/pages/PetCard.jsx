@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import PetSelector from "@/components/pets/PetSelector";
 import PublicPetCard from "@/components/petcard/PublicPetCard";
 import SupportContacts from "@/components/petcard/SupportContacts";
+import { AtlasLiberado } from "@/components/atlas/visibilidade";
 import { getStoredUser, petsService } from "@/services/api";
 import { getPetPhoto } from "@/lib/petPlaceholder";
 
@@ -345,7 +346,15 @@ const TutorPetCard = () => {
 const PetCard = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token");
-  return token ? <PublicPetCard key={token} token={token} /> : <TutorPetCard />;
+  // A ajuda (Atlas) só aparece para o tutor. Na página aberta pelo QR Code ela fica escondida.
+  return token ? (
+    <PublicPetCard key={token} token={token} />
+  ) : (
+    <>
+      <AtlasLiberado />
+      <TutorPetCard />
+    </>
+  );
 };
 
 export default PetCard;

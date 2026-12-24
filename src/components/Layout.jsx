@@ -1,9 +1,14 @@
+import { lazy, Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header";
 import BottomNav from "./BottomNav";
 import Footer from "./Footer";
 import ScrollToTop from "./ScrollToTop";
 import PageBoundary from "./PageBoundary";
+import { ATLAS_ATIVO } from "@/lib/navigation";
+
+// Ajuda do tutor (Atlas). Desligada, nem o arquivo dela é baixado.
+const AtlasAjuda = ATLAS_ATIVO ? lazy(() => import("./atlas/AtlasAjuda")) : null;
 
 const Layout = () => {
   const { pathname } = useLocation();
@@ -20,6 +25,11 @@ const Layout = () => {
         </PageBoundary>
       </main>
       {!hideFooter && <Footer />}
+      {AtlasAjuda && (
+        <Suspense fallback={null}>
+          <AtlasAjuda />
+        </Suspense>
+      )}
     </div>
   );
 };
