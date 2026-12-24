@@ -1805,22 +1805,22 @@
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Mostre, imprima ou copie o QR Code.",
-          "linha": 168
+          "linha": 169
         },
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Imprimir",
-          "linha": 151
+          "linha": 152
         },
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Copiar link",
-          "linha": 237
+          "linha": 238
         },
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Ampliar QR Code",
-          "linha": 210
+          "linha": 211
         }
       ]
     },
@@ -1855,17 +1855,17 @@
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Foto, nome e espécie",
-          "linha": 43
-        },
-        {
-          "arquivo": "src/pages/PetCard.jsx",
-          "trecho": "Seus contatos de apoio",
           "linha": 44
         },
         {
           "arquivo": "src/pages/PetCard.jsx",
+          "trecho": "Seus contatos de apoio",
+          "linha": 45
+        },
+        {
+          "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Ver como a pessoa vê",
-          "linha": 269
+          "linha": 270
         },
         {
           "arquivo": "src/content/legal/termos.md",
@@ -1911,7 +1911,7 @@
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Adicionar telefone",
-          "linha": 222
+          "linha": 223
         },
         {
           "arquivo": "src/components/petcard/SupportContacts.jsx",
@@ -1964,7 +1964,7 @@
         {
           "arquivo": "src/pages/PetCard.jsx",
           "trecho": "Aponte a câmera do celular.",
-          "linha": 297
+          "linha": 298
         }
       ]
     },
