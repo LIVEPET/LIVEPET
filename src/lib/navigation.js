@@ -6,6 +6,16 @@ export const SIGNUP_PATH = "/login?tab=signup";
 // guardados. Para voltar, basta trocar para true.
 export const VITRINE_ATIVA = false;
 
+// Atlas (ajuda do tutor, etapa A). false = o botão e a base não carregam para ninguém.
+export const ATLAS_ATIVO = true;
+
+// Nesta fase a ajuda aparece só para as contas desta lista (número da conta no LivePet).
+// Lista vazia = não aparece para ninguém.
+export const ATLAS_CONTAS = [22];
+
+// Diz se a conta que entrou vê a ajuda. Sem conta (sem login), não vê.
+export const contaVeAtlas = (conta) => Number.isInteger(conta?.id) && ATLAS_CONTAS.includes(conta.id);
+
 export const publicNavItems = [
   { label: "Início", to: "/" },
   { label: "Pedigree", to: "/pedigree" },
